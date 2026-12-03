@@ -1,0 +1,33 @@
+import { REALTIME_PATH, type CapabilitiesDto } from '@undo/shared';
+import type { AppDeps } from './context';
+import { DEVELOPMENT_AGE_PROVIDER } from './age/routes';
+
+/**
+ * What this deployment can actually do. The app reads this and hides anything that is not
+ * backed by a working integration, so there are no buttons that lead nowhere.
+ */
+export function capabilities(deps: AppDeps): CapabilitiesDto {
+  return {
+    environment: deps.config.env,
+    auth: { email: true, phone: false, apple: false, google: false },
+    email: { transport: deps.mailer.kind, deliversRealEmail: deps.mailer.kind === 'smtp' },
+    ageAssurance: {
+      provider: DEVELOPMENT_AGE_PROVIDER.id,
+      highlyEffective: DEVELOPMENT_AGE_PROVIDER.highlyEffective,
+    },
+    media: { storage: deps.storage.kind, moderation: deps.config.photoModeration },
+    realtime: { websocketPath: REALTIME_PATH, pubsub: deps.pubsub.kind },
+    features: {
+      discovery: true,
+      matching: true,
+      messaging: true,
+      // Later phases. Each needs work or contracts listed in docs/10-roadmap.md.
+      wheel: false,
+      strangerChat: false,
+      mutuals: false,
+      aiBestFriend: false,
+      planner: false,
+      premium: false,
+    },
+  };
+}

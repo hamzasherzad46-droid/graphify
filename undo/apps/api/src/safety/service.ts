@@ -1,0 +1,87 @@
+import { randomUUID } from 'node:crypto';
+import type { AppDeps } from '../context';
+import type { Queryable } from '../db';
+import { audit } from '../audit';
+import { removeMatchBetween, type MatchRecord } from '../matching/routes';
+
+/**
+ * Blocks `blockedId` for `blockerId` and removes any match between them. The blocked person
+ * is not told; to them it looks like an unmatch. Returns the removed match so callers can
+ * notify both sides after commit.
+ */
+export async function blockUser(db: Queryable, blockerId: string, blockedId: string): Promise<MatchRecord | null> {
+  await db.query(
+    `insert into blocks (blocker_id, blocked_id) values ($1, $2) on conflict do nothing`,
+    [blockerId, blockedId],
+  );
+  const removed = await removeMatchBetween(db, blockerId, blockedId);
+  await audit(db, { actorKind: 'user', actorId: blockerId, action: 'user.blocked', targetKind: 'user', targetId: blockedId });
+  return removed;
+}
+
+export interface EvidenceSnapshot {
+  displayName: string | null;
+  bio: string | null;
+  city: string | null;
+  /** Copies of the reported person's photos, stored under evidence/<reportId>/. */
+  photoKeys: string[];
+}
+
+export interface EvidenceMessage {
+  id: string;
+  senderId: string | null;
+  body: string;
+  createdAt: string;
+}
+
+/**
+ * Copies what a moderator needs to review a report, before any block, unmatch or account
+ * deletion removes the originals: the reported profile, their photos, and the last 200
+ * messages between the two people.
+ */
+export async function captureEvidence(
+  db: Queryable,
+  deps: AppDeps,
+  reportId: string,
+  reporterId: string,
+  reportedId: string,
+): Promise<{ snapshot: EvidenceSnapshot; messages: EvidenceMessage[] }> {
+  const profile = await db.query<{ display_name: string; bio: string; city: string }>(
+    `select display_name, bio, city from profiles where user_id = $1`,
+    [reportedId],
+  );
+  const photos = await db.query<{ id: string; storage_key: string }>(
+    `select id, storage_key from photos where user_id = $1 order by position`,
+    [reportedId],
+  );
+  const photoKeys: string[] = [];
+  for (const ph of photos.rows) {
+    const key = `evidence/${reportId}/${randomUUID()}.jpg`;
+    await deps.storage.copy(ph.storage_key, key);
+    photoKeys.push(key);
+  }
+  const messages = await db.query<{ id: string; sender_id: string | null; body: string; created_at: Date }>(
+    `select m.id::text as id, m.sender_id, m.body, m.created_at
+       from messages m
+       join conversations c on c.id = m.conversation_id
+       join matches mt on mt.id = c.match_id
+      where mt.user_low = least($1::uuid, $2::uuid) and mt.user_high = greatest($1::uuid, $2::uuid)
+      order by m.id desc limit 200`,
+    [reporterId, reportedId],
+  );
+  const p = profile.rows[0];
+  return {
+    snapshot: {
+      displayName: p?.display_name ?? null,
+      bio: p?.bio ?? null,
+      city: p?.city ?? null,
+      photoKeys,
+    },
+    messages: messages.rows.reverse().map((m) => ({
+      id: m.id,
+      senderId: m.sender_id,
+      body: m.body,
+      createdAt: m.created_at.toISOString(),
+    })),
+  };
+}

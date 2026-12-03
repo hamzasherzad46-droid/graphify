@@ -1,0 +1,110 @@
+import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
+import websocket from '@fastify/websocket';
+import { ZodError } from 'zod';
+import type { ApiErrorBody } from '@undo/shared';
+import type { AppDeps } from './context';
+import { HttpError } from './errors';
+import { createGuards } from './auth/guards';
+import { registerAuthRoutes } from './auth/routes';
+import { registerAgeRoutes } from './age/routes';
+import { registerProfileRoutes } from './profiles/routes';
+import { registerMediaRoutes } from './media/routes';
+import { registerDiscoveryRoutes } from './discovery/routes';
+import { registerMatchingRoutes } from './matching/routes';
+import { registerMessagingRoutes } from './messaging/routes';
+import { registerSafetyRoutes } from './safety/routes';
+import { registerAdminRoutes } from './admin/routes';
+import { registerAccountRoutes } from './account/routes';
+import { registerRealtime } from './realtime/socket';
+import { capabilities } from './capabilities';
+import { MAX_UPLOAD_BYTES } from './media/images';
+
+export interface BuildOptions {
+  logger?: boolean;
+}
+
+function errorBody(code: string, message: string, fields?: Record<string, string>): ApiErrorBody {
+  return { error: fields ? { code, message, fields } : { code, message } };
+}
+
+export async function buildApp(deps: AppDeps, options: BuildOptions = {}): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger:
+      options.logger === false
+        ? false
+        : {
+            level: deps.config.logLevel,
+            redact: ['req.headers.authorization', 'req.headers.cookie', 'mail.text', '*.password', '*.token'],
+          },
+    trustProxy: deps.config.trustProxy,
+    bodyLimit: 64 * 1024,
+  });
+
+  app.decorateRequest('auth', null);
+
+  await app.register(cors, {
+    origin: deps.config.corsOrigins,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allowedHeaders: ['authorization', 'content-type'],
+    maxAge: 600,
+  });
+  await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 0, parts: 1 } });
+  await app.register(websocket, { options: { maxPayload: 4096 } });
+
+  app.addHook('onSend', async (_req, reply) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('referrer-policy', 'no-referrer');
+    if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
+  });
+
+  app.setErrorHandler((err: FastifyError | HttpError | ZodError, req, reply) => {
+    if (err instanceof HttpError) {
+      if (err.headers) reply.headers(err.headers);
+      return reply.code(err.status).send(errorBody(err.code, err.message, err.fields));
+    }
+    if (err instanceof ZodError) {
+      const fields: Record<string, string> = {};
+      for (const issue of err.issues) {
+        const key = issue.path.join('.') || '_';
+        fields[key] ??= issue.message;
+      }
+      return reply.code(400).send(errorBody('validation_error', 'Check the highlighted fields.', fields));
+    }
+    const status = (err as FastifyError).statusCode;
+    if (status && status >= 400 && status < 500) {
+      const code = (err as FastifyError).code?.toLowerCase() ?? 'bad_request';
+      const message =
+        status === 413 ? 'That upload is too large.' : status === 415 ? 'Unsupported content type.' : err.message;
+      return reply.code(status).send(errorBody(code, message));
+    }
+    req.log.error({ err }, 'unhandled error');
+    return reply.code(500).send(errorBody('internal_error', 'Something went wrong on our side. Please try again.'));
+  });
+
+  app.setNotFoundHandler((_req, reply) => {
+    reply.code(404).send(errorBody('not_found', 'Not found.'));
+  });
+
+  app.get('/health', async () => {
+    await deps.pool.query('select 1');
+    return { ok: true };
+  });
+  app.get('/v1/capabilities', async () => capabilities(deps));
+
+  const guards = createGuards(deps);
+  registerAuthRoutes(app, deps, guards);
+  registerAgeRoutes(app, deps, guards);
+  registerProfileRoutes(app, deps, guards);
+  registerMediaRoutes(app, deps, guards);
+  registerDiscoveryRoutes(app, deps, guards);
+  registerMatchingRoutes(app, deps, guards);
+  registerMessagingRoutes(app, deps, guards);
+  registerSafetyRoutes(app, deps, guards);
+  registerAdminRoutes(app, deps, guards);
+  registerAccountRoutes(app, deps, guards);
+  registerRealtime(app, deps);
+
+  return app;
+}

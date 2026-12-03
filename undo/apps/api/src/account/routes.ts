@@ -1,0 +1,103 @@
+import type { FastifyInstance } from 'fastify';
+import { DeleteAccountInput } from '@undo/shared';
+import type { AppDeps } from '../context';
+import { withTransaction } from '../db';
+import { HttpError } from '../errors';
+import { parse } from '../lib/validate';
+import { audit } from '../audit';
+import { authOf, type Guards } from '../auth/guards';
+import { verifyPassword } from '../auth/passwords';
+import { loadMe } from '../profiles/me';
+import { publishMatchRemoved, type MatchRecord } from '../matching/routes';
+
+export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
+  const { pool, config, storage, pubsub, limiter } = deps;
+
+  // UK GDPR Article 15/20: everything we hold about the person, in a portable format.
+  app.get('/v1/me/export', { preHandler: guards.auth }, async (req, reply) => {
+    const auth = authOf(req);
+    await limiter.hit('export', auth.userId, 10, 86_400);
+    const id = auth.userId;
+    const q = async (sql: string) => (await pool.query(sql, [id])).rows;
+    const me = await loadMe(pool, config, id);
+    const data = {
+      exportedAt: new Date().toISOString(),
+      account: (
+        await q(`select email, date_of_birth, status, suspended_until, email_verified_at, age_verified_at,
+                        terms_version, privacy_version, created_at, last_active_at from users where id = $1`)
+      )[0],
+      profile: me.profile,
+      preferences: me.preferences,
+      privacy: me.privacy,
+      photos: me.photos,
+      ageChecks: await q(`select provider, method, status, created_at, completed_at from age_checks where user_id = $1`),
+      sessions: await q(
+        `select created_at, last_used_at, expires_at, revoked_at, user_agent from sessions where user_id = $1 order by created_at`,
+      ),
+      swipes: await q(`select target_id, action, created_at from swipes where actor_id = $1 order by created_at`),
+      matches: await q(
+        `select id, case when user_low = $1 then user_high else user_low end as other_user_id, created_at
+           from matches where $1 in (user_low, user_high)`,
+      ),
+      messagesSent: await q(
+        `select conversation_id, body, created_at from messages where sender_id = $1 order by id`,
+      ),
+      reactions: await q(`select message_id::text, emoji, created_at from message_reactions where user_id = $1`),
+      blocks: await q(`select blocked_id, created_at from blocks where blocker_id = $1`),
+      reportsMade: await q(
+        `select id, category, context, details, status, created_at from reports where reporter_id = $1`,
+      ),
+      moderationActionsAboutYou: await q(
+        `select action, reason, expires_at, created_at from moderation_actions where target_user_id = $1`,
+      ),
+    };
+    await audit(pool, { actorKind: 'user', actorId: id, action: 'account.exported' });
+    reply.header('content-disposition', 'attachment; filename="undo-data-export.json"');
+    return data;
+  });
+
+  // UK GDPR Article 17. Deletion is immediate; reports filed about this person keep their copied
+  // evidence (needed for safety and legal obligations), linked by nothing but the report itself.
+  app.delete('/v1/me', { preHandler: guards.auth }, async (req, reply) => {
+    const auth = authOf(req);
+    await limiter.hit('delete-account', auth.userId, 10, 3600);
+    const { password } = parse(DeleteAccountInput, req.body);
+    const { rows } = await pool.query<{ password_hash: string }>(`select password_hash from users where id = $1`, [
+      auth.userId,
+    ]);
+    if (!rows[0] || !(await verifyPassword(rows[0].password_hash, password))) {
+      throw new HttpError(401, 'invalid_credentials', 'That password is incorrect.');
+    }
+
+    const { photoKeys, matches } = await withTransaction(pool, async (db) => {
+      const photos = await db.query<{ storage_key: string; thumb_key: string }>(
+        `select storage_key, thumb_key from photos where user_id = $1`,
+        [auth.userId],
+      );
+      const m = await db.query<{ id: string; created_at: Date; conversation_id: string; other: string }>(
+        `select mt.id, mt.created_at, c.id as conversation_id,
+                case when mt.user_low = $1 then mt.user_high else mt.user_low end as other
+           from matches mt join conversations c on c.match_id = mt.id
+          where $1 in (mt.user_low, mt.user_high)`,
+        [auth.userId],
+      );
+      await audit(db, { actorKind: 'user', actorId: auth.userId, action: 'account.deleted', targetKind: 'user', targetId: auth.userId });
+      await db.query(`delete from users where id = $1`, [auth.userId]);
+      return {
+        photoKeys: photos.rows.flatMap((p) => [p.storage_key, p.thumb_key]),
+        matches: m.rows.map<MatchRecord>((r) => ({
+          matchId: r.id,
+          conversationId: r.conversation_id,
+          matchedAt: r.created_at,
+          userA: auth.userId,
+          userB: r.other,
+        })),
+      };
+    });
+
+    for (const key of photoKeys) await storage.delete(key).catch(() => undefined);
+    for (const m of matches) await publishMatchRemoved(deps, m);
+    await pubsub.publish(auth.userId, { kind: 'revoke', sessionId: null });
+    reply.code(204);
+  });
+}

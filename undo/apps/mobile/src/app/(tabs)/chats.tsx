@@ -1,0 +1,139 @@
+import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { router } from 'expo-router';
+import { Image } from 'expo-image';
+import { useQuery } from '@tanstack/react-query';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import type { ConversationSummaryDto } from '@undo/shared';
+import { errorMessage, get } from '../../lib/api';
+import { keys } from '../../lib/cache';
+import { mediaUrl } from '../../lib/config';
+import { useMe } from '../../lib/session';
+import { Button, Loading, Notice, Text } from '../../ui/components';
+import { radii, spacing, useColors } from '../../ui/theme';
+
+function timeLabel(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
+
+export default function Chats() {
+  const c = useColors();
+  const me = useMe();
+  const q = useQuery({ queryKey: keys.conversations, queryFn: () => get<ConversationSummaryDto[]>('/v1/conversations') });
+  const all = q.data ?? [];
+  const fresh = all.filter((x) => !x.lastMessage);
+  const ongoing = all.filter((x) => x.lastMessage);
+
+  return (
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.background }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+        <Text variant="displayM" accessibilityRole="header" style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.sm }}>
+          Chats
+        </Text>
+        {q.isLoading ? (
+          <Loading />
+        ) : q.error ? (
+          <View style={{ padding: spacing.xl }}>
+            <Notice tone="danger">{errorMessage(q.error)}</Notice>
+            <Button label="Try again" onPress={() => q.refetch()} />
+          </View>
+        ) : all.length === 0 ? (
+          <View style={{ padding: spacing.xl, gap: spacing.md }}>
+            <Text variant="displayS">No matches yet</Text>
+            <Text muted>When you and someone else both like each other, you can chat here.</Text>
+            <Button label="Discover people" onPress={() => router.push('/discover')} />
+          </View>
+        ) : (
+          <FlatList
+            data={ongoing}
+            keyExtractor={(x) => x.conversationId}
+            refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />}
+            ListHeaderComponent={
+              fresh.length ? (
+                <View style={{ paddingBottom: spacing.md }}>
+                  <Text variant="overline" muted style={{ paddingHorizontal: spacing.xl, marginBottom: spacing.sm }}>
+                    New matches
+                  </Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.xl, gap: spacing.md }}>
+                    {fresh.map((x) => (
+                      <Pressable
+                        key={x.conversationId}
+                        accessibilityRole="button"
+                        accessibilityLabel={`New match: ${x.other.displayName}. Start chatting.`}
+                        onPress={() => router.push(`/chat/${x.conversationId}`)}
+                        style={{ alignItems: 'center', gap: spacing.xxs, width: 76 }}
+                      >
+                        <Image
+                          source={x.other.photos[0] ? { uri: mediaUrl(x.other.photos[0].thumbUrl) } : undefined}
+                          style={{ width: 68, height: 68, borderRadius: 34, borderWidth: 2, borderColor: c.accent, backgroundColor: c.surface }}
+                        />
+                        <Text variant="caption" numberOfLines={1}>
+                          {x.other.displayName}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                </View>
+              ) : undefined
+            }
+            ListEmptyComponent={
+              <Text muted style={{ paddingHorizontal: spacing.xl }}>
+                Say hello to your new matches above.
+              </Text>
+            }
+            renderItem={({ item }) => {
+              const last = item.lastMessage!;
+              const unread = item.unreadCount > 0;
+              const fromMe = last.senderId === me.user.id;
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.other.displayName}. ${unread ? `${item.unreadCount} unread. ` : ''}${fromMe ? 'You: ' : ''}${last.body}`}
+                  onPress={() => router.push(`/chat/${item.conversationId}`)}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: spacing.md,
+                    paddingHorizontal: spacing.xl,
+                    paddingVertical: spacing.sm,
+                    backgroundColor: pressed ? c.surface : 'transparent',
+                  })}
+                >
+                  <Image
+                    source={item.other.photos[0] ? { uri: mediaUrl(item.other.photos[0].thumbUrl) } : undefined}
+                    style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: c.surface }}
+                  />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm }}>
+                      <Text variant="title" numberOfLines={1} style={{ flex: 1 }}>
+                        {item.other.displayName}
+                      </Text>
+                      <Text variant="caption" muted>
+                        {timeLabel(last.createdAt)}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                      <Text variant="secondary" muted={!unread} numberOfLines={1} style={{ flex: 1 }}>
+                        {fromMe ? 'You: ' : ''}
+                        {last.body}
+                      </Text>
+                      {unread ? (
+                        <View style={{ minWidth: 22, height: 22, borderRadius: radii.pill, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
+                          <Text variant="caption" color={c.onPrimary}>
+                            {item.unreadCount}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </View>
+                </Pressable>
+              );
+            }}
+          />
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}

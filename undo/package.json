@@ -11,6 +11,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "api:dev": "npm run dev --workspace @undo/api",
     "api:migrate": "npm run migrate --workspace @undo/api",
+    "mobile": "npm run start --workspace @undo/mobile",
     "mobile:web": "npm run web --workspace @undo/mobile"
   },
   "engines": {

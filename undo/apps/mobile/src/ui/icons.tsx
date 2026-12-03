@@ -1,0 +1,91 @@
+import Svg, { Circle, Path } from 'react-native-svg';
+
+export type IconName =
+  | 'compass'
+  | 'chat'
+  | 'user'
+  | 'heart'
+  | 'close'
+  | 'back'
+  | 'send'
+  | 'more'
+  | 'info'
+  | 'shield'
+  | 'pin'
+  | 'check'
+  | 'plus'
+  | 'trash'
+  | 'shuffle'
+  | 'spark'
+  | 'flag';
+
+const PATHS: Record<IconName, string> = {
+  compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm3.5 5.5-2 5-5 2 2-5 5-2Z',
+  chat: 'M4 5h16v11H9l-5 4V5Z',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0',
+  heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z',
+  close: 'M6 6l12 12M18 6 6 18',
+  back: 'M15 5l-7 7 7 7',
+  send: 'M4 12 20 4l-6 16-3-7-7-1Z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 8v5m0-8h.01',
+  shield: 'M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z',
+  pin: 'M12 21s-6-5.3-6-11a6 6 0 0 1 12 0c0 5.7-6 11-6 11Zm0-9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
+  check: 'M5 12.5 10 17 19 7',
+  plus: 'M12 5v14M5 12h14',
+  trash: 'M5 7h14M10 7V4h4v3m-7 0 1 13h8l1-13',
+  shuffle: 'M4 7h3c4 0 6 10 10 10h3m-3-3 3 3-3 3M4 17h3c1.5 0 2.7-1.4 3.7-3M14 10c1-1.7 2-3 3-3h3m-3-3 3 3-3 3',
+  spark: 'M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18',
+  flag: 'M5 21V4m0 0h11l-2 4 2 4H5',
+};
+
+export function Icon({
+  name,
+  size = 24,
+  color,
+  strokeWidth = 2,
+  filled = false,
+}: {
+  name: IconName;
+  size?: number;
+  color: string;
+  strokeWidth?: number;
+  filled?: boolean;
+}) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
+      <Path
+        d={PATHS[name]}
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill={filled ? color : 'none'}
+      />
+    </Svg>
+  );
+}
+
+/** The UNDO symbol: an open loop with a Flare point. */
+export function Symbol({ size = 40, color }: { size?: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel="UNDO">
+      <Path d="M87.59 36.32 A40 40 0 1 1 63.68 12.41" fill="none" stroke={color} strokeWidth={20} />
+      <Circle cx={78.28} cy={21.72} r={10} fill="#FF5A3C" />
+    </Svg>
+  );
+}
+
+/** The UNDO wordmark. */
+export function Wordmark({ height = 28, color }: { height?: number; color: string }) {
+  const width = (height * 398) / 100;
+  return (
+    <Svg width={width} height={height} viewBox="0 0 398 100" accessibilityLabel="UNDO">
+      <Path d="M10 0V60A30 30 0 0 0 70 60V0" fill="none" stroke={color} strokeWidth={20} />
+      <Path d="M96 0h20v100H96z M156 0h20v100h-20z M96 0h24l56 100h-24z" fill={color} />
+      <Path d="M202 0V100 M202 10H232A40 40 0 0 1 232 90H202" fill="none" stroke={color} strokeWidth={20} />
+      <Path d="M385.59 36.32 A40 40 0 1 1 361.68 12.41" fill="none" stroke={color} strokeWidth={20} />
+      <Circle cx={376.28} cy={21.72} r={10} fill="#FF5A3C" />
+    </Svg>
+  );
+}

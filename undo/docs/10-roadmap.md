@@ -22,13 +22,13 @@ The brief's five phases are kept, with four adjustments (each marked **Decision 
 | **4. Commercial** | Planner with Book on UNDO (Stripe Connect), partner redirects, listings import, business dashboard, sponsored placements, booking management and refunds | 16–22 weeks | 50 venue partners live in London; first sponsored campaigns; booking refund SLA met |
 | **5. Scale** | More UK cities, then one EU market (needs DSA/GDPR/AI Act work) or Australia (eSafety codes), national partnerships, self-hosted video and moderation, analytics, optimisation | Ongoing | Unit economics positive per city |
 
-## 10.2 Phase 1 milestones (this repository covers M1–M3 in code)
+## 10.2 Phase 1 milestones (this repository covers M1–M3 in code: the API and the app)
 
 | Milestone | Content | Status |
 | --- | --- | --- |
-| M1 | Monorepo, shared contracts, database schema and migrations, auth with sessions and email codes, capabilities registry | **Built** |
-| M2 | Profiles, photo upload with re-encoding and moderation queue, discovery (compatibility and random) with explanations, likes, matches | **Built** |
-| M3 | Real-time messaging (WebSocket), reactions, read receipts, typing indicators, block/report/unmatch, moderation admin API, data export, account deletion | **Built** |
+| M1 | Monorepo, shared contracts, database schema and migrations, auth with sessions and email codes, capabilities registry; app sign-up, sign-in and onboarding | **Built** |
+| M2 | Profiles, photo upload with re-encoding and moderation queue, discovery (compatibility and random) with explanations, likes, matches; app Discover screen | **Built** |
+| M3 | Real-time messaging (WebSocket), reactions, read receipts, typing indicators, block/report/unmatch, moderation admin API, data export, account deletion; app Chats, settings, reporting and staff Moderation screens | **Built** (verified end to end on the web build; iOS and Android builds not yet run) |
 | M4 | Age assurance vendor integration (replace development provider), SMS one-time codes, Sign in with Apple/Google, S3 media storage, automated image moderation, push notifications | Needs credentials and contracts |
 | M5 | Store builds (EAS), TestFlight / Play internal testing, closed beta operations | Needs Apple/Google accounts |
 

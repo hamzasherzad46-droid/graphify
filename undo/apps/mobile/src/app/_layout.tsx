@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
+import { useFonts } from 'expo-font';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import { SessionProvider, useSession } from '../lib/session';
+import { RealtimeProvider } from '../lib/realtime';
+import { Button, Text } from '../ui/components';
+import { Symbol } from '../ui/icons';
+import { spacing, useColors } from '../ui/theme';
+
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    BricolageGrotesque_700Bold,
+    BricolageGrotesque_800ExtraBold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+  });
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: 1, staleTime: 15_000, refetchOnWindowFocus: false } },
+      }),
+  );
+
+  if (!fontsLoaded && !fontError) return null;
+
+  return (
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <SessionProvider>
+          <RealtimeProvider>
+            <AppNavigator />
+          </RealtimeProvider>
+        </SessionProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function AppNavigator() {
+  const session = useSession();
+  const c = useColors();
+
+  useEffect(() => {
+    if (session.status !== 'loading' || session.startupError) void SplashScreen.hideAsync().catch(() => undefined);
+  }, [session.status, session.startupError]);
+
+  if (session.startupError) {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.background, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.lg }}>
+        <Symbol size={56} color={c.text} />
+        <Text variant="displayS" style={{ textAlign: 'center' }}>
+          We can’t reach UNDO right now
+        </Text>
+        <Text muted style={{ textAlign: 'center' }}>
+          {session.startupError}
+        </Text>
+        <Button label="Try again" onPress={session.retryStartup} />
+      </View>
+    );
+  }
+  if (session.status === 'loading') return <View style={{ flex: 1, backgroundColor: c.background }} />;
+
+  const signedIn = session.status === 'signed_in' && session.me !== null;
+  const onboarded = signedIn && session.me?.nextStep === 'done';
+  const isStaff = signedIn && !!session.me?.user.isStaff;
+
+  return (
+    <>
+      <StatusBar style={c.scheme === 'dark' ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.background } }}>
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && !onboarded}>
+          <Stack.Screen name="onboarding" />
+        </Stack.Protected>
+        <Stack.Protected guard={onboarded}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="chat/[id]" />
+          <Stack.Screen name="settings" />
+          <Stack.Screen name="report" options={{ presentation: 'modal' }} />
+          <Stack.Protected guard={isStaff}>
+            <Stack.Screen name="moderation" />
+          </Stack.Protected>
+        </Stack.Protected>
+      </Stack>
+    </>
+  );
+}

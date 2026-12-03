@@ -14,3 +14,5 @@ apps/mobile/web-build/
 apps/mobile/ios/
 apps/mobile/android/
 *.tsbuildinfo
+# Redis snapshot written when a local redis-server runs from this folder
+dump.rdb

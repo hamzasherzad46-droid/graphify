@@ -1,0 +1,154 @@
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { REALTIME_PATH, type ServerEvent } from '@undo/shared';
+import { API_URL } from './config';
+import { keys, setOtherLastRead, setReaction, upsertMessage } from './cache';
+import { useSession } from './session';
+
+type Listener = (event: ServerEvent) => void;
+
+interface RealtimeApi {
+  connected: boolean;
+  subscribe(listener: Listener): () => void;
+  sendTyping(conversationId: string): void;
+}
+
+const RealtimeContext = createContext<RealtimeApi | null>(null);
+
+/**
+ * One WebSocket per signed-in app. It authenticates with the session token in the first message
+ * (never in the URL), keeps the React Query cache in step with server events, and reconnects with
+ * backoff when the network drops or the app returns to the foreground.
+ */
+export function RealtimeProvider({ children }: { children: ReactNode }) {
+  const { token, me, signOut } = useSession();
+  const qc = useQueryClient();
+  const listeners = useRef(new Set<Listener>());
+  const socketRef = useRef<WebSocket | null>(null);
+  const [connected, setConnected] = useState(false);
+  const myId = me?.user.id ?? null;
+  // Kept in a ref so profile updates (which recreate signOut) do not reconnect the socket.
+  const signOutRef = useRef(signOut);
+  signOutRef.current = signOut;
+
+  useEffect(() => {
+    if (!token || !myId) return;
+    let stopped = false;
+    let retry = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const handle = (event: ServerEvent) => {
+      switch (event.type) {
+        case 'message.created':
+          upsertMessage(qc, event.message);
+          void qc.invalidateQueries({ queryKey: keys.conversations });
+          break;
+        case 'message.reaction':
+          setReaction(qc, event.conversationId, event.messageId, event.userId, event.emoji);
+          break;
+        case 'conversation.read':
+          if (event.userId !== myId) setOtherLastRead(qc, event.conversationId, event.upToMessageId);
+          void qc.invalidateQueries({ queryKey: keys.conversations });
+          break;
+        case 'match.created':
+          void qc.invalidateQueries({ queryKey: keys.conversations });
+          break;
+        case 'match.removed':
+          qc.removeQueries({ queryKey: keys.messages(event.conversationId) });
+          void qc.invalidateQueries({ queryKey: keys.conversations });
+          break;
+        case 'session.revoked':
+          stopped = true;
+          void signOutRef.current({ skipServer: true });
+          break;
+        default:
+          break;
+      }
+      for (const l of listeners.current) l(event);
+    };
+
+    const connect = () => {
+      if (stopped) return;
+      const ws = new WebSocket(`${API_URL.replace(/^http/, 'ws')}${REALTIME_PATH}`);
+      socketRef.current = ws;
+      ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', token }));
+      ws.onmessage = (msg) => {
+        let event: ServerEvent;
+        try {
+          event = JSON.parse(String(msg.data)) as ServerEvent;
+        } catch {
+          return;
+        }
+        if (event.type === 'ready') {
+          retry = 0;
+          setConnected(true);
+          // Catch up on anything missed while disconnected.
+          void qc.invalidateQueries({ queryKey: keys.conversations });
+          void qc.invalidateQueries({ queryKey: ['messages'] });
+          return;
+        }
+        handle(event);
+      };
+      ws.onclose = (e) => {
+        setConnected(false);
+        if (socketRef.current === ws) socketRef.current = null;
+        if (stopped || e.code === 4401 || e.code === 4403) return;
+        const delay = Math.min(30_000, 1000 * 2 ** retry);
+        retry += 1;
+        timer = setTimeout(connect, delay);
+      };
+    };
+
+    connect();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && !socketRef.current && !stopped) {
+        if (timer) clearTimeout(timer);
+        retry = 0;
+        connect();
+      }
+    });
+
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      sub.remove();
+      socketRef.current?.close();
+      socketRef.current = null;
+      setConnected(false);
+    };
+  }, [token, myId, qc]);
+
+  const api = useMemo<RealtimeApi>(
+    () => ({
+      connected,
+      subscribe(listener) {
+        listeners.current.add(listener);
+        return () => {
+          listeners.current.delete(listener);
+        };
+      },
+      sendTyping(conversationId) {
+        const ws = socketRef.current;
+        if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'typing', conversationId }));
+      },
+    }),
+    [connected],
+  );
+
+  return <RealtimeContext.Provider value={api}>{children}</RealtimeContext.Provider>;
+}
+
+export function useRealtime(): RealtimeApi {
+  const ctx = useContext(RealtimeContext);
+  if (!ctx) throw new Error('useRealtime must be used inside RealtimeProvider');
+  return ctx;
+}
+
+/** Runs `handler` for every realtime event while the component is mounted. */
+export function useRealtimeEvent(handler: Listener): void {
+  const { subscribe } = useRealtime();
+  const ref = useRef(handler);
+  ref.current = handler;
+  useEffect(() => subscribe((e) => ref.current(e)), [subscribe]);
+}

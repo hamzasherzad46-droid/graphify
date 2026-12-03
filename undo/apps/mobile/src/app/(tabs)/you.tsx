@@ -1,0 +1,92 @@
+import { View } from 'react-native';
+import { router } from 'expo-router';
+import { Image } from 'expo-image';
+import { GENDER_LABELS, INTENT_LABELS } from '@undo/shared';
+import { mediaUrl } from '../../lib/config';
+import { useMe, useSession } from '../../lib/session';
+import { Button, ListRow, Notice, Screen, Section, Text } from '../../ui/components';
+import { radii, spacing, useColors } from '../../ui/theme';
+
+export default function You() {
+  const me = useMe();
+  const { capabilities, signOut } = useSession();
+  const c = useColors();
+  const main = me.photos[0];
+  const pendingPhotos = me.photos.filter((p) => p.status === 'pending').length;
+  const rejectedPhotos = me.photos.filter((p) => p.status === 'rejected').length;
+
+  return (
+    <Screen edges={['top']}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.xl }}>
+        <Image
+          source={main ? { uri: mediaUrl(main.thumbUrl) } : undefined}
+          style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: c.surface }}
+          accessibilityLabel="Your main photo"
+        />
+        <View style={{ flex: 1 }}>
+          <Text variant="displayS" accessibilityRole="header">
+            {me.profile?.displayName}, {me.user.age}
+          </Text>
+          <Text muted>
+            {me.profile ? `${GENDER_LABELS[me.profile.gender]} · ${INTENT_LABELS[me.profile.intent]}` : ''}
+          </Text>
+        </View>
+      </View>
+
+      {me.user.status === 'suspended' ? (
+        <Notice tone="danger">
+          Your account is suspended, so discovery and messaging are paused. You can still change your settings, download
+          your data or delete your account.
+        </Notice>
+      ) : null}
+      {me.profile && !me.profile.visible ? (
+        <Notice tone="warning">You’re hidden from discovery. People you’ve matched with can still message you.</Notice>
+      ) : null}
+      {pendingPhotos ? (
+        <Notice>
+          {pendingPhotos === 1 ? 'One photo is' : `${pendingPhotos} photos are`} waiting for review. Only approved photos are shown to
+          other people.
+        </Notice>
+      ) : null}
+      {rejectedPhotos ? (
+        <Notice tone="warning">
+          {rejectedPhotos === 1 ? 'One photo was' : `${rejectedPhotos} photos were`} not approved. Open Photos to see why.
+        </Notice>
+      ) : null}
+
+      <Section title="Profile">
+        <ListRow icon="user" label="Edit profile" detail="Name, bio, interests, languages, place" onPress={() => router.push('/settings/profile')} />
+        <ListRow icon="plus" label="Photos" detail={`${me.photos.length} of 6`} onPress={() => router.push('/settings/photos')} />
+        <ListRow icon="compass" label="Discovery preferences" detail="Who you see and how far" onPress={() => router.push('/settings/preferences')} />
+      </Section>
+
+      <Section title="Privacy and safety">
+        <ListRow icon="shield" label="Privacy" detail="Visibility, distance, read receipts, typing, activity" onPress={() => router.push('/settings/privacy')} />
+        <ListRow icon="close" label="Blocked people" onPress={() => router.push('/settings/blocked')} />
+        <ListRow icon="info" label="Safety and help" detail="Reporting, meeting safely, urgent help" onPress={() => router.push('/settings/safety')} />
+      </Section>
+
+      <Section title="Account">
+        <ListRow icon="user" label="Account and data" detail={me.user.email} onPress={() => router.push('/settings/account')} />
+        {me.user.isStaff ? (
+          <ListRow icon="flag" label="Moderation" detail="Reports and photo review (staff)" onPress={() => router.push('/moderation')} />
+        ) : null}
+      </Section>
+
+      {capabilities && capabilities.environment !== 'production' ? (
+        <View style={{ backgroundColor: c.surface, borderRadius: radii.card, padding: spacing.md, marginBottom: spacing.xl, gap: 4 }}>
+          <Text variant="overline" muted>
+            This build
+          </Text>
+          <Text variant="secondary">
+            Development environment. Age check: {capabilities.ageAssurance.highlyEffective ? capabilities.ageAssurance.provider : 'development stand-in, not a real verification'}.
+            Email: {capabilities.email.deliversRealEmail ? 'real delivery' : 'codes are printed in the server log'}. Photos:{' '}
+            {capabilities.media.moderation === 'manual' ? 'reviewed by a moderator' : 'auto-approved for development'}.
+          </Text>
+        </View>
+      ) : null}
+
+      <Button label="Sign out" kind="secondary" onPress={() => void signOut()} testID="sign-out" />
+    </Screen>
+  );
+}

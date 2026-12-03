@@ -12,6 +12,7 @@ product plan, the brand, and the Phase 1 foundation in working code.
 | [`brand/`](brand) | Logo, symbol, app icon artwork, palette and type system |
 | [`packages/shared`](packages/shared) | Validation schemas, API types, realtime event types, design tokens and reference data shared by the server and the app |
 | [`apps/api`](apps/api) | The Phase 1 backend (Node.js, Fastify, PostgreSQL, Redis) with integration tests |
+| [`apps/mobile`](apps/mobile) | The Phase 1 app for iOS, Android and the web (Expo, React Native, Expo Router) |
 
 Read the planning pack in order, starting with [docs/01-product-analysis.md](docs/01-product-analysis.md).
 Items marked **Decision needed** in the docs are choices for the founders, not engineering defaults.
@@ -45,6 +46,32 @@ Phase 1 of the backend is implemented and tested end to end against PostgreSQL a
 - **Capabilities**: `GET /v1/capabilities` tells the app which features this deployment really
   supports, so it never shows a button for something that does not work.
 
+The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
+
+- **Onboarding**: sign up with date of birth (under-18s refused), email code, age check, profile,
+  photos, discovery preferences and optional location, in that order. The app resumes at the next
+  unfinished step, and the member screens stay locked until every step is done.
+- **Discover**: *For you* and *Random* modes, a "How discovery works" sheet with the server's own
+  explanation, the reasons each person is shown, pass and like, and an "It's mutual" moment.
+- **Chats**: new matches, conversations with unread counts, real-time messages, typing, read
+  receipts, reactions, link warnings, failed-send retry, and a menu to view the profile, unmatch,
+  block or report.
+- **Safety**: reporting from a profile or a conversation (with block on by default), a blocked list
+  with unblock, a safety page with UK emergency numbers, and privacy controls.
+- **Account**: edit profile, photos and preferences, download your data, sign out everywhere, and
+  delete the account (password confirmed).
+- **Staff**: accounts given moderator access see a Moderation screen with the report queue (sorted by
+  priority), the copied evidence, warn, suspend and ban with a reason, appeals (restore), and photo
+  review.
+
+The web build has been run end to end in a headless browser against a local API and database: sign-up
+to a match and a real-time chat between two signed-in accounts (typing, read receipts, reactions,
+link warning) in light and dark mode, then privacy settings, a second photo held for review, report
+and block, unblock, a moderator's warning and photo approval, data export, a wrong-password
+deletion attempt and account deletion. The browser console showed no errors apart from the
+expected refusals in those last two steps. The iOS and Android builds have not been run yet: they
+need Xcode or Android Studio (or EAS) on a machine that has them.
+
 ### Development stand-ins (the server refuses to start in production with any of them)
 
 | Stand-in | Why | What production needs |
@@ -60,7 +87,8 @@ Phase 1 of the backend is implemented and tested end to end against PostgreSQL a
 Phone and Sign in with Apple/Google, push notifications, image and voice messages, the Discovery
 Wheel, Stranger Chat, Mutuals, private discovery ranges, sensitive-attribute preferences, AI Best
 Friend, Premium, the Planner and bookings, the business dashboard and sponsored placements, and a
-web moderation console. These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need
+dedicated web moderation console with staff sign-in protection (staff use the app's Moderation
+screen for now). These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need
 commercial agreements listed in [docs/05-partnerships.md](docs/05-partnerships.md). The capabilities
 endpoint reports all of them as `false`.
 
@@ -84,6 +112,22 @@ npm run seed:dev -w @undo/api
 npm run seed:dev -w @undo/api -- --like you@example.com
 ```
 
+### The app
+
+With the API running:
+
+```bash
+npm run mobile:web                           # opens the app in a browser at http://localhost:8081
+npm run mobile                               # Expo dev server: press i (iOS simulator) or a (Android emulator),
+                                             # or scan the QR code with a development build
+```
+
+The app finds the API at `http://localhost:4000` on the web and at port 4000 on the same machine as
+the Expo dev server on a phone or emulator. Set `EXPO_PUBLIC_API_URL` to point it somewhere else.
+In development, verification codes are printed in the API's log. On phones the session token is kept
+in the Keychain or Keystore (`expo-secure-store`); on the web it is kept in `localStorage`, which is
+fine for development but should become an `HttpOnly` cookie before a public web launch.
+
 Give an account moderator access (it must already exist and have a verified email):
 
 ```bash
@@ -95,7 +139,7 @@ npm run staff:create -w @undo/api -- you@example.com moderator
 ```bash
 npm test                                      # shared package and API
 TEST_REDIS_URL=redis://127.0.0.1:6379 npm test -w @undo/api   # also runs the Redis tests
-npm run typecheck
+npm run typecheck                             # shared, API and app
 ```
 
 API tests create and drop their own temporary databases. They connect to

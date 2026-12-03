@@ -1,0 +1,131 @@
+# 10. MVP roadmap, costs and milestones
+
+The brief's five phases are kept, with four adjustments (each marked **Decision needed**):
+
+1. **Stranger Chat gets a go/no-go gate** inside Phase 2 (App Review guidance, staffing, moderation
+   vendor and hash-list access must all be in place).
+2. **Planner Lite** (outings, voting, shared itinerary, calendar file, "plan only" and partner
+   redirects) can move into Phase 2 or 3: it needs no partnerships, costs little, and is the clearest
+   expression of "Meet Differently". Full booking and the business dashboard stay in Phase 4.
+3. **Discovery bands** ship in Phase 2 only after the fairness review in
+   [03-legal-and-regulatory.md](03-legal-and-regulatory.md) §3.6.
+4. **Launch one city first** (London), then other UK cities, before any international expansion.
+
+## 10.1 Phase plan
+
+| Phase | Scope | Duration (estimate) | Exit criteria |
+| --- | --- | --- | --- |
+| **0. Set-up** | Company admin (D-U-N-S, Apple/Google organisation accounts, ICO fee), counsel engaged, DPIA v1, OSA illegal content risk assessment and children's access assessment drafts, age assurance vendor chosen and contracted, brand and design system, CI/CD, infrastructure-as-code | 4–6 weeks (overlaps Phase 1) | Vendor contracts signed; DPIA reviewed by counsel |
+| **1. Foundation** | Auth, HEAA age assurance, profiles and photos with moderation, discovery (compatibility + random), likes and matches, real-time messaging, block/report/unmatch, moderation via admin API, data export, account deletion, push notifications | 16–20 weeks | Closed beta: 300–500 verified users in London; crash-free sessions ≥ 99.5%; median report triage < 24 h |
+| **2. Signature** | The Wheel, Mutuals and connections, discovery preferences and private discovery range, consented sensitive-attribute filters, moderation console, image messages; **Stranger Chat** if the gate is passed | 14–18 weeks | Public launch in London; D30 retention ≥ 20% (beta benchmark to validate); safety SLAs met |
+| **3. Intelligence** | AI Best Friend, advanced recommendations (learned compatibility), Premium (stores + web), voice messages | 10–14 weeks | Premium conversion ≥ 3% of MAU (hypothesis); AI safety red-team passed |
+| **4. Commercial** | Planner with Book on UNDO (Stripe Connect), partner redirects, listings import, business dashboard, sponsored placements, booking management and refunds | 16–22 weeks | 50 venue partners live in London; first sponsored campaigns; booking refund SLA met |
+| **5. Scale** | More UK cities, then one EU market (needs DSA/GDPR/AI Act work) or Australia (eSafety codes), national partnerships, self-hosted video and moderation, analytics, optimisation | Ongoing | Unit economics positive per city |
+
+## 10.2 Phase 1 milestones (this repository covers M1–M3 in code)
+
+| Milestone | Content | Status |
+| --- | --- | --- |
+| M1 | Monorepo, shared contracts, database schema and migrations, auth with sessions and email codes, capabilities registry | **Built** |
+| M2 | Profiles, photo upload with re-encoding and moderation queue, discovery (compatibility and random) with explanations, likes, matches | **Built** |
+| M3 | Real-time messaging (WebSocket), reactions, read receipts, typing indicators, block/report/unmatch, moderation admin API, data export, account deletion | **Built** |
+| M4 | Age assurance vendor integration (replace development provider), SMS one-time codes, Sign in with Apple/Google, S3 media storage, automated image moderation, push notifications | Needs credentials and contracts |
+| M5 | Store builds (EAS), TestFlight / Play internal testing, closed beta operations | Needs Apple/Google accounts |
+
+## 10.3 Team and cost estimate
+
+Assumptions: UK employees; salary ranges are typical London market estimates (*Estimate* — validate
+against current salary surveys); on-costs ≈ 25% (employer National Insurance at 15% above the
+threshold, pension, benefits, equipment). Founders' own time is not costed.
+
+| Role | Salary range | Phases |
+| --- | --- | --- |
+| Tech lead / senior full-stack engineer | £90k–£115k | 1–5 |
+| Senior React Native engineer | £75k–£95k | 1–5 |
+| Backend engineer | £65k–£85k | 1–5 |
+| Product designer | £55k–£75k | 1–5 (can start part-time/contract) |
+| Trust & safety lead | £55k–£75k | 2–5 (part-time advisory in Phase 1) |
+| Moderators (in-house or outsourced) | see [04](04-infrastructure-and-costs.md) §4.3 | 2–5 |
+| Commercial / partnerships lead | £55k–£75k + commission | 4–5 |
+
+| Phase | Team | People cost (loaded) | Moderation operations (only if Stranger Chat is live) | Legal & compliance | Vendors & infrastructure | **Phase total (estimate)** |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0–1 (≈ 5 months) | 4 (tech lead, RN, backend, designer) + part-time T&S advisor | £155k–£205k | — | £15k–£35k (DPIA, terms, privacy notice, OSA assessments) | £5k–£10k | **£175k–£250k** |
+| 2 (≈ 4 months) | + T&S lead | £142k–£185k | £0–£51k | £8k–£20k | £30k–£60k (age checks at launch volume, video, moderation APIs) | **£180k–£316k** |
+| 3 (≈ 3 months) | same | £106k–£139k | £0–£38k | £5k–£15k (subscription terms, AI safety case) | £20k–£60k (AI inference, moderation) | **£131k–£252k** |
+| 4 (≈ 5 months) | + commercial lead | £206k–£271k | £0–£64k | £10k–£25k (business terms, payments, ads policy) | £25k–£60k | **£241k–£420k** |
+| **To end of Phase 4 (≈ 17 months)** | | | | | | **≈ £0.73m–£1.24m** |
+
+How the people cost is calculated: the sum of the salary ranges for the roles in post × 1.25 on-costs
+× months / 12 (for example Phase 0–1: £285k–£370k salaries → £356k–£463k loaded per year → 5 months).
+Moderation uses the £7.6k–£12.7k per month range from [04](04-infrastructure-and-costs.md) §4.3.
+
+Not included: marketing and user acquisition (the largest variable in consumer social; a London
+launch typically needs a dedicated budget for events, creators and referral incentives), office,
+insurance (cyber, professional indemnity), accountancy, and contingency (add 15–20%).
+
+A cheaper path — a founder plus two engineers using contractors for design and legal — can reach a
+closed beta for roughly half the Phase 0–1 figure, but trust & safety operations cannot be skipped
+once real users can meet each other.
+
+## 10.4 Success metrics per phase
+
+| Metric | Why | Target (hypothesis to validate in beta) |
+| --- | --- | --- |
+| Verified sign-up completion | Age assurance is a funnel step; vendors differ | ≥ 70% of started sign-ups |
+| Profile completion with ≥ 1 approved photo | Supply quality | ≥ 80% of verified users |
+| Matches per active user per week | Core value | ≥ 2 |
+| Conversations with ≥ 3 messages each way | Real connection, not just matches | ≥ 30% of matches |
+| D1 / D7 / D30 retention | Habit | 40% / 25% / 15% at beta; improve in Phase 2 |
+| Reports per 1,000 DAU and median time to action | Safety | Track; action CSEA/underage within 1 hour |
+| Outings confirmed per 1,000 matches (Phase 2+) | "Meet differently" in practice | Track from Planner Lite |
+| Premium conversion, churn | Revenue | 3–5% of MAU; monthly churn < 15% |
+
+## 10.5 Go / no-go gates
+
+| Gate | Before | Must be true |
+| --- | --- | --- |
+| Closed beta | Inviting the first real users | HEAA vendor live (not the development provider); illegal content risk assessment and children's access assessment recorded; privacy notice and terms live; moderation queue staffed daily; incident runbooks written |
+| Public launch | App store release | Pen test done and high findings fixed; DPIA signed off; report SLA met for 4 weeks in beta |
+| Stranger Chat | Turning it on for anyone | Written App Review guidance or a successful review with the feature; liveness checks live; on-device and server moderation live; hash-list access; moderators on shift for all open hours; red-team sessions run |
+| Discovery bands | Using bands in ranking | Fairness review done; "How discovery works" page live; band included in data export |
+| Sensitive-attribute filters | Collecting ethnicity / skin tone | Consent flow reviewed by counsel; blind-index storage live; DPIA updated |
+| AI Best Friend | Any user access | Crisis protocol tested; disclosures in place; red-team results reviewed |
+| Book on UNDO | Taking money | Stripe Connect live; business terms, refund policy and price display reviewed; webhook-only confirmation tested |
+
+## 10.6 Pricing research and hypothesis (UK)
+
+**Market research (published UK prices found December 2026; sources disagree, so these are ranges):**
+
+| Product | 1-month price found | Notes |
+| --- | --- | --- |
+| Tinder Plus | £17.48–£24.99 | Longer plans much cheaper per month (e.g. ~£8.84/month on 6 months); under-29 discounts in the UK |
+| Tinder Gold | £26.48–£39.99 | |
+| Tinder Platinum | £35.00–£49.99 | |
+| Hinge+ | £24.99–£29.99 | 3 months £49.99; 6 months £74.99 (Guardian-reported figures) |
+| HingeX | £44.99 | 3 months £89.99; 6 months £129.99 |
+| Bumble Premium | ~£39.99 | Older source; also £16.99/week |
+
+**UNDO Premium hypothesis (to test, not to launch blindly):**
+
+- One Premium tier at launch (simpler to explain; second tier only if data shows demand).
+- Test monthly price points of **£14.99, £19.99 and £24.99** — positioned at or below the entry tiers
+  above, because UNDO is new and must earn trust.
+- Offer 3-month and 6-month terms at a meaningful discount (test ~30% and ~45% per-month savings,
+  in line with competitors' long-term discounts).
+- No age-based pricing at launch (simpler and avoids age-discrimination questions).
+- Validate with: a fake-door-free method (real purchase flows in beta with real prices), store price
+  experiments where available, and a survey (Van Westendorp) among beta users.
+
+Planner revenue hypotheses to validate with venues: booking fee or commission on Book on UNDO
+(competitor marketplaces typically take a percentage per booking), affiliate commission on partner
+redirects (set per programme), and sponsored placements sold as fixed-fee monthly packages first
+(simpler for small venues), with cost-per-click once the self-serve dashboard exists.
+
+## Sources (pricing)
+
+- mobiletopup.co.uk Tinder Plus price guide: https://www.mobiletopup.co.uk/infos/tinder-plus/tinder-plus-subscription-price
+- datingroo Tinder pricing: https://datingroo.co.uk/tinder/pricing/
+- Grazia (Bumble Premium UK): https://graziadaily.co.uk/life/in-the-news/cost-of-dating-app-thirties-premium
+- Guardian (via Magzter) on UK dating app costs, Hinge+ and HingeX: https://www.magzter.com/ja/stories/newspaper/The-Guardian/THE-PRICE-OF-LOVE-HOW-MUCH-DOES-DATING-COST-AND-WHO-PAYS-THE-BILL
+- TinderProfile.ai, Hinge+ UK pricing (Jan 2026): https://tinderprofile.ai/en-gb/blog/is-hinge-plus-worth-it/

@@ -1,0 +1,168 @@
+# 9. User journeys
+
+Each journey lists the steps, what the system does, and the edge cases that must be designed for.
+**P1** marks journeys implemented in this repository's Phase 1 code; the rest are specifications.
+
+## J1. Sign up (P1)
+
+1. Welcome screen: "UNDO — Meet Differently", **Create account** and **Sign in**. Only sign-in
+   methods the server reports as configured are shown (email always; phone, Apple and Google only when
+   their credentials are configured).
+2. Create account: email, password (12+ characters; a breached-password check is planned before
+   public launch), date of birth, acceptance of Terms and Privacy Notice (versions recorded).
+3. Under 18 by date of birth → refused with a neutral message; nothing is stored.
+4. Email code screen: 6-digit code sent; resend after 60 seconds; 5 wrong attempts invalidate it.
+5. Age check screen (J2).
+6. Profile setup (J3).
+
+Edge cases: email already registered ("An account with this email already exists — sign in
+instead"; registration is rate-limited per IP to limit account enumeration); banned identifier
+(refused with an appeal route); network loss mid-flow (state is server-side; the app resumes at the
+right step).
+
+## J2. Age assurance (P1 — with a development stand-in)
+
+1. The app explains why: "UNDO is for adults only. We check age with [vendor]. We only receive the
+   result, not your photo or documents."
+2. The user completes the vendor flow (facial age estimation; document check if the estimate is close
+   to 18).
+3. The vendor's signed webhook reports the outcome. Passed → the account can become visible. Failed →
+   the account is closed and the user is told how to appeal.
+
+In this repository, until vendor credentials exist, a **development** provider runs instead. It is
+labelled on screen as "Development age check — not a real verification", requires typing a
+confirmation, and the server refuses to start in production with it enabled.
+
+## J3. Profile setup (P1)
+
+1. Name (as shown), gender, what you're here for (dating / friendship / both), relationship goal
+   (if dating).
+2. Photos: at least one, up to six. Each is uploaded, re-encoded and queued for moderation; the user
+   sees "In review" until approved.
+3. Bio (500 characters), interests (pick 3–10 from the catalogue), languages, country and city.
+4. Discovery preferences: who you want to see, age range, distance.
+5. Location: optional device location (snapped to ~1 km on the server); otherwise the city is used.
+6. Done → Discover.
+
+## J4. Discover and match (P1)
+
+1. Discover shows one person at a time with photo, name, age, distance (if allowed), intent, bio,
+   interests and **why you're seeing them** ("You both like climbing and jazz", "Both looking for
+   friendship").
+2. Mode switch: **For you** (compatibility) or **Random** with a one-line explanation of each.
+3. Like or Pass. A like on someone who already liked you → "It's a match" moment → Message now or
+   Keep discovering.
+4. Out of people → an honest empty state ("No one else matches your filters right now") with a
+   shortcut to widen preferences.
+
+Edge cases: candidate blocked or deleted between fetch and like (like is rejected gracefully); both
+like simultaneously (the match is created once — enforced by the unique pair constraint); profile
+pending moderation (not shown to others).
+
+## J5. Messaging (P1)
+
+1. Matches list: new matches row and conversations with last message, time, unread dot.
+2. Conversation: messages appear in real time; typing indicator and read receipts if both users have
+   them on; long-press to react; message failed → tap to retry (idempotent).
+3. Menu: view profile, unmatch, block, report.
+
+## J6. Block, report, unmatch (P1)
+
+1. Report: choose a reason (underage, sexual content, harassment, hate, threats, self-harm,
+   scam or fraud, fake profile, spam, intimate image abuse, child sexual exploitation, other), add
+   details, submit. The report copies recent messages as evidence, then (by default) blocks.
+2. Block: the other person disappears everywhere, immediately, in both directions; the match and
+   conversation are removed for both.
+3. Unmatch: removes the match and conversation; the two people will not be shown to each other again.
+
+## J7. Moderator handles a report (P1 via admin API; console in Phase 2)
+
+1. Moderator lists open reports, highest priority first (underage and child exploitation first).
+2. Opens the report: profile snapshot, evidence, reporter's note, the reported user's history of
+   actions.
+3. Decides: dismiss, warn, suspend (with end date) or ban. A reason is mandatory. Ban revokes all
+   sessions immediately and stores a keyed hash of the email to prevent re-registration.
+4. Every action writes to the audit log. Child sexual exploitation reports follow the incident
+   runbook (preserve evidence, escalate to the designated lead, report to the authorities).
+
+## J8. Delete account and export data (P1)
+
+- Export: Settings → Your data → Download. Returns a JSON file of the user's profile, photos list,
+  preferences, likes they made, matches, messages they sent, reports they filed and their age-check
+  outcomes.
+- Delete: Settings → Delete account → enter password → confirm. Sessions end, photos are deleted
+  from storage, the account and its matches and conversations are removed, and messages the user
+  sent that remain in reports keep only the content needed as evidence. If the account is banned, a
+  hashed identifier is kept to prevent re-registration.
+
+## J9. Spin the Wheel (Phase 2)
+
+1. Wheel screen shows today's spins left and the mode (Compatibility / Random) with "How this
+   works".
+2. Spin: the server picks the result first (respecting allowance and filters), then the wheel
+   animates with real physics to that result; haptics tick per segment; sound if not muted;
+   "Reduce motion" shows a short cross-fade instead.
+3. Reveal: profile card with reasons. Like / Pass / Spin again (if spins remain).
+4. Out of spins: shows when spins reset; Premium shows its allowance — never a pay-per-spin offer.
+
+## J10. Stranger Chat (Phase 2, behind a go/no-go gate)
+
+1. Entry requires: age verified, selfie liveness passed, account older than 24 hours, no active
+   restrictions, and Stranger Chat open (staffed hours).
+2. First time: the rules (no nudity, no minors, be kind, you can leave any time, how reporting and
+   evidence work) and camera/microphone permission.
+3. Start → "Finding someone…" with preferences (country, language, interests).
+4. Connected: partner's verified first name, age, country and photo; video blurred until both
+   reveal; controls: mute, camera off, Next, Like, Report.
+5. Mutual Like → match and conversation. Next → back to the queue. Report → call ends, partner
+   blocked, report filed with evidence frames.
+6. Connection drops → automatic reconnect for 10 seconds, then the pairing ends gracefully.
+
+## J11. Mutuals (Phase 2)
+
+1. Add a connection by username/QR code or by accepting a request; optional contact discovery
+   (explicit permission screen; numbers matched and discarded).
+2. Mutuals tab shows people connected to your connections, with the count of shared connections
+   (and their names only if those connections allow it).
+3. Like privately; mutual like → match.
+
+## J12. AI Best Friend (Phase 3)
+
+1. First open: "I'm your AI Best Friend — an AI, not a person." Choose a name, tone and humour level;
+   memory on/off.
+2. Chat with streaming replies. Quick actions: "Help me reply" (draft only, never sent automatically),
+   "Plan a date idea", "I need to vent".
+3. If messages show crisis signals: the AI switches to a serious, supportive tone and shows crisis
+   resources for the user's country; this cannot be turned off.
+4. Memory screen lists what it remembers; each item can be deleted; "Forget everything" wipes all.
+
+## J13. Plan and book an outing (Phase 4)
+
+1. From a conversation or the Planner tab: **Plan something** → choose a category (cinema, bowling,
+   comedy…) → browse listings with filters (area, price, date).
+2. Add 1–3 options to an outing and invite the match or a group. Members vote; the organiser
+   confirms the winning option and time.
+3. Booking by mode:
+   - **Book on UNDO**: choose quantity → price including all fees → pay with Apple Pay / Google Pay
+     / card (Stripe) → confirmation only after the payment webhook → tickets and calendar file.
+   - **Book with partner**: "You'll book on ODEON's site" → in-app browser → UNDO records the click.
+   - **Plan only**: the time and place are confirmed; nothing is sold.
+4. Itinerary in the conversation; reminders; cancellation according to the snapshot policy;
+   refunds tracked in booking history.
+
+## J14. Business onboarding and a sponsored campaign (Phase 4)
+
+1. Venue signs up in the business dashboard → company details → Stripe Connect onboarding → UNDO
+   approval.
+2. Creates venue, photos (moderated), listings and slots.
+3. Creates a campaign: listings, cities, categories, dates, budget, bid → submitted for ad review →
+   active.
+4. Dashboard: impressions, clicks, bookings, spend; invoices.
+
+## J15. Buy Premium (Phase 3)
+
+1. Premium screen lists benefits precisely ("browse a wider discovery range — it does not guarantee
+   matches"), price including VAT, renewal terms and how to cancel, before purchase.
+2. Purchase via App Store / Google Play (in the apps) or Stripe (web).
+3. Entitlements update within seconds via webhook; renewal reminders; cancel in two taps (store
+   subscription management or web).

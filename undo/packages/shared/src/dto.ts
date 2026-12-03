@@ -1,0 +1,218 @@
+import type { DiscoveryMode, Gender, Intent, Reaction, RelationshipGoal, ReportCategory } from './schemas';
+
+// Response shapes returned by the API. Kept as plain TypeScript types: the server builds them,
+// the client consumes them, and tests assert on them.
+
+export interface ApiErrorBody {
+  error: {
+    code: string;
+    message: string;
+    /** Field-level validation messages, keyed by dotted path. */
+    fields?: Record<string, string>;
+  };
+}
+
+export type OnboardingStep = 'verify_email' | 'age_check' | 'profile' | 'photos' | 'preferences' | 'done';
+
+export type AgeStatus = 'unverified' | 'pending' | 'verified' | 'failed';
+
+export interface PhotoDto {
+  id: string;
+  position: number;
+  status: 'pending' | 'approved' | 'rejected';
+  rejectionReason: string | null;
+  url: string;
+  thumbUrl: string;
+}
+
+export interface ProfileDto {
+  displayName: string;
+  bio: string;
+  gender: Gender;
+  intent: Intent;
+  relationshipGoal: RelationshipGoal | null;
+  languages: string[];
+  interests: string[];
+  countryCode: string;
+  city: string;
+  hasLocation: boolean;
+  visible: boolean;
+}
+
+export interface PreferencesDto {
+  seekGenders: Gender[];
+  ageMin: number;
+  ageMax: number;
+  maxDistanceKm: number;
+}
+
+export interface PrivacyDto {
+  showDistance: boolean;
+  readReceipts: boolean;
+  typingIndicators: boolean;
+  showActiveStatus: boolean;
+}
+
+export interface MeDto {
+  user: {
+    id: string;
+    email: string;
+    emailVerified: boolean;
+    age: number;
+    ageStatus: AgeStatus;
+    status: 'active' | 'suspended' | 'banned';
+    isStaff: boolean;
+    createdAt: string;
+  };
+  profile: ProfileDto | null;
+  photos: PhotoDto[];
+  preferences: PreferencesDto | null;
+  privacy: PrivacyDto;
+  nextStep: OnboardingStep;
+}
+
+export interface SessionDto {
+  token: string;
+  expiresAt: string;
+  me: MeDto;
+}
+
+export interface PublicPhotoDto {
+  id: string;
+  url: string;
+  thumbUrl: string;
+}
+
+export interface PersonCardDto {
+  userId: string;
+  displayName: string;
+  age: number;
+  gender: Gender;
+  intent: Intent;
+  relationshipGoal: RelationshipGoal | null;
+  bio: string;
+  interests: string[];
+  languages: string[];
+  city: string;
+  countryCode: string;
+  /** Rounded, snapped distance in km; null when unknown or hidden by the person. */
+  distanceKm: number | null;
+  /** Coarse activity hint; null when the person hides active status. */
+  activeRecently: boolean | null;
+  photos: PublicPhotoDto[];
+}
+
+export interface DiscoveryCardDto extends PersonCardDto {
+  /** Plain-language reasons this person is shown. */
+  reasons: string[];
+  /** Interests both people share (slugs). */
+  sharedInterests: string[];
+}
+
+export interface DiscoveryResponseDto {
+  mode: DiscoveryMode;
+  /** How this mode selects people, shown in the app's "How this works" sheet. */
+  explanation: string;
+  cards: DiscoveryCardDto[];
+}
+
+export interface SwipeResultDto {
+  matched: boolean;
+  match: MatchDto | null;
+}
+
+export interface MatchDto {
+  matchId: string;
+  conversationId: string;
+  matchedAt: string;
+  other: PersonCardDto;
+}
+
+export interface MessageDto {
+  id: string;
+  conversationId: string;
+  senderId: string | null;
+  clientId: string;
+  body: string;
+  hasLink: boolean;
+  createdAt: string;
+  reactions: Array<{ userId: string; emoji: Reaction }>;
+}
+
+export interface ConversationSummaryDto {
+  conversationId: string;
+  matchId: string;
+  matchedAt: string;
+  other: PersonCardDto;
+  lastMessage: MessageDto | null;
+  unreadCount: number;
+}
+
+export interface MessagesPageDto {
+  messages: MessageDto[];
+  /** Highest message id the other person has read; null if receipts are off for either person. */
+  otherLastReadMessageId: string | null;
+  hasMore: boolean;
+}
+
+export interface BlockedUserDto {
+  userId: string;
+  displayName: string | null;
+  blockedAt: string;
+}
+
+export interface CapabilitiesDto {
+  environment: 'development' | 'test' | 'production';
+  auth: { email: boolean; phone: boolean; apple: boolean; google: boolean };
+  email: { transport: 'console' | 'smtp' | 'memory'; deliversRealEmail: boolean };
+  ageAssurance: {
+    provider: string;
+    /** True only for a vendor method Ofcom recognises as capable of being highly effective. */
+    highlyEffective: boolean;
+  };
+  media: { storage: 'local' | 's3'; moderation: 'manual' | 'auto_approve_development' };
+  realtime: { websocketPath: string; pubsub: 'memory' | 'redis' };
+  features: {
+    discovery: boolean;
+    matching: boolean;
+    messaging: boolean;
+    wheel: boolean;
+    strangerChat: boolean;
+    mutuals: boolean;
+    aiBestFriend: boolean;
+    planner: boolean;
+    premium: boolean;
+  };
+}
+
+export interface ReportSummaryDto {
+  id: string;
+  category: ReportCategory;
+  priority: number;
+  status: 'open' | 'actioned' | 'dismissed';
+  context: 'profile' | 'conversation' | 'other';
+  details: string;
+  createdAt: string;
+  reporterId: string | null;
+  reportedUserId: string | null;
+  reportedUser: { displayName: string | null; email: string | null; status: string | null };
+}
+
+export interface ReportEvidenceMessage {
+  id: string;
+  fromReporter: boolean;
+  body: string;
+  createdAt: string;
+}
+
+export interface ReportDetailDto extends ReportSummaryDto {
+  snapshot: {
+    displayName: string | null;
+    bio: string | null;
+    city: string | null;
+    photos: Array<{ url: string }>;
+  };
+  messages: ReportEvidenceMessage[];
+  priorActions: Array<{ action: string; reason: string; createdAt: string }>;
+  resolution: { action: string; note: string; resolvedAt: string } | null;
+}

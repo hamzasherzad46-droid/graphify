@@ -1,0 +1,25 @@
+import type { MatchDto, MessageDto } from './dto';
+import type { Reaction } from './schemas';
+
+/** Messages the client sends over the realtime WebSocket. */
+export type ClientEvent =
+  | { type: 'auth'; token: string }
+  | { type: 'typing'; conversationId: string }
+  | { type: 'ping' };
+
+/** Messages the server sends over the realtime WebSocket. */
+export type ServerEvent =
+  | { type: 'ready'; userId: string }
+  | { type: 'error'; code: string; message: string }
+  | { type: 'pong' }
+  | { type: 'match.created'; match: MatchDto }
+  | { type: 'match.removed'; matchId: string; conversationId: string }
+  | { type: 'message.created'; message: MessageDto }
+  | { type: 'message.reaction'; conversationId: string; messageId: string; userId: string; emoji: Reaction | null }
+  | { type: 'conversation.read'; conversationId: string; userId: string; upToMessageId: string }
+  | { type: 'typing'; conversationId: string; userId: string }
+  | { type: 'session.revoked' };
+
+export const REALTIME_PATH = '/v1/realtime';
+/** The server closes a socket that has not authenticated within this many milliseconds. */
+export const REALTIME_AUTH_TIMEOUT_MS = 5000;

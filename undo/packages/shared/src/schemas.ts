@@ -1,0 +1,286 @@
+import { z } from 'zod';
+import { MAXIMUM_AGE, MINIMUM_AGE, parseIsoDate } from './age';
+import { COUNTRY_CODES, LANGUAGE_CODES } from './geo-data';
+import { INTEREST_SLUGS } from './interests';
+
+// ---------------------------------------------------------------------------
+// Closed sets (stored as Postgres enums or checked text; never rename values)
+// ---------------------------------------------------------------------------
+
+export const GENDERS = ['woman', 'man', 'nonbinary'] as const;
+export type Gender = (typeof GENDERS)[number];
+export const GENDER_LABELS: Record<Gender, string> = {
+  woman: 'Woman',
+  man: 'Man',
+  nonbinary: 'Non-binary',
+};
+export const GENDER_PLURAL_LABELS: Record<Gender, string> = {
+  woman: 'Women',
+  man: 'Men',
+  nonbinary: 'Non-binary people',
+};
+
+export const INTENTS = ['dating', 'friendship', 'both'] as const;
+export type Intent = (typeof INTENTS)[number];
+export const INTENT_LABELS: Record<Intent, string> = {
+  dating: 'Dating',
+  friendship: 'Friendship',
+  both: 'Dating and friendship',
+};
+
+export const RELATIONSHIP_GOALS = ['long_term', 'short_term', 'open', 'figuring_out'] as const;
+export type RelationshipGoal = (typeof RELATIONSHIP_GOALS)[number];
+export const RELATIONSHIP_GOAL_LABELS: Record<RelationshipGoal, string> = {
+  long_term: 'A long-term relationship',
+  short_term: 'Something short-term',
+  open: 'Open to either',
+  figuring_out: 'Still figuring it out',
+};
+
+export const REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🔥'] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
+export const REPORT_CATEGORIES = [
+  { id: 'underage', label: 'They might be under 18', priority: 1 },
+  { id: 'csea', label: 'Child sexual abuse or exploitation', priority: 1 },
+  { id: 'threats_violence', label: 'Threats or violence', priority: 2 },
+  { id: 'self_harm', label: 'Self-harm or suicide', priority: 2 },
+  { id: 'intimate_image_abuse', label: 'Sharing intimate images without consent', priority: 2 },
+  { id: 'sexual_content', label: 'Nudity or sexual content', priority: 3 },
+  { id: 'harassment', label: 'Harassment or bullying', priority: 3 },
+  { id: 'hate', label: 'Hate or discrimination', priority: 3 },
+  { id: 'scam_fraud', label: 'Scam, fraud or asking for money', priority: 3 },
+  { id: 'fake_profile', label: 'Fake profile or impersonation', priority: 4 },
+  { id: 'spam', label: 'Spam or advertising', priority: 4 },
+  { id: 'other', label: 'Something else', priority: 4 },
+] as const;
+export type ReportCategory = (typeof REPORT_CATEGORIES)[number]['id'];
+export const REPORT_CATEGORY_IDS = REPORT_CATEGORIES.map((c) => c.id) as [ReportCategory, ...ReportCategory[]];
+export function reportPriority(category: ReportCategory): number {
+  return REPORT_CATEGORIES.find((c) => c.id === category)?.priority ?? 4;
+}
+
+export const MAX_PHOTOS = 6;
+export const PASSWORD_MIN_LENGTH = 12;
+export const AGE_CONFIRMATION_PHRASE = 'I am 18 or over';
+
+// ---------------------------------------------------------------------------
+// Reusable field schemas
+// ---------------------------------------------------------------------------
+
+const email = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address').max(254));
+const uuid = z.uuid();
+
+function uniqueArray<T extends z.ZodType>(item: T, min: number, max: number, what: string) {
+  return z
+    .array(item)
+    .min(min, `Choose at least ${min} ${what}`)
+    .max(max, `Choose at most ${max} ${what}`)
+    .refine((a) => new Set(a).size === a.length, `Each ${what.replace(/s$/, '')} can only be chosen once`);
+}
+
+const NAME_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M}' .-]*$/u;
+const LINK_PATTERN = /(https?:\/\/|www\.)/i;
+
+export const dateOfBirthSchema = z
+  .string()
+  .refine((v) => parseIsoDate(v) !== null, 'Enter a valid date (YYYY-MM-DD)');
+
+// ---------------------------------------------------------------------------
+// Auth
+// ---------------------------------------------------------------------------
+
+export const RegisterInput = z.object({
+  email,
+  password: z
+    .string()
+    .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters`)
+    .max(128, 'Use at most 128 characters'),
+  dateOfBirth: dateOfBirthSchema,
+  acceptTerms: z.literal(true, 'You need to accept the Terms and Privacy Notice'),
+});
+export type RegisterInput = z.infer<typeof RegisterInput>;
+
+export const LoginInput = z.object({
+  email,
+  password: z.string().min(1, 'Enter your password').max(128),
+});
+export type LoginInput = z.infer<typeof LoginInput>;
+
+export const VerifyCodeInput = z.object({
+  code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code'),
+});
+
+export const ForgotPasswordInput = z.object({ email });
+
+export const ResetPasswordInput = z.object({
+  email,
+  code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code'),
+  newPassword: z
+    .string()
+    .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters`)
+    .max(128),
+});
+
+export const DeleteAccountInput = z.object({
+  password: z.string().min(1, 'Enter your password'),
+});
+
+export const DevelopmentAgeConfirmationInput = z.object({
+  confirmation: z.literal(AGE_CONFIRMATION_PHRASE, `Type "${AGE_CONFIRMATION_PHRASE}" to continue`),
+});
+
+// ---------------------------------------------------------------------------
+// Profile and settings
+// ---------------------------------------------------------------------------
+
+export const ProfileInput = z
+  .object({
+    displayName: z
+      .string()
+      .trim()
+      .min(1, 'Enter your name')
+      .max(40, 'Keep your name under 40 characters')
+      .regex(NAME_PATTERN, 'Use letters, spaces, hyphens and apostrophes only'),
+    bio: z
+      .string()
+      .trim()
+      .max(500, 'Keep your bio under 500 characters')
+      .refine((v) => !LINK_PATTERN.test(v), 'Links are not allowed in your bio')
+      .default(''),
+    gender: z.enum(GENDERS),
+    intent: z.enum(INTENTS),
+    relationshipGoal: z.enum(RELATIONSHIP_GOALS).nullable().default(null),
+    languages: uniqueArray(
+      z.string().refine((c) => LANGUAGE_CODES.has(c), 'Unknown language'),
+      1,
+      8,
+      'languages',
+    ),
+    interests: uniqueArray(
+      z.string().refine((s) => INTEREST_SLUGS.has(s), 'Unknown interest'),
+      3,
+      10,
+      'interests',
+    ),
+    countryCode: z.string().refine((c) => COUNTRY_CODES.has(c), 'Choose a country'),
+    city: z.string().trim().min(1, 'Enter your town or city').max(80),
+  })
+  .superRefine((p, ctx) => {
+    if (p.intent === 'friendship' && p.relationshipGoal !== null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['relationshipGoal'],
+        message: 'Relationship goals only apply to dating',
+      });
+    }
+    if (p.intent === 'dating' && p.relationshipGoal === null) {
+      ctx.addIssue({ code: 'custom', path: ['relationshipGoal'], message: 'Choose what you are looking for' });
+    }
+  });
+export type ProfileInput = z.infer<typeof ProfileInput>;
+
+export const LocationInput = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
+export const PreferencesInput = z
+  .object({
+    seekGenders: uniqueArray(z.enum(GENDERS), 1, GENDERS.length, 'options'),
+    ageMin: z.number().int().min(MINIMUM_AGE).max(MAXIMUM_AGE),
+    ageMax: z.number().int().min(MINIMUM_AGE).max(MAXIMUM_AGE),
+    maxDistanceKm: z.number().int().min(1).max(300),
+  })
+  .refine((p) => p.ageMin <= p.ageMax, { path: ['ageMax'], message: 'Maximum age must be at least the minimum' });
+export type PreferencesInput = z.infer<typeof PreferencesInput>;
+
+export const PrivacyInput = z
+  .object({
+    showDistance: z.boolean(),
+    readReceipts: z.boolean(),
+    typingIndicators: z.boolean(),
+    showActiveStatus: z.boolean(),
+  })
+  .partial();
+export type PrivacyInput = z.infer<typeof PrivacyInput>;
+
+export const VisibilityInput = z.object({ visible: z.boolean() });
+
+export const PhotoOrderInput = z.object({
+  photoIds: uniqueArray(uuid, 1, MAX_PHOTOS, 'photos'),
+});
+
+// ---------------------------------------------------------------------------
+// Discovery, matching, messaging, safety
+// ---------------------------------------------------------------------------
+
+export const DISCOVERY_MODES = ['compatibility', 'random'] as const;
+export type DiscoveryMode = (typeof DISCOVERY_MODES)[number];
+
+export const DiscoveryQuery = z.object({
+  mode: z.enum(DISCOVERY_MODES).default('compatibility'),
+  limit: z.coerce.number().int().min(1).max(30).default(10),
+});
+
+export const SwipeInput = z.object({
+  targetId: uuid,
+  action: z.enum(['like', 'pass']),
+});
+
+export const SendMessageInput = z.object({
+  clientId: uuid,
+  body: z.string().trim().min(1, 'Write a message').max(2000, 'Keep messages under 2,000 characters'),
+});
+
+export const MessagesQuery = z.object({
+  before: z
+    .string()
+    .regex(/^\d+$/)
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const ReactionInput = z.object({ emoji: z.enum(REACTIONS).nullable() });
+
+export const ReadInput = z.object({ upToMessageId: z.string().regex(/^\d+$/) });
+
+export const BlockInput = z.object({ userId: uuid });
+
+export const ReportInput = z.object({
+  userId: uuid,
+  category: z.enum(REPORT_CATEGORY_IDS),
+  context: z.enum(['profile', 'conversation', 'other']),
+  details: z.string().trim().max(2000).default(''),
+  alsoBlock: z.boolean().default(true),
+});
+export type ReportInput = z.infer<typeof ReportInput>;
+
+// ---------------------------------------------------------------------------
+// Staff
+// ---------------------------------------------------------------------------
+
+export const ResolveReportInput = z
+  .object({
+    action: z.enum(['dismiss', 'warn', 'suspend', 'ban']),
+    reason: z.string().trim().min(3, 'Give a reason').max(1000),
+    suspendDays: z.number().int().min(1).max(365).optional(),
+  })
+  .refine((v) => v.action !== 'suspend' || v.suspendDays !== undefined, {
+    path: ['suspendDays'],
+    message: 'Choose how many days to suspend for',
+  });
+
+export const PhotoDecisionInput = z
+  .object({
+    decision: z.enum(['approve', 'reject']),
+    reason: z.string().trim().max(500).optional(),
+  })
+  .refine((v) => v.decision === 'approve' || (v.reason !== undefined && v.reason.length >= 3), {
+    path: ['reason'],
+    message: 'Give a reason for rejecting the photo',
+  });
+
+export const UserActionInput = z.object({
+  reason: z.string().trim().min(3).max(1000),
+});

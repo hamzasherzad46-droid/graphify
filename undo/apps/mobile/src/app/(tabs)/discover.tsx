@@ -40,6 +40,8 @@ export default function Discover() {
   const [loading, setLoading] = useState(true);
   const [exhausted, setExhausted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set when loading the deck itself failed (as opposed to a single like or pass).
+  const [loadError, setLoadError] = useState<{ suspended: boolean; message: string } | null>(null);
   const [acting, setActing] = useState(false);
   const [showHow, setShowHow] = useState(false);
   const [match, setMatch] = useState<MatchDto | null>(null);
@@ -50,6 +52,7 @@ export default function Discover() {
     async (m: DiscoveryMode, replace: boolean) => {
       setLoading(true);
       setError(null);
+      setLoadError(null);
       try {
         const res = await get<DiscoveryResponseDto>(`/v1/discovery?mode=${m}&limit=10`);
         setExplanation(res.explanation);
@@ -61,8 +64,9 @@ export default function Discover() {
         // Fewer than a full page means there is nobody else to fetch right now.
         setExhausted(res.cards.length < 10);
       } catch (err) {
-        setError(errorMessage(err));
-        if (err instanceof ApiError && err.code === 'account_suspended') setExhausted(true);
+        const suspended = err instanceof ApiError && err.code === 'account_suspended';
+        setLoadError({ suspended, message: errorMessage(err) });
+        if (suspended) setExhausted(true);
       } finally {
         setLoading(false);
       }
@@ -153,6 +157,22 @@ export default function Discover() {
             </Animated.View>
           ) : loading ? (
             <Loading />
+          ) : loadError ? (
+            <Animated.View entering={FadeIn} style={{ flex: 1, justifyContent: 'center', gap: spacing.lg, paddingVertical: spacing.xxxl }}>
+              <Text variant="displayS">{loadError.suspended ? 'Your account is suspended' : 'Discovery didn’t load'}</Text>
+              <Text muted>{loadError.message}</Text>
+              {loadError.suspended ? (
+                <>
+                  <Text muted>
+                    While it is suspended you are hidden from discovery and can’t send messages. We emailed you the reason. You can
+                    still change your settings, download your data or delete your account.
+                  </Text>
+                  <Button label="Go to your account" kind="secondary" onPress={() => router.push('/you')} />
+                </>
+              ) : (
+                <Button label="Try again" kind="secondary" onPress={() => load(mode, true)} />
+              )}
+            </Animated.View>
           ) : (
             <Animated.View entering={FadeIn} style={{ flex: 1, justifyContent: 'center', gap: spacing.lg, paddingVertical: spacing.xxxl }}>
               <Text variant="displayS">You’re all caught up</Text>

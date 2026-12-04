@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { PASSWORD_MIN_LENGTH } from '@undo/shared';
 import { errorMessage, fieldErrors, post } from '../../lib/api';
 import { Button, Field, Header, Notice, Screen, Text } from '../../ui/components';
+import { goBack } from '../../features/navigation';
 import { spacing } from '../../ui/theme';
 
 export default function ForgotPassword() {
@@ -48,7 +49,7 @@ export default function ForgotPassword() {
 
   return (
     <Screen>
-      <Header title="Reset your password" onBack={() => router.back()} />
+      <Header title="Reset your password" onBack={() => goBack('/welcome')} />
       {error && Object.keys(fields).length === 0 ? <Notice tone="danger">{error}</Notice> : null}
       {message ? <Notice tone="success">{message}</Notice> : null}
       {stage === 'request' ? (

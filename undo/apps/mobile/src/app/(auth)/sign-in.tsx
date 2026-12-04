@@ -4,6 +4,7 @@ import type { SessionDto } from '@undo/shared';
 import { errorMessage, post } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { Button, Field, Header, Notice, Screen } from '../../ui/components';
+import { goBack } from '../../features/navigation';
 import { spacing } from '../../ui/theme';
 
 export default function SignIn() {
@@ -29,7 +30,7 @@ export default function SignIn() {
 
   return (
     <Screen>
-      <Header title="Welcome back" onBack={() => router.back()} />
+      <Header title="Welcome back" onBack={() => goBack('/welcome')} />
       {error ? <Notice tone="danger">{error}</Notice> : null}
       <Field
         label="Email"

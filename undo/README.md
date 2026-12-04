@@ -68,8 +68,12 @@ The web build has been run end to end in a headless browser against a local API 
 to a match and a real-time chat between two signed-in accounts (typing, read receipts, reactions,
 link warning) in light and dark mode, then privacy settings, a second photo held for review, report
 and block, unblock, a moderator's warning and photo approval, data export, a wrong-password
-deletion attempt and account deletion. The browser console showed no errors apart from the
-expected refusals in those last two steps. The iOS and Android builds have not been run yet: they
+deletion attempt and account deletion. A second pass of 22 checks covered the edge cases:
+under-18 refusal, wrong codes, password reset, signing out mid-onboarding, both discovery modes and
+the empty state, profile, photo and location edits, unmatching (seen live by the other person),
+hiding from discovery, suspension and restore, a ban that signs the member out live, unknown
+addresses, desktop width and accessible button names. The browser console showed no errors apart
+from the refusals those checks provoke on purpose. The iOS and Android builds have not been run yet: they
 need Xcode or Android Studio (or EAS) on a machine that has them.
 
 ### Development stand-ins (the server refuses to start in production with any of them)

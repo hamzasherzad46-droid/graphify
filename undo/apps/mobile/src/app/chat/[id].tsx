@@ -15,6 +15,7 @@ import { Button, IconButton, ListRow, Loading, Notice, Text } from '../../ui/com
 import { Icon } from '../../ui/icons';
 import { ConfirmSheet, Sheet } from '../../ui/Sheet';
 import { PersonCard } from '../../features/PersonCard';
+import { goBack } from '../../features/navigation';
 import { fonts, radii, spacing, typeScale, useColors } from '../../ui/theme';
 
 const TYPING_SEND_INTERVAL = 2500;
@@ -153,7 +154,8 @@ export default function Chat() {
       await qc.invalidateQueries({ queryKey: keys.conversations });
       qc.removeQueries({ queryKey: keys.messages(id) });
       setConfirm(null);
-      router.back();
+      // Works when the chat was opened from a link too, where there is nothing to go back to.
+      goBack('/chats');
     } catch (err) {
       setActionError(errorMessage(err));
     } finally {
@@ -184,7 +186,7 @@ export default function Chat() {
               borderBottomColor: c.border,
             }}
           >
-            <IconButton icon="back" label="Back" tone="plain" onPress={() => (router.canGoBack() ? router.back() : router.replace('/chats'))} />
+            <IconButton icon="back" label="Back" tone="plain" onPress={() => goBack('/chats')} />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={other ? `View ${other.displayName}'s profile` : 'View profile'}

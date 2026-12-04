@@ -71,7 +71,7 @@ export const emails = {
   }),
   suspended: (reason: string, until: Date) => ({
     subject: 'Your UNDO account has been suspended',
-    text: `Your account is suspended until ${until.toUTCString()}.\n\nReason: ${reason}\n\nWhile suspended, your profile is hidden and you cannot message anyone. You can still sign in to download or delete your data.${SIGN_OFF}`,
+    text: `Your account is suspended until ${formatUtc(until)}.\n\nReason: ${reason}\n\nWhile suspended, your profile is hidden and you cannot message anyone. You can still sign in to download or delete your data.${SIGN_OFF}`,
   }),
   banned: (reason: string) => ({
     subject: 'Your UNDO account has been closed',
@@ -92,3 +92,8 @@ export const emails = {
     text: `A priority 1 report (${category}) was filed and needs review now.\n\nReport ID: ${reportId}`,
   }),
 };
+
+/** "7 December 2026 at 22:34 UTC": unambiguous for people in any country. */
+export function formatUtc(date: Date): string {
+  return `${date.toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' })} UTC`;
+}

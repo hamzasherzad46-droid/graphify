@@ -5,6 +5,7 @@ import { PASSWORD_MIN_LENGTH, type SessionDto } from '@undo/shared';
 import { errorMessage, fieldErrors, post } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { Button, Field, Header, Notice, Screen, Text } from '../../ui/components';
+import { goBack } from '../../features/navigation';
 import { Icon } from '../../ui/icons';
 import { spacing, useColors } from '../../ui/theme';
 
@@ -41,7 +42,7 @@ export default function SignUp() {
 
   return (
     <Screen>
-      <Header title="Create your account" onBack={() => router.back()} />
+      <Header title="Create your account" onBack={() => goBack('/welcome')} />
       {error && Object.keys(fields).length === 0 ? <Notice tone="danger">{error}</Notice> : null}
       <Field
         label="Email"

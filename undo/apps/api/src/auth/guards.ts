@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AppDeps, AuthContext } from '../context';
 import { HttpError, forbidden, unauthorized } from '../errors';
 import { lookupSession } from './sessions';
+import { formatUtc } from '../mail';
 
 const ACTIVE_TOUCH_MS = 5 * 60 * 1000;
 
@@ -56,7 +57,7 @@ export function createGuards(deps: AppDeps): Guards {
       throw new HttpError(
         403,
         'account_suspended',
-        `Your account is suspended${a.suspendedUntil ? ` until ${a.suspendedUntil.toUTCString()}` : ''}.`,
+        `Your account is suspended${a.suspendedUntil ? ` until ${formatUtc(a.suspendedUntil)}` : ''}.`,
       );
     }
     if (!a.emailVerified) throw forbidden('email_not_verified', 'Verify your email address first.');

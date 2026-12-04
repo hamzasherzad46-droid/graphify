@@ -34,7 +34,7 @@ export default function ReportDetail() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [unbanReason, setUnbanReason] = useState('');
-  const [unbanMessage, setUnbanMessage] = useState<string | null>(null);
+  const [unbanResult, setUnbanResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function resolve() {
     if (!action) return;
@@ -56,14 +56,14 @@ export default function ReportDetail() {
 
   async function unban(userId: string) {
     setBusy(true);
-    setUnbanMessage(null);
+    setUnbanResult(null);
     try {
       await post(`/v1/admin/users/${userId}/unban`, { reason: unbanReason });
       setUnbanReason('');
-      setUnbanMessage('The account is active again.');
+      setUnbanResult({ ok: true, text: 'The account is active again.' });
       await qc.invalidateQueries({ queryKey: ['admin'] });
     } catch (err) {
-      setUnbanMessage(errorMessage(err));
+      setUnbanResult({ ok: false, text: errorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -222,12 +222,17 @@ export default function ReportDetail() {
             </Section>
           )}
 
-          {r.reportedUserId && (r.reportedUser.status === 'banned' || r.reportedUser.status === 'suspended') ? (
+          {unbanResult?.ok ? (
+            // Shown on its own: once the account is active the appeal controls below disappear.
+            <Section title="Appeal">
+              <Notice tone="success">{unbanResult.text}</Notice>
+            </Section>
+          ) : r.reportedUserId && (r.reportedUser.status === 'banned' || r.reportedUser.status === 'suspended') ? (
             <Section title="Appeal">
               <Text variant="secondary" muted style={{ marginBottom: spacing.sm }}>
                 Restores a suspended or banned account after a successful appeal. Matches ended by a ban are not restored.
               </Text>
-              {unbanMessage ? <Notice>{unbanMessage}</Notice> : null}
+              {unbanResult ? <Notice tone="danger">{unbanResult.text}</Notice> : null}
               <Field label="Reason" value={unbanReason} onChangeText={setUnbanReason} maxLength={1000} />
               <Button
                 label="Restore account"

@@ -13,6 +13,7 @@ product plan, the brand, and the Phase 1 foundation in working code.
 | [`packages/shared`](packages/shared) | Validation schemas, API types, realtime event types, design tokens and reference data shared by the server and the app |
 | [`apps/api`](apps/api) | The Phase 1 backend (Node.js, Fastify, PostgreSQL, Redis) with integration tests |
 | [`apps/mobile`](apps/mobile) | The Phase 1 app for iOS, Android and the web (Expo, React Native, Expo Router) |
+| [`render.yaml`](render.yaml) | A private, password-protected test copy on Render's free plan, for trying the app on a phone (see "Try it on your phone") |
 
 Read the planning pack in order, starting with [docs/01-product-analysis.md](docs/01-product-analysis.md).
 Items marked **Decision needed** in the docs are choices for the founders, not engineering defaults.
@@ -81,9 +82,10 @@ need Xcode or Android Studio (or EAS) on a machine that has them.
 | Stand-in | Why | What production needs |
 | --- | --- | --- |
 | Development age check (self-declaration plus the registered date of birth) | Highly effective age assurance needs a vendor contract | A certified provider such as Yoti, Persona or Veriff (credentials and contract) |
-| Console mail (codes printed to the server log) | No mail provider configured | SMTP or an email API (credentials) |
-| Local disk photo storage | No cloud account configured | S3-compatible storage and a CDN (credentials) |
+| Console mail (printed to the server log, and readable by each member in the app's test inbox) | No mail provider configured | SMTP or an email API (credentials) |
+| Local disk or database photo storage (`MEDIA_STORAGE=local` or `database`) | No cloud account configured | S3-compatible storage and a CDN (credentials) |
 | Photo auto-approval (optional) | Lets one developer test without a moderator | Human moderation and an image-moderation vendor |
+| Demo accounts that like you back (`DEMO_ACCOUNTS_LIKE_BACK`, optional) | Lets one person try matching and chat on a test copy | Off: only real people, and only real likes |
 | In-process realtime and rate limits when `REDIS_URL` is unset | Single-machine development | Redis (already supported; set `REDIS_URL`) |
 
 ### Not built yet
@@ -95,6 +97,42 @@ dedicated web moderation console with staff sign-in protection (staff use the ap
 screen for now). These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need
 commercial agreements listed in [docs/05-partnerships.md](docs/05-partnerships.md). The capabilities
 endpoint reports all of them as `false`.
+
+## Try it on your phone
+
+[`render.yaml`](render.yaml) sets up a private test copy on Render's free plan. It is one web service
+that runs the API and serves the web app, plus a free Postgres database. You open it in your phone's
+browser. Setting it up:
+
+1. Sign in at render.com with GitHub. Render says the free plan needs no payment card.
+2. Choose **New → Blueprint** and connect this repository. Pick the branch to run, and set
+   **Blueprint Path** to `undo/render.yaml`.
+3. When asked for `PREVIEW_PASSWORD`, choose a password of at least 8 characters. Every visitor
+   needs it, and the service will not start without one.
+4. Apply. The first build takes a few minutes. Then open the `undo-test` service's `onrender.com`
+   address on your phone and enter the password.
+
+Using it:
+
+- Sign up with any email address. Email is not connected, so on the code screen tap
+  **Show my code**.
+- The 24 demo accounts are in London. Set your town to **London** (United Kingdom) and skip
+  "Use my location" to see them.
+- Demo accounts like you back, so a like is an instant match. To reply as that person, open the
+  same address in a private tab and sign in with the email in their bio (password
+  `demo-password-123`).
+- To try moderation, sign in as `moderator@undo.test` with the same password, then go to
+  You → Moderation.
+
+Limits:
+
+- The service sleeps after 15 minutes without visits and takes about a minute to wake.
+- Test-inbox emails are lost when it restarts. Ask for a new code if one is missing.
+- The free database expires 30 days after it is created.
+- Each push to the branch redeploys.
+
+The copy runs every development stand-in listed above, so it is for testers only. It is not for
+real members.
 
 ## Running it locally
 
@@ -108,7 +146,8 @@ npm run api:migrate
 npm run api:dev                              # http://localhost:4000
 ```
 
-Optional demo data (24 clearly labelled demo accounts with abstract artwork, near central London):
+Optional demo data (24 clearly labelled demo accounts with abstract artwork, near central London, plus
+a hidden demo moderator, `moderator@undo.test`; every demo password is `demo-password-123`):
 
 ```bash
 npm run seed:dev -w @undo/api
@@ -128,7 +167,11 @@ npm run mobile                               # Expo dev server: press i (iOS sim
 
 The app finds the API at `http://localhost:4000` on the web and at port 4000 on the same machine as
 the Expo dev server on a phone or emulator. Set `EXPO_PUBLIC_API_URL` to point it somewhere else.
-In development, verification codes are printed in the API's log. On phones the session token is kept
+An exported web build (`npm run export:web -w @undo/mobile`) can be served by the API itself: set
+`WEB_APP_DIR` to its folder (`../mobile/dist` with `npm run api:dev`, which starts in `apps/api`) and
+the app then uses the address it was loaded from.
+In development, verification codes are printed in the API's log; members can also read their own
+emails in the app (code screen: "Show my code"; You → This build → "Open test inbox"). On phones the session token is kept
 in the Keychain or Keystore (`expo-secure-store`); on the web it is kept in `localStorage`, which is
 fine for development but should become an `HttpOnly` cookie before a public web launch.
 

@@ -14,10 +14,19 @@ export interface Mailer {
 
 export class ConsoleMailer implements Mailer {
   readonly kind = 'console';
+  /** Recent messages, kept in memory for the development test inbox. Lost on restart. */
+  private readonly recent: Array<MailMessage & { sentAt: Date }> = [];
   constructor(private readonly write: (line: string) => void = (line) => console.log(line)) {}
   async send(message: MailMessage): Promise<void> {
     // Development only: the server refuses to start in production with this mailer.
     this.write(`\n[console mail] To: ${message.to}\nSubject: ${message.subject}\n\n${message.text}\n`);
+    this.recent.push({ ...message, sentAt: new Date() });
+    if (this.recent.length > 500) this.recent.splice(0, this.recent.length - 500);
+  }
+  /** Newest first, up to 20, for one address (compared without case). */
+  inbox(to: string): Array<MailMessage & { sentAt: Date }> {
+    const address = to.toLowerCase();
+    return this.recent.filter((m) => m.to.toLowerCase() === address).reverse().slice(0, 20);
   }
 }
 

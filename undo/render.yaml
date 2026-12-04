@@ -1,0 +1,65 @@
+# A private test copy of UNDO on Render's free plan: one web service that runs the API and serves
+# the web app, plus a free Postgres database. Create it in the Render dashboard with
+# New > Blueprint, this repository, and Blueprint Path "undo/render.yaml".
+# README.md ("Try it on your phone") has the steps.
+#
+# This is NOT a launch setup. It runs the development stand-ins (self-declared age check, emails
+# shown in the app's test inbox instead of sent, photos approved automatically, demo accounts that
+# like you back), so the whole copy sits behind a password you choose. Production refuses every
+# one of these settings.
+#
+# Free plan limits (Render's own pages, checked December 2026): the service sleeps after 15
+# minutes without visits and takes about a minute to wake; the free database expires 30 days
+# after it is created.
+
+services:
+  - type: web
+    name: undo-test
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: undo
+    buildCommand: npm ci && npm run build --workspace @undo/api && npm run export:web --workspace @undo/mobile
+    # The seed adds demo accounts (and a demo moderator) once; on later starts it finds them and does nothing.
+    startCommand: node apps/api/dist/scripts/seed-dev.js && node apps/api/dist/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: development
+      - key: DATABASE_URL
+        fromDatabase:
+          name: undo-test-db
+          property: connectionString
+      - key: APP_SECRET
+        generateValue: true
+      # Asked for when the Blueprint is created. The service will not start without it.
+      - key: PREVIEW_PASSWORD
+        sync: false
+      - key: REQUIRE_PREVIEW_PASSWORD
+        value: "true"
+      - key: WEB_APP_DIR
+        value: apps/mobile/dist
+      # Free services have no lasting disk, so photos are kept in the database.
+      - key: MEDIA_STORAGE
+        value: database
+      - key: PHOTO_MODERATION
+        value: auto_approve_development
+      - key: DEMO_ACCOUNTS_LIKE_BACK
+        value: "true"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: EXPO_OFFLINE
+        value: "1"
+      - key: EXPO_NO_TELEMETRY
+        value: "1"
+
+databases:
+  - name: undo-test-db
+    plan: free
+    region: frankfurt
+    databaseName: undo
+    user: undo
+    # No outside connections: only services in this Render account can reach it.
+    ipAllowList: []

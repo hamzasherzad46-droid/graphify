@@ -71,12 +71,13 @@ export const AGE_CONFIRMATION_PHRASE = 'I am 18 or over';
 const email = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address').max(254));
 const uuid = z.uuid();
 
-function uniqueArray<T extends z.ZodType>(item: T, min: number, max: number, what: string) {
+function uniqueArray<T extends z.ZodType>(item: T, min: number, max: number, one: string, many: string) {
+  const count = (n: number) => `${n} ${n === 1 ? one : many}`;
   return z
     .array(item)
-    .min(min, `Choose at least ${min} ${what}`)
-    .max(max, `Choose at most ${max} ${what}`)
-    .refine((a) => new Set(a).size === a.length, `Each ${what.replace(/s$/, '')} can only be chosen once`);
+    .min(min, `Choose at least ${count(min)}`)
+    .max(max, `Choose at most ${count(max)}`)
+    .refine((a) => new Set(a).size === a.length, `Each ${one} can only be chosen once`);
 }
 
 const NAME_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M}' .-]*$/u;
@@ -155,12 +156,14 @@ export const ProfileInput = z
       z.string().refine((c) => LANGUAGE_CODES.has(c), 'Unknown language'),
       1,
       8,
+      'language',
       'languages',
     ),
     interests: uniqueArray(
       z.string().refine((s) => INTEREST_SLUGS.has(s), 'Unknown interest'),
       3,
       10,
+      'interest',
       'interests',
     ),
     countryCode: z.string().refine((c) => COUNTRY_CODES.has(c), 'Choose a country'),
@@ -187,7 +190,7 @@ export const LocationInput = z.object({
 
 export const PreferencesInput = z
   .object({
-    seekGenders: uniqueArray(z.enum(GENDERS), 1, GENDERS.length, 'options'),
+    seekGenders: uniqueArray(z.enum(GENDERS), 1, GENDERS.length, 'option', 'options'),
     ageMin: z.number().int().min(MINIMUM_AGE).max(MAXIMUM_AGE),
     ageMax: z.number().int().min(MINIMUM_AGE).max(MAXIMUM_AGE),
     maxDistanceKm: z.number().int().min(1).max(300),
@@ -208,7 +211,7 @@ export type PrivacyInput = z.infer<typeof PrivacyInput>;
 export const VisibilityInput = z.object({ visible: z.boolean() });
 
 export const PhotoOrderInput = z.object({
-  photoIds: uniqueArray(uuid, 1, MAX_PHOTOS, 'photos'),
+  photoIds: uniqueArray(uuid, 1, MAX_PHOTOS, 'photo', 'photos'),
 });
 
 // ---------------------------------------------------------------------------

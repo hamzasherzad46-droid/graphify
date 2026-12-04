@@ -19,6 +19,9 @@ import { registerAdminRoutes } from './admin/routes';
 import { registerAccountRoutes } from './account/routes';
 import { registerRealtime } from './realtime/socket';
 import { capabilities } from './capabilities';
+import { registerDevInbox } from './dev-inbox';
+import { registerPreviewGate } from './preview-gate';
+import { registerWebApp } from './web-app';
 import { MAX_UPLOAD_BYTES } from './media/images';
 
 export interface BuildOptions {
@@ -43,6 +46,8 @@ export async function buildApp(deps: AppDeps, options: BuildOptions = {}): Promi
   });
 
   app.decorateRequest('auth', null);
+  // First, so nothing else answers before the password has been given.
+  registerPreviewGate(app, deps);
 
   await app.register(cors, {
     origin: deps.config.corsOrigins,
@@ -105,6 +110,8 @@ export async function buildApp(deps: AppDeps, options: BuildOptions = {}): Promi
   registerAdminRoutes(app, deps, guards);
   registerAccountRoutes(app, deps, guards);
   registerRealtime(app, deps);
+  registerDevInbox(app, deps, guards);
+  if (deps.config.webAppDir) await registerWebApp(app, deps.config.webAppDir);
 
   return app;
 }

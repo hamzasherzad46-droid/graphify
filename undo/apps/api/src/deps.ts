@@ -3,7 +3,7 @@ import type { Config } from './config';
 import type { AppDeps } from './context';
 import { createPool } from './db';
 import { ConsoleMailer, SmtpMailer } from './mail';
-import { LocalDiskStorage } from './media/storage';
+import { createStorage } from './media/storage';
 import { MemoryPubSub, RedisPubSub } from './realtime/pubsub';
 import { MemoryRateLimiter, RedisRateLimiter } from './rate-limit';
 
@@ -18,7 +18,7 @@ export function createDeps(config: Config): RuntimeDeps {
     config.mail.transport === 'smtp' && config.mail.smtpUrl
       ? new SmtpMailer(config.mail.smtpUrl, config.mail.from)
       : new ConsoleMailer();
-  const storage = new LocalDiskStorage(config.media.localDir);
+  const storage = createStorage(config, pool);
 
   if (config.redisUrl) {
     const publisher = new Redis(config.redisUrl, { lazyConnect: false, maxRetriesPerRequest: 3 });

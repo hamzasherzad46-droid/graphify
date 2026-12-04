@@ -80,9 +80,24 @@ export default function You() {
           </Text>
           <Text variant="secondary">
             Development environment. Age check: {capabilities.ageAssurance.highlyEffective ? capabilities.ageAssurance.provider : 'development stand-in, not a real verification'}.
-            Email: {capabilities.email.deliversRealEmail ? 'real delivery' : 'codes are printed in the server log'}. Photos:{' '}
-            {capabilities.media.moderation === 'manual' ? 'reviewed by a moderator' : 'auto-approved for development'}.
+            Email:{' '}
+            {capabilities.email.deliversRealEmail
+              ? 'real delivery'
+              : capabilities.email.testInbox
+                ? 'not connected; emails to you appear in the test inbox'
+                : 'printed in the server log'}
+            . Photos: {capabilities.media.moderation === 'manual' ? 'reviewed by a moderator' : 'auto-approved for development'}.
+            {capabilities.demoAccountsLikeBack ? ' Demo accounts like you back, so you can try matching on your own.' : ''}
           </Text>
+          {capabilities.email.testInbox ? (
+            <Button
+              label="Open test inbox"
+              kind="secondary"
+              onPress={() => router.push('/settings/test-inbox')}
+              style={{ marginTop: spacing.sm }}
+              testID="test-inbox"
+            />
+          ) : null}
         </View>
       ) : null}
 

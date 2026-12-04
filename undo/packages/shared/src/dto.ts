@@ -164,13 +164,20 @@ export interface BlockedUserDto {
 export interface CapabilitiesDto {
   environment: 'development' | 'test' | 'production';
   auth: { email: boolean; phone: boolean; apple: boolean; google: boolean };
-  email: { transport: 'console' | 'smtp' | 'memory'; deliversRealEmail: boolean };
+  email: {
+    transport: 'console' | 'smtp' | 'memory';
+    deliversRealEmail: boolean;
+    /** Development only: emails are readable in the app's test inbox instead of being sent. */
+    testInbox: boolean;
+  };
   ageAssurance: {
     provider: string;
     /** True only for a vendor method Ofcom recognises as capable of being highly effective. */
     highlyEffective: boolean;
   };
-  media: { storage: 'local' | 's3'; moderation: 'manual' | 'auto_approve_development' };
+  media: { storage: 'local' | 'database' | 's3'; moderation: 'manual' | 'auto_approve_development' };
+  /** Development only: seeded demo accounts like back anyone who likes them. */
+  demoAccountsLikeBack: boolean;
   realtime: { websocketPath: string; pubsub: 'memory' | 'redis' };
   features: {
     discovery: boolean;
@@ -183,6 +190,11 @@ export interface CapabilitiesDto {
     planner: boolean;
     premium: boolean;
   };
+}
+
+/** Development only: emails that would have been sent to the signed-in member. */
+export interface DevInboxDto {
+  messages: Array<{ subject: string; text: string; sentAt: string }>;
 }
 
 export interface ReportSummaryDto {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { MeDto } from '@undo/shared';
-import { errorMessage, post } from '../../lib/api';
+import type { DevInboxDto, MeDto } from '@undo/shared';
+import { errorMessage, get, post } from '../../lib/api';
 import { useMe, useSession } from '../../lib/session';
 import { Button, Field, Notice, Screen } from '../../ui/components';
 import { goToNextStep, StepHeader } from '../../features/onboarding';
@@ -35,6 +35,24 @@ export default function VerifyEmail() {
     }
   }
 
+  // Development only: email isn't connected, so read the code from the test inbox instead.
+  async function showCode() {
+    setError(null);
+    try {
+      const inbox = await get<DevInboxDto>('/v1/dev/inbox');
+      const latest = inbox.messages.find((m) => /verification code/i.test(m.subject));
+      const found = latest?.subject.match(/\b(\d{6})\b/)?.[1];
+      if (!found) {
+        setError('No code in the test inbox yet. Send a new code, then try again.');
+        return;
+      }
+      setCode(found);
+      setInfo(`Your code is ${found}. It’s filled in below.`);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
   async function resend() {
     setError(null);
     try {
@@ -48,12 +66,17 @@ export default function VerifyEmail() {
 
   return (
     <Screen>
-      <StepHeader step="verify_email" title="Check your email" subtitle={`We sent a 6-digit code to ${me.user.email}.`} />
-      {capabilities && !capabilities.email.deliversRealEmail ? (
-        <Notice tone="warning">
-          This is a development server: emails are printed in the API server’s log instead of being sent. Copy the
-          code from there.
-        </Notice>
+      <StepHeader
+        step="verify_email"
+        title="Check your email"
+        subtitle={
+          capabilities?.email.testInbox
+            ? `Email isn’t connected on this test server, so the 6-digit code for ${me.user.email} is kept here instead.`
+            : `We sent a 6-digit code to ${me.user.email}.`
+        }
+      />
+      {capabilities?.email.testInbox ? (
+        <Button label="Show my code" kind="secondary" onPress={showCode} style={{ marginBottom: spacing.md }} testID="show-code" />
       ) : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {info ? <Notice tone="success">{info}</Notice> : null}

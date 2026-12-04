@@ -12,8 +12,8 @@ import { buildApp } from '../src/app';
 import type { Config } from '../src/config';
 import type { AppDeps } from '../src/context';
 import { createPool } from '../src/db';
-import { MemoryMailer } from '../src/mail';
-import { LocalDiskStorage } from '../src/media/storage';
+import { ConsoleMailer, MemoryMailer } from '../src/mail';
+import { DatabaseStorage, LocalDiskStorage } from '../src/media/storage';
 import { migrate } from '../src/migrate';
 import { MemoryPubSub } from '../src/realtime/pubsub';
 import { MemoryRateLimiter } from '../src/rate-limit';
@@ -44,6 +44,9 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     ageAssuranceProvider: 'development',
     media: { storage: 'local', localDir: '' },
     photoModeration: 'auto_approve_development',
+    webAppDir: null,
+    previewPassword: null,
+    demoAccountsLikeBack: false,
     termsVersion: 'test',
     privacyVersion: 'test',
     trustProxy: false,
@@ -54,7 +57,12 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
 }
 
 /** Creates a throwaway database with the schema applied, plus an app wired to it. */
-export async function createTestContext(overrides: Partial<Config> = {}): Promise<TestContext> {
+export interface TestOptions {
+  /** Use the development console mailer (silenced) instead of the in-memory test mailer. */
+  consoleMail?: boolean;
+}
+
+export async function createTestContext(overrides: Partial<Config> = {}, options: TestOptions = {}): Promise<TestContext> {
   const dbName = `undo_test_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
   const admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
@@ -71,7 +79,9 @@ export async function createTestContext(overrides: Partial<Config> = {}): Promis
   const mailer = new MemoryMailer();
   const pubsub = new MemoryPubSub();
   const limiter = new MemoryRateLimiter(config.rateLimitScale);
-  const deps: AppDeps = { config, pool, mailer, pubsub, limiter, storage: new LocalDiskStorage(mediaDir) };
+  const storage = config.media.storage === 'database' ? new DatabaseStorage(pool) : new LocalDiskStorage(mediaDir);
+  const appMailer = options.consoleMail ? new ConsoleMailer(() => undefined) : mailer;
+  const deps: AppDeps = { config, pool, mailer: appMailer, pubsub, limiter, storage };
   const app = await buildApp(deps, { logger: false });
   await app.listen({ host: '127.0.0.1', port: 0 });
   const port = (app.server.address() as AddressInfo).port;

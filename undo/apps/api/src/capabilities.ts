@@ -10,12 +10,17 @@ export function capabilities(deps: AppDeps): CapabilitiesDto {
   return {
     environment: deps.config.env,
     auth: { email: true, phone: false, apple: false, google: false },
-    email: { transport: deps.mailer.kind, deliversRealEmail: deps.mailer.kind === 'smtp' },
+    email: {
+      transport: deps.mailer.kind,
+      deliversRealEmail: deps.mailer.kind === 'smtp',
+      testInbox: deps.config.env !== 'production' && deps.mailer.kind === 'console',
+    },
     ageAssurance: {
       provider: DEVELOPMENT_AGE_PROVIDER.id,
       highlyEffective: DEVELOPMENT_AGE_PROVIDER.highlyEffective,
     },
     media: { storage: deps.storage.kind, moderation: deps.config.photoModeration },
+    demoAccountsLikeBack: deps.config.demoAccountsLikeBack,
     realtime: { websocketPath: REALTIME_PATH, pubsub: deps.pubsub.kind },
     features: {
       discovery: true,

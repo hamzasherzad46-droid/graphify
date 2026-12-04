@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/index.ts', 'src/scripts/migrate.ts', 'src/scripts/create-staff.ts'],
+  entry: ['src/index.ts', 'src/scripts/migrate.ts', 'src/scripts/create-staff.ts', 'src/scripts/seed-dev.ts'],
   format: ['esm'],
   platform: 'node',
   target: 'node22',

@@ -133,3 +133,13 @@ describe('design tokens', () => {
     }
   });
 });
+
+describe('list validation messages', () => {
+  it('uses the singular for one and the plural for more', () => {
+    const none = PreferencesInput.safeParse({ seekGenders: [], ageMin: 25, ageMax: 35, maxDistanceKm: 50 });
+    expect(none.success).toBe(false);
+    expect(none.error?.issues[0]?.message).toBe('Choose at least 1 option');
+    const twice = PreferencesInput.safeParse({ seekGenders: ['woman', 'woman'], ageMin: 25, ageMax: 35, maxDistanceKm: 50 });
+    expect(twice.error?.issues[0]?.message).toBe('Each option can only be chosen once');
+  });
+});

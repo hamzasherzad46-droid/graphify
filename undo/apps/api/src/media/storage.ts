@@ -1,8 +1,10 @@
 import { mkdir, readFile, rm, writeFile, copyFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
+import type { Config } from '../config';
+import type { Pool } from '../db';
 
 export interface MediaStorage {
-  readonly kind: 'local' | 's3';
+  readonly kind: 'local' | 'database' | 's3';
   put(key: string, data: Buffer): Promise<void>;
   get(key: string): Promise<Buffer | null>;
   delete(key: string): Promise<void>;
@@ -63,4 +65,49 @@ export class LocalDiskStorage implements MediaStorage {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
     }
   }
+}
+
+/**
+ * Stores media in Postgres. For hosting without a lasting disk, such as a free test copy, where
+ * files written to disk vanish on every restart. Production refuses it: photos belong in object
+ * storage behind a CDN, not in the database.
+ */
+export class DatabaseStorage implements MediaStorage {
+  readonly kind = 'database';
+  constructor(private readonly pool: Pool) {}
+
+  private check(key: string): string {
+    if (!isValidMediaKey(key)) throw new Error(`Invalid media key: ${key}`);
+    return key;
+  }
+
+  async put(key: string, data: Buffer): Promise<void> {
+    await this.pool.query(
+      `insert into media_objects (key, data) values ($1, $2) on conflict (key) do update set data = excluded.data`,
+      [this.check(key), data],
+    );
+  }
+
+  async get(key: string): Promise<Buffer | null> {
+    const { rows } = await this.pool.query<{ data: Buffer }>(`select data from media_objects where key = $1`, [
+      this.check(key),
+    ]);
+    return rows[0]?.data ?? null;
+  }
+
+  async delete(key: string): Promise<void> {
+    await this.pool.query(`delete from media_objects where key = $1`, [this.check(key)]);
+  }
+
+  async copy(fromKey: string, toKey: string): Promise<void> {
+    await this.pool.query(
+      `insert into media_objects (key, data) select $2, data from media_objects where key = $1
+       on conflict (key) do update set data = excluded.data`,
+      [this.check(fromKey), this.check(toKey)],
+    );
+  }
+}
+
+export function createStorage(config: Config, pool: Pool): MediaStorage {
+  return config.media.storage === 'database' ? new DatabaseStorage(pool) : new LocalDiskStorage(config.media.localDir);
 }

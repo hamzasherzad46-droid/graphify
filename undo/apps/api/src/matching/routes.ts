@@ -102,6 +102,17 @@ export function registerMatchingRoutes(app: FastifyInstance, deps: AppDeps, guar
       );
       if (action === 'pass') return { matched: false as const, match: null };
 
+      if (deps.config.demoAccountsLikeBack) {
+        // Development only (production refuses the setting): a seeded demo account likes back, so
+        // one person can try matching and chatting. Earlier passes or unmatches are left alone.
+        await db.query(
+          `insert into swipes (actor_id, target_id, action)
+           select $1, $2, 'like' from users where id = $1 and email like 'demo%@undo.test'
+           on conflict (actor_id, target_id) do nothing`,
+          [targetId, auth.userId],
+        );
+      }
+
       const reciprocal = await db.query(
         `select 1 from swipes where actor_id = $1 and target_id = $2 and action = 'like'`,
         [targetId, auth.userId],

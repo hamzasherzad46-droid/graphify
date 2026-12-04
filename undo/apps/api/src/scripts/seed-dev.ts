@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { INTERESTS, snapLocation } from '@undo/shared';
-import { loadConfig } from '../config';
+import { ConfigError, loadConfig, type Config } from '../config';
 import { createPool, withTransaction } from '../db';
 import { loadDotEnv } from '../env';
 import { hashPassword } from '../auth/passwords';
 import { processPhoto } from '../media/images';
-import { LocalDiskStorage } from '../media/storage';
+import { createStorage } from '../media/storage';
 import { migrate } from '../migrate';
 
 /**
@@ -18,7 +18,14 @@ import { migrate } from '../migrate';
  *        [--like you@example.com]   (half of the demo accounts will like that existing account)
  */
 loadDotEnv();
-const config = loadConfig(process.env);
+let config: Config;
+try {
+  config = loadConfig(process.env);
+} catch (err) {
+  if (!(err instanceof ConfigError)) throw err;
+  console.error(err.message);
+  process.exit(1);
+}
 if (config.env === 'production') {
   console.error('seed:dev refuses to run in production.');
   process.exit(1);
@@ -71,18 +78,18 @@ async function demoImage(i: number): Promise<Buffer> {
 }
 
 const pool = createPool(config.databaseUrl, 2);
-const storage = new LocalDiskStorage(config.media.localDir);
+const storage = createStorage(config, pool);
 const password = 'demo-password-123';
 
 try {
   await migrate(pool);
   const passwordHash = await hashPassword(password);
   const created: string[] = [];
-  for (let i = 0; i < count; i++) {
-    const name = pick(NAMES, i);
-    const email = `demo${i + 1}.${name.toLowerCase()}@undo.test`;
+
+  /** Creates one fully onboarded demo account, or returns null if it already exists. */
+  async function createDemo(i: number, email: string, displayName: string, visible: boolean): Promise<string | null> {
     const exists = await pool.query(`select 1 from users where email = $1`, [email]);
-    if (exists.rows[0]) continue;
+    if (exists.rows[0]) return null;
     const age = 21 + ((i * 7) % 24);
     const now = new Date();
     const dob = new Date(Date.UTC(now.getUTCFullYear() - age, (i * 5) % 12, 1 + ((i * 3) % 27))).toISOString().slice(0, 10);
@@ -93,7 +100,7 @@ try {
     const interests = shuffle(INTERESTS.map((x) => x.slug), i).slice(0, 4 + (i % 4));
     const image = await processPhoto(await demoImage(i));
 
-    await withTransaction(pool, async (db) => {
+    return withTransaction(pool, async (db) => {
       const { rows } = await db.query<{ id: string }>(
         `insert into users (email, email_verified_at, password_hash, date_of_birth, age_verified_at, terms_version, privacy_version)
          values ($1, now(), $2, $3, now(), $4, $5) returning id`,
@@ -112,8 +119,8 @@ try {
          values ($1, $2, $3, $4, $5, $6, $7, $8, 'GB', $9, $10, $11, now())`,
         [
           id,
-          `Demo ${name}`,
-          'Demo account created by the development seed script. Not a real person.',
+          displayName,
+          `Demo account created by the development seed script. Not a real person. To reply as them, sign in as ${email} (password ${password}).`,
           gender,
           intent,
           intent === 'friendship' ? null : pick(GOALS, i),
@@ -139,8 +146,24 @@ try {
          values ($1, $2, $3, $4, $5, $6, $7, 0, 'approved', now())`,
         [photoId, id, key, thumb, image.width, image.height, image.sha256],
       );
-      created.push(id);
+      if (!visible) await db.query(`update profiles set visible = false where user_id = $1`, [id]);
+      return id;
     });
+  }
+
+  for (let i = 0; i < count; i++) {
+    const name = pick(NAMES, i);
+    const id = await createDemo(i, `demo${i + 1}.${name.toLowerCase()}@undo.test`, `Demo ${name}`, true);
+    if (id) created.push(id);
+  }
+
+  // A moderator for trying the review screens. Hidden from discovery, and not a "demo%" address,
+  // so it never likes anyone back.
+  const moderatorEmail = 'moderator@undo.test';
+  const moderatorId = await createDemo(count, moderatorEmail, 'Demo Moderator', false);
+  if (moderatorId) {
+    await pool.query(`insert into staff_members (user_id, role) values ($1, 'moderator') on conflict do nothing`, [moderatorId]);
+    console.log(`Created moderator account ${moderatorEmail}.`);
   }
 
   if (likeEmail) {

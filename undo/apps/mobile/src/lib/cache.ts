@@ -34,6 +34,15 @@ export function upsertMessage(qc: QueryClient, message: MessageDto): void {
   });
 }
 
+/** Replaces a message already in the cache (a photo that was approved or removed). */
+export function replaceMessage(qc: QueryClient, message: MessageDto): void {
+  qc.setQueryData<Pages>(keys.messages(message.conversationId), (data) =>
+    data
+      ? { ...data, pages: data.pages.map((p) => ({ ...p, messages: p.messages.map((m) => (m.id === message.id ? message : m)) })) }
+      : data,
+  );
+}
+
 /** Pending messages have ids like "pending-<clientId>" and sort after every real message. */
 function sortKey(m: MessageDto): number {
   return m.id.startsWith('pending-') ? Number.MAX_SAFE_INTEGER : Number(m.id);

@@ -11,8 +11,11 @@ export interface MediaStorage {
   copy(fromKey: string, toKey: string): Promise<void>;
 }
 
-/** Keys look like photos/<uuid>/<uuid>.jpg; anything else is rejected before touching disk. */
-const KEY_PATTERN = /^(photos|evidence)\/[0-9a-f-]{36}\/[0-9a-f-]{36}(_thumb)?\.jpg$/;
+/**
+ * Keys look like photos/<uuid>/<uuid>.jpg (also evidence/ and chat/, and _thumb or _preview copies);
+ * anything else is rejected before touching disk.
+ */
+const KEY_PATTERN = /^(photos|evidence|chat)\/[0-9a-f-]{36}\/[0-9a-f-]{36}(_thumb|_preview)?\.jpg$/;
 
 export function isValidMediaKey(key: string): boolean {
   return KEY_PATTERN.test(key);

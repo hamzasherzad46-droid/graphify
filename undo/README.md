@@ -39,6 +39,12 @@ Phase 1 of the backend is implemented and tested end to end against PostgreSQL a
   removes the conversation for both people.
 - **Messaging**: real-time over WebSocket; reactions, read receipts and typing indicators that are
   shared only when both people allow them; links flagged; retries never duplicate messages.
+- **Photos in chat** (Phase 2): once the other person has replied, either can send a photo. It is
+  re-encoded like profile photos (metadata removed) and, unless auto-approval is on, waits for a
+  moderator before the recipient can open it; the sender alone is told why if it is rejected. The
+  recipient sees it blurred until they tap. Files are deleted when the match ends (unmatch, block or
+  account deletion); a report keeps a copy as evidence. There is no automated scanning or hash
+  matching yet (no vendor), so this relies on human review: see the risk note in the roadmap.
 - **Safety**: block, report (12 categories, with priority), evidence copied at report time so it
   survives unmatch and account deletion, staff alerted by email for the most serious categories,
   moderator API for reports and photos, warn, suspend, ban and unban, re-registration blocked for
@@ -91,14 +97,15 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   with Monk-scale swatches, and withdraw-and-delete (Preferences, or Privacy → Sensitive details).
 - **Chats**: new matches, conversations with unread counts, real-time messages, typing, read
   receipts, reactions, link warnings, failed-send retry, and a menu to view the profile, unmatch,
-  block or report.
+  block or report. The photo button sends a photo; photos from the other person arrive blurred
+  with "Tap to view", and open full screen with a Report button.
 - **Safety**: reporting from a profile or a conversation (with block on by default), a blocked list
   with unblock, a safety page with UK emergency numbers, and privacy controls.
 - **Account**: edit profile, photos and preferences, download your data, sign out everywhere, and
   delete the account (password confirmed).
 - **Staff**: accounts given moderator access see a Moderation screen with the report queue (sorted by
-  priority), the copied evidence, warn, suspend and ban with a reason, appeals (restore), and photo
-  review.
+  priority), the copied evidence (including copies of chat photos), warn, suspend and ban with a
+  reason, appeals (restore), and review queues for profile photos and chat photos.
 
 The web build has been run end to end in a headless browser against a local API and database: sign-up
 to a match and a real-time chat between two signed-in accounts (typing, read receipts, reactions,
@@ -120,12 +127,12 @@ need Xcode or Android Studio (or EAS) on a machine that has them.
 | Console mail (printed to the server log, and readable by each member in the app's test inbox) | No mail provider configured | SMTP or an email API (credentials) |
 | Local disk or database photo storage (`MEDIA_STORAGE=local` or `database`) | No cloud account configured | S3-compatible storage and a CDN (credentials) |
 | Photo auto-approval (optional) | Lets one developer test without a moderator | Human moderation and an image-moderation vendor |
-| Demo accounts that like you back (`DEMO_ACCOUNTS_LIKE_BACK`, optional) | Lets one person try matching and chat on a test copy | Off: only real people, and only real likes |
+| Demo accounts that like you back and say hello (`DEMO_ACCOUNTS_LIKE_BACK`, optional) | Lets one person try matching, chat and photos on a test copy | Off: only real people, and only real likes |
 | In-process realtime and rate limits when `REDIS_URL` is unset | Single-machine development | Redis (already supported; set `REDIS_URL`) |
 
 ### Not built yet
 
-Phone and Sign in with Apple/Google, push notifications, image and voice messages, Stranger Chat, contact discovery for Mutuals, Premium widening of the discovery range, AI Best
+Phone and Sign in with Apple/Google, push notifications, voice messages, automated image scanning and hash matching, Stranger Chat, contact discovery for Mutuals, Premium widening of the discovery range, AI Best
 Friend, Premium, the Planner and bookings, the business dashboard and sponsored placements, and a
 dedicated web moderation console with staff sign-in protection (staff use the app's Moderation
 screen for now). These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need

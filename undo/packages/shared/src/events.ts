@@ -15,6 +15,8 @@ export type ServerEvent =
   | { type: 'match.created'; match: MatchDto }
   | { type: 'match.removed'; matchId: string; conversationId: string }
   | { type: 'message.created'; message: MessageDto }
+  /** A photo was approved or rejected by moderation. */
+  | { type: 'message.updated'; message: MessageDto }
   | { type: 'message.reaction'; conversationId: string; messageId: string; userId: string; emoji: Reaction | null }
   | { type: 'conversation.read'; conversationId: string; userId: string; upToMessageId: string }
   | { type: 'typing'; conversationId: string; userId: string }

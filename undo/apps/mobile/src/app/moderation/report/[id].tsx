@@ -146,7 +146,18 @@ export default function ReportDetail() {
                   <Text variant="caption" muted>
                     {m.fromReporter ? 'Reporter' : 'Reported account'} · {formatDateTime(m.createdAt)}
                   </Text>
-                  <Text>{m.body}</Text>
+                  {m.imageUrl ? (
+                    <Image
+                      source={{ uri: mediaUrl(m.imageUrl) }}
+                      style={{ width: 200, aspectRatio: 4 / 5, borderRadius: radii.card, backgroundColor: c.surface }}
+                      contentFit="contain"
+                      accessibilityLabel="Photo sent in the conversation (a copy kept as evidence)"
+                    />
+                  ) : m.body ? (
+                    <Text>{m.body}</Text>
+                  ) : (
+                    <Text muted>Photo (no copy kept)</Text>
+                  )}
                 </View>
               ))
             ) : (

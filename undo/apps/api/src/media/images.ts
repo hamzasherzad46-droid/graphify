@@ -8,6 +8,14 @@ const FULL_SIDE = 1440;
 const THUMB_SIDE = 400;
 const ACCEPTED = new Set(['jpeg', 'png', 'webp']);
 
+/**
+ * A 24-pixel copy with a blur on top, for showing that a chat photo exists before the recipient
+ * chooses to view it. At this size nothing in the photo can be made out.
+ */
+export async function blurredPreview(full: Buffer): Promise<Buffer> {
+  return sharp(full).resize({ width: 24, height: 24, fit: 'inside' }).blur(1.2).jpeg({ quality: 60 }).toBuffer();
+}
+
 export interface ProcessedPhoto {
   full: Buffer;
   thumb: Buffer;

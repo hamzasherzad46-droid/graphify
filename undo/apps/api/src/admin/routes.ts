@@ -3,6 +3,7 @@ import {
   PhotoDecisionInput,
   ResolveReportInput,
   UserActionInput,
+  type PendingChatPhotoDto,
   type ReportCategory,
   type ReportDetailDto,
   type ReportSummaryDto,
@@ -18,6 +19,7 @@ import { revokeAllSessions } from '../auth/sessions';
 import { emailIdentifierHash } from '../auth/routes';
 import { signMediaUrl } from '../media/signing';
 import { publishMatchRemoved, removeMatchBetween, type MatchRecord } from '../matching/routes';
+import { loadMessage, publishMessage } from '../messaging/routes';
 import type { EvidenceMessage, EvidenceSnapshot } from '../safety/service';
 
 interface ReportRow {
@@ -120,6 +122,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AppDeps, guards:
           fromReporter: m.senderId !== null && m.senderId === r.reporter_id,
           body: m.body,
           createdAt: m.createdAt,
+          imageUrl: m.imageKey ? sign(m.imageKey) : null,
         })),
         priorActions: prior.rows.map((a) => ({ action: a.action, reason: a.reason, createdAt: a.created_at.toISOString() })),
         resolution:
@@ -297,6 +300,79 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AppDeps, guards:
         });
         return { status: input.decision === 'approve' ? 'approved' : 'rejected' };
       });
+    },
+  );
+
+  // Photos sent in chat wait here until a moderator approves them; until then only the sender
+  // can open them.
+  app.get('/v1/admin/chat-photos', { preHandler: guards.staff }, async (): Promise<PendingChatPhotoDto[]> => {
+    const { rows } = await pool.query<{
+      message_id: string;
+      conversation_id: string;
+      sender_id: string | null;
+      display_name: string | null;
+      storage_key: string;
+      created_at: Date;
+    }>(
+      `select mi.message_id::text as message_id, mi.conversation_id, mi.sender_id, p.display_name, mi.storage_key, mi.created_at
+         from message_images mi left join profiles p on p.user_id = mi.sender_id
+        where mi.moderation_status = 'pending'
+        order by mi.created_at limit 100`,
+    );
+    return rows.map((r) => ({
+      messageId: r.message_id,
+      conversationId: r.conversation_id,
+      senderId: r.sender_id,
+      senderName: r.display_name,
+      url: sign(r.storage_key),
+      sentAt: r.created_at.toISOString(),
+    }));
+  });
+
+  app.post<{ Params: { messageId: string } }>(
+    '/v1/admin/chat-photos/:messageId/decision',
+    { preHandler: guards.staff },
+    async (req) => {
+      const auth = authOf(req);
+      if (!/^[1-9][0-9]{0,17}$/.test(req.params.messageId)) throw notFound('Photo not found.');
+      const input = parse(PhotoDecisionInput, req.body);
+      const status = input.decision === 'approve' ? 'approved' : 'rejected';
+      const decided = await withTransaction(pool, async (db) => {
+        const { rows } = await db.query<{ sender_id: string | null; conversation_id: string }>(
+          `update message_images set moderation_status = $2, rejection_reason = $3, reviewed_at = now()
+            where message_id = $1 and moderation_status = 'pending' returning sender_id, conversation_id`,
+          [req.params.messageId, status, input.decision === 'reject' ? input.reason : null],
+        );
+        const photo = rows[0];
+        if (!photo) throw notFound('No pending chat photo with that ID.');
+        await db.query(
+          `insert into moderation_actions (staff_user_id, target_user_id, message_id, action, reason)
+           values ($1, $2, $3, $4, $5)`,
+          [
+            auth.userId,
+            photo.sender_id,
+            req.params.messageId,
+            input.decision === 'approve' ? 'approve_chat_photo' : 'reject_chat_photo',
+            input.reason ?? 'approved',
+          ],
+        );
+        await audit(db, {
+          actorKind: 'staff',
+          actorId: auth.userId,
+          action: `chat_photo.${input.decision}`,
+          targetKind: 'message',
+          targetId: req.params.messageId,
+        });
+        return photo;
+      });
+      // Tell both people: the recipient can now open it, or the sender learns it was not delivered.
+      const members = await pool.query<{ user_id: string }>(
+        `select user_id from conversation_members where conversation_id = $1`,
+        [decided.conversation_id],
+      );
+      const row = await loadMessage(pool, req.params.messageId);
+      if (row) await publishMessage(deps, 'message.updated', row, members.rows.map((m) => m.user_id));
+      return { status };
     },
   );
 

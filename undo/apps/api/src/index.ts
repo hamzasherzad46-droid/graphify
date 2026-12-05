@@ -4,6 +4,7 @@ import { createDeps } from './deps';
 import { loadDotEnv } from './env';
 import { migrate } from './migrate';
 import { startDiscoveryRangeJob } from './discovery/range';
+import { startMediaPurgeJob } from './media/purge';
 
 async function main(): Promise<void> {
   loadDotEnv();
@@ -25,10 +26,12 @@ async function main(): Promise<void> {
   }
   const app = await buildApp(deps);
   const stopRangeJob = startDiscoveryRangeJob(deps.pool, config, app.log);
+  const stopPurgeJob = startMediaPurgeJob(deps.pool, deps.storage, app.log);
 
   const shutdown = async (signal: string) => {
     app.log.info(`${signal} received, shutting down`);
     stopRangeJob();
+    stopPurgeJob();
     await app.close();
     await deps.close();
     process.exit(0);

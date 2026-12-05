@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import {
+  ImageMessageQuery,
   MessagesQuery,
   ReactionInput,
   ReadInput,
@@ -10,38 +12,97 @@ import {
   type Reaction,
 } from '@undo/shared';
 import type { AppDeps } from '../context';
-import type { Queryable } from '../db';
-import { forbidden, notFound } from '../errors';
+import { withTransaction, type Queryable } from '../db';
+import { HttpError, conflict, forbidden, notFound } from '../errors';
 import { containsLink, isUuid, parse } from '../lib/validate';
 import { authOf, type Guards } from '../auth/guards';
 import { loadPersonCards } from '../people';
+import { MAX_UPLOAD_BYTES, blurredPreview, processPhoto } from '../media/images';
+import { signMediaUrl } from '../media/signing';
 
-interface MessageRow {
+export interface MessageRow {
   id: string;
   conversation_id: string;
   sender_id: string | null;
   client_id: string;
+  kind: 'text' | 'image';
   body: string;
   has_link: boolean;
   created_at: Date;
   reactions: Array<{ userId: string; emoji: Reaction }>;
+  image: {
+    storage_key: string;
+    preview_key: string;
+    width: number;
+    height: number;
+    status: 'pending' | 'approved' | 'rejected';
+    reason: string | null;
+  } | null;
 }
 
-const MESSAGE_COLUMNS = `m.id::text as id, m.conversation_id, m.sender_id, m.client_id, m.body, m.has_link, m.created_at,
-  coalesce((select json_agg(json_build_object('userId', r.user_id, 'emoji', r.emoji) order by r.created_at)
-              from message_reactions r where r.message_id = m.id), '[]'::json) as reactions`;
+/** The photo behind an image message, as JSON (null for text). Expects the message as `m`. */
+const IMAGE_JSON = `(select json_build_object('storage_key', mi.storage_key, 'preview_key', mi.preview_key, 'width', mi.width,
+    'height', mi.height, 'status', mi.moderation_status, 'reason', mi.rejection_reason)
+   from message_images mi where mi.message_id = m.id)`;
 
-export function toMessageDto(r: MessageRow): MessageDto {
+export const MESSAGE_COLUMNS = `m.id::text as id, m.conversation_id, m.sender_id, m.client_id, m.kind, m.body, m.has_link, m.created_at,
+  coalesce((select json_agg(json_build_object('userId', r.user_id, 'emoji', r.emoji) order by r.created_at)
+              from message_reactions r where r.message_id = m.id), '[]'::json) as reactions,
+  ${IMAGE_JSON} as image`;
+
+export type Signer = (key: string) => string;
+
+export function signerFor(config: { publicApiUrl: string; appSecret: string }): Signer {
+  return (key) => signMediaUrl(config.publicApiUrl, config.appSecret, key);
+}
+
+/**
+ * A message as `viewerId` may see it. Photos: the sender can open their own photo while it is
+ * being checked; the recipient gets links only once it is approved; a rejected photo has no link
+ * for anyone, and only the sender is told why.
+ */
+export function toMessageDto(r: MessageRow, viewerId: string, sign: Signer): MessageDto {
+  const img = r.image;
+  const mine = r.sender_id === viewerId;
   return {
     id: r.id,
     conversationId: r.conversation_id,
     senderId: r.sender_id,
     clientId: r.client_id,
+    kind: r.kind,
     body: r.body,
     hasLink: r.has_link,
     createdAt: r.created_at.toISOString(),
     reactions: r.reactions,
+    image: img
+      ? {
+          status: img.status,
+          url: img.status === 'approved' || (mine && img.status === 'pending') ? sign(img.storage_key) : null,
+          previewUrl: img.status === 'approved' ? sign(img.preview_key) : null,
+          width: img.width,
+          height: img.height,
+          rejectionReason: mine ? img.reason : null,
+        }
+      : null,
   };
+}
+
+export async function loadMessage(db: Queryable, messageId: string): Promise<MessageRow | null> {
+  const { rows } = await db.query<MessageRow>(`select ${MESSAGE_COLUMNS} from messages m where m.id = $1`, [messageId]);
+  return rows[0] ?? null;
+}
+
+/** Sends each member of the conversation their own view of a message. */
+export async function publishMessage(
+  deps: Pick<AppDeps, 'pubsub' | 'config'>,
+  type: 'message.created' | 'message.updated',
+  row: MessageRow,
+  memberIds: string[],
+): Promise<void> {
+  const sign = signerFor(deps.config);
+  for (const userId of memberIds) {
+    await deps.pubsub.publish(userId, { kind: 'event', event: { type, message: toMessageDto(row, userId, sign) } });
+  }
 }
 
 export interface Membership {
@@ -72,7 +133,8 @@ export async function membershipOf(db: Queryable, userId: string, conversationId
 }
 
 export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
-  const { pool, config, limiter, pubsub } = deps;
+  const { pool, config, limiter, pubsub, storage } = deps;
+  const sign = signerFor(config);
 
   async function requireMembership(userId: string, conversationId: string): Promise<Membership> {
     const m = await membershipOf(pool, userId, conversationId);
@@ -95,8 +157,8 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
                 where x.conversation_id = c.id and x.id > me.last_read_message_id
                   and x.sender_id is distinct from me.user_id) as unread,
               (select json_build_object('id', m.id::text, 'conversation_id', m.conversation_id, 'sender_id', m.sender_id,
-                                        'client_id', m.client_id, 'body', m.body, 'has_link', m.has_link,
-                                        'created_at', m.created_at, 'reactions', '[]'::json)
+                                        'client_id', m.client_id, 'kind', m.kind, 'body', m.body, 'has_link', m.has_link,
+                                        'created_at', m.created_at, 'reactions', '[]'::json, 'image', ${IMAGE_JSON})
                  from messages m where m.conversation_id = c.id order by m.id desc limit 1) as last
          from conversation_members me
          join conversations c on c.id = me.conversation_id
@@ -117,7 +179,7 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
         matchId: r.match_id,
         matchedAt: r.matched_at.toISOString(),
         other,
-        lastMessage: r.last ? toMessageDto({ ...r.last, created_at: new Date(r.last.created_at) }) : null,
+        lastMessage: r.last ? toMessageDto({ ...r.last, created_at: new Date(r.last.created_at) }, auth.userId, sign) : null,
         unreadCount: r.unread,
       });
     }
@@ -138,7 +200,10 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
         [req.params.id, before ?? null, limit + 1],
       );
       const hasMore = rows.length > limit;
-      const page = rows.slice(0, limit).reverse().map(toMessageDto);
+      const page = rows
+        .slice(0, limit)
+        .reverse()
+        .map((r) => toMessageDto(r, auth.userId, sign));
       let otherLastRead: string | null = null;
       if (membership.receipts) {
         const r = await pool.query<{ id: string }>(
@@ -178,8 +243,8 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
            update conversation_members set last_read_message_id = (select id from ins)
             where conversation_id = $1 and user_id = $2 and exists (select 1 from ins)
          )
-         select m.id::text as id, m.conversation_id, m.sender_id, m.client_id, m.body, m.has_link, m.created_at,
-                '[]'::json as reactions
+         select m.id::text as id, m.conversation_id, m.sender_id, m.client_id, m.kind, m.body, m.has_link, m.created_at,
+                '[]'::json as reactions, null::json as image
            from ins m`,
         [req.params.id, auth.userId, input.clientId, input.body, containsLink(input.body)],
       );
@@ -192,14 +257,109 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
           [req.params.id, auth.userId, input.clientId],
         );
         reply.code(200);
-        return toMessageDto(existing.rows[0]!);
+        return toMessageDto(existing.rows[0]!, auth.userId, sign);
       }
-      const dto = toMessageDto(row);
-      for (const userId of [membership.otherId, auth.userId]) {
-        await pubsub.publish(userId, { kind: 'event', event: { type: 'message.created', message: dto } });
-      }
+      await publishMessage(deps, 'message.created', row, [membership.otherId, auth.userId]);
       reply.code(201);
-      return dto;
+      return toMessageDto(row, auth.userId, sign);
+    },
+  );
+
+  // A photo message. Re-encoded (metadata removed), then checked by moderation before the
+  // recipient can open it, unless this deployment approves photos automatically (development).
+  app.post<{ Params: { id: string }; Querystring: { clientId?: string } }>(
+    '/v1/conversations/:id/images',
+    { preHandler: guards.member },
+    async (req, reply): Promise<MessageDto> => {
+      const auth = authOf(req);
+      await limiter.hit('chat-photo-hour', auth.userId, 20, 3600);
+      await limiter.hit('chat-photo-day', auth.userId, 100, 86_400);
+      const membership = await requireMembership(auth.userId, req.params.id);
+      const { clientId } = parse(ImageMessageQuery, req.query);
+
+      const existing = await pool.query<MessageRow>(
+        `select ${MESSAGE_COLUMNS} from messages m where m.conversation_id = $1 and m.sender_id = $2 and m.client_id = $3`,
+        [req.params.id, auth.userId, clientId],
+      );
+      if (existing.rows[0]) {
+        // A retry of a photo that already arrived.
+        reply.code(200);
+        return toMessageDto(existing.rows[0], auth.userId, sign);
+      }
+
+      const other = await pool.query<{ status: string; replied: boolean }>(
+        `select status, exists (select 1 from messages where conversation_id = $2 and sender_id = $1) as replied
+           from users where id = $1`,
+        [membership.otherId, req.params.id],
+      );
+      if (other.rows[0]?.status !== 'active') {
+        throw forbidden('recipient_unavailable', 'This person cannot receive messages right now.');
+      }
+      // Nobody gets a photo from someone they have never written to.
+      if (!other.rows[0].replied) {
+        throw conflict('photos_after_reply', 'You can send photos once they’ve replied to you.');
+      }
+
+      if (!req.isMultipart()) throw new HttpError(415, 'multipart_required', 'Upload the photo as multipart form data.');
+      const file = await req.file({ limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 0 } });
+      if (!file || file.fieldname !== 'photo') throw new HttpError(400, 'photo_missing', 'Attach a photo in the "photo" field.');
+      let buffer: Buffer;
+      try {
+        buffer = await file.toBuffer();
+      } catch {
+        throw new HttpError(413, 'photo_too_large', 'Photos must be 15 MB or smaller.');
+      }
+      const processed = await processPhoto(buffer);
+      const preview = await blurredPreview(processed.full);
+
+      const fileId = randomUUID();
+      const storageKey = `chat/${req.params.id}/${fileId}.jpg`;
+      const previewKey = `chat/${req.params.id}/${fileId}_preview.jpg`;
+      const status = config.photoModeration === 'auto_approve_development' ? 'approved' : 'pending';
+      await storage.put(storageKey, processed.full);
+      await storage.put(previewKey, preview);
+
+      const row = await withTransaction(pool, async (db) => {
+        const ins = await db.query<{ id: string }>(
+          `insert into messages (conversation_id, sender_id, client_id, kind, body, has_link)
+           values ($1, $2, $3, 'image', '', false)
+           on conflict (conversation_id, sender_id, client_id) do nothing returning id::text`,
+          [req.params.id, auth.userId, clientId],
+        );
+        const id = ins.rows[0]?.id;
+        if (!id) return null;
+        await db.query(
+          `insert into message_images (message_id, conversation_id, sender_id, storage_key, preview_key, width, height, sha256,
+                                       moderation_status, reviewed_at)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9::moderation_status, case when $9::moderation_status = 'approved' then now() end)`,
+          [id, req.params.id, auth.userId, storageKey, previewKey, processed.width, processed.height, processed.sha256, status],
+        );
+        await db.query(`update conversations set last_message_at = now() where id = $1`, [req.params.id]);
+        await db.query(
+          `update conversation_members set last_read_message_id = $3 where conversation_id = $1 and user_id = $2`,
+          [req.params.id, auth.userId, id],
+        );
+        return loadMessage(db, id);
+      }).catch(async (err) => {
+        await storage.delete(storageKey).catch(() => undefined);
+        await storage.delete(previewKey).catch(() => undefined);
+        throw err;
+      });
+
+      if (!row) {
+        // The same photo arrived twice at once: keep the first, drop this copy's files.
+        await storage.delete(storageKey).catch(() => undefined);
+        await storage.delete(previewKey).catch(() => undefined);
+        const first = await pool.query<MessageRow>(
+          `select ${MESSAGE_COLUMNS} from messages m where m.conversation_id = $1 and m.sender_id = $2 and m.client_id = $3`,
+          [req.params.id, auth.userId, clientId],
+        );
+        reply.code(200);
+        return toMessageDto(first.rows[0]!, auth.userId, sign);
+      }
+      await publishMessage(deps, 'message.created', row, [membership.otherId, auth.userId]);
+      reply.code(201);
+      return toMessageDto(row, auth.userId, sign);
     },
   );
 

@@ -75,7 +75,7 @@ export default function You() {
       <Section title="Account">
         <ListRow icon="user" label="Account and data" detail={me.user.email} onPress={() => router.push('/settings/account')} />
         {me.user.isStaff ? (
-          <ListRow icon="flag" label="Moderation" detail="Reports and photo review (staff)" onPress={() => router.push('/moderation')} />
+          <ListRow icon="flag" label="Moderation" detail="Reports, profile photos and chat photos (staff)" onPress={() => router.push('/moderation')} />
         ) : null}
       </Section>
 
@@ -93,7 +93,7 @@ export default function You() {
                 ? 'not connected; emails to you appear in the test inbox'
                 : 'printed in the server log'}
             . Photos: {capabilities.media.moderation === 'manual' ? 'reviewed by a moderator' : 'auto-approved for development'}.
-            {capabilities.demoAccountsLikeBack ? ' Demo accounts like you back and accept connection requests, so you can try matching and Mutuals on your own.' : ''}
+            {capabilities.demoAccountsLikeBack ? ' Demo accounts like you back, say hello and accept connection requests, so you can try matching, chat, photos and Mutuals on your own.' : ''}
             {capabilities.features.discoveryRange ? ' Discovery range: on for testing (it waits for a fairness review before launch).' : ''}
             {capabilities.features.sensitiveFilters
               ? ' Ethnicity and skin-tone filters: on for testing (they wait for a legal review before launch). Demo accounts haven’t shared either, so these filters never hide them.'

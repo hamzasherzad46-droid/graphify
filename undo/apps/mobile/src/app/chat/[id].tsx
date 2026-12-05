@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, TextInput, View } from 'react-native';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { REACTIONS, type ConversationSummaryDto, type MessageDto, type MessagesPageDto, type Reaction } from '@undo/shared';
 import { ApiError, del, errorMessage, get, post, put } from '../../lib/api';
-import { keys, setReaction, upsertMessage } from '../../lib/cache';
+import { keys, removeMessage, setReaction, upsertMessage } from '../../lib/cache';
 import { mediaUrl } from '../../lib/config';
 import { useRealtime, useRealtimeEvent } from '../../lib/realtime';
 import { useMe } from '../../lib/session';
@@ -56,6 +57,11 @@ export default function Chat() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [reactingTo, setReactingTo] = useState<MessageDto | null>(null);
+  const [photoNotice, setPhotoNotice] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<MessageDto | null>(null);
+  const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  // Photos being sent, kept so a failed upload can be retried without picking it again.
+  const uploads = useRef(new Map<string, FormData>());
   const lastTypingSent = useRef(0);
   const lastMarked = useRef('0');
 
@@ -115,13 +121,86 @@ export default function Chat() {
       conversationId: id,
       senderId: me.user.id,
       clientId,
+      kind: 'text',
       body,
       hasLink: false,
       createdAt: new Date().toISOString(),
       reactions: [],
+      image: null,
     });
     setDraft('');
+    setPhotoNotice(null);
     void deliver(clientId, body);
+  }
+
+  async function deliverPhoto(clientId: string) {
+    const form = uploads.current.get(clientId);
+    if (!form) return;
+    setFailed((f) => {
+      const n = new Set(f);
+      n.delete(clientId);
+      return n;
+    });
+    try {
+      const saved = await post<MessageDto>(`/v1/conversations/${id}/images?clientId=${clientId}`, form);
+      uploads.current.delete(clientId);
+      upsertMessage(qc, saved);
+      void qc.invalidateQueries({ queryKey: keys.conversations });
+    } catch (err) {
+      const permanent = err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
+      if (permanent) {
+        // Sending it again would not help (not a photo, too small, or not allowed yet): take it back out.
+        uploads.current.delete(clientId);
+        removeMessage(qc, id, `pending-${clientId}`);
+        setPhotoNotice(errorMessage(err));
+      } else {
+        setFailed((f) => new Set(f).add(clientId));
+      }
+    }
+  }
+
+  async function pickPhoto() {
+    setPhotoNotice(null);
+    // The server has the final say; this saves picking a photo that cannot be sent yet.
+    const theyWrote = list.some((m) => m.senderId === other?.userId) || messages.hasNextPage;
+    if (!theyWrote) {
+      setPhotoNotice(`You can send photos once ${other?.displayName ?? 'they'} has replied to you.`);
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
+    if (result.canceled || !result.assets[0]) return;
+    const asset = result.assets[0];
+    const form = new FormData();
+    if (Platform.OS === 'web') {
+      const blob = asset.file ?? (await (await fetch(asset.uri)).blob());
+      form.append('photo', blob, asset.fileName ?? 'photo.jpg');
+    } else {
+      form.append('photo', { uri: asset.uri, name: asset.fileName ?? 'photo.jpg', type: asset.mimeType ?? 'image/jpeg' } as unknown as Blob);
+    }
+    const clientId = uuidv4();
+    uploads.current.set(clientId, form);
+    upsertMessage(qc, {
+      id: `pending-${clientId}`,
+      conversationId: id,
+      senderId: me.user.id,
+      clientId,
+      kind: 'image',
+      body: '',
+      hasLink: false,
+      createdAt: new Date().toISOString(),
+      reactions: [],
+      image: { status: 'pending', url: asset.uri, previewUrl: null, width: asset.width || 4, height: asset.height || 5, rejectionReason: null },
+    });
+    void deliverPhoto(clientId);
+  }
+
+  function openPhoto(message: MessageDto) {
+    if (!message.image) return;
+    const mine = message.senderId === me.user.id;
+    if (!mine && message.image.status !== 'approved') return;
+    if (mine && !message.image.url) return;
+    setRevealed((r) => new Set(r).add(message.id));
+    setViewing(message);
   }
 
   function onDraftChange(text: string) {
@@ -260,24 +339,39 @@ export default function Chat() {
                   myId={me.user.id}
                   failed={failed.has(item.clientId)}
                   read={item.id === lastMine?.id && otherLastRead !== null && BigInt(otherLastRead) >= BigInt(item.id)}
-                  onRetry={() => deliver(item.clientId, item.body)}
+                  revealed={revealed.has(item.id)}
+                  onOpen={() => openPhoto(item)}
+                  onRetry={() => (item.kind === 'image' ? deliverPhoto(item.clientId) : deliver(item.clientId, item.body))}
                   onLongPress={() => (item.id.startsWith('pending-') ? undefined : setReactingTo(item))}
                 />
               )}
             />
           )}
 
+          {!gone && summary && photoNotice ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Dismiss"
+              onPress={() => setPhotoNotice(null)}
+              style={{ paddingHorizontal: spacing.sm }}
+              testID="photo-notice"
+            >
+              <Notice>{photoNotice}</Notice>
+            </Pressable>
+          ) : null}
+
           {!gone && summary ? (
             <View
               style={{
                 flexDirection: 'row',
                 alignItems: 'flex-end',
-                gap: spacing.sm,
+                gap: spacing.xs,
                 padding: spacing.sm,
                 borderTopWidth: 1,
                 borderTopColor: c.border,
               }}
             >
+              <IconButton icon="image" label="Send a photo" tone="plain" onPress={() => void pickPhoto()} testID="send-photo" />
               <TextInput
                 value={draft}
                 onChangeText={onDraftChange}
@@ -356,6 +450,16 @@ export default function Chat() {
         onConfirm={() => confirm && runAction(confirm)}
       />
 
+      <PhotoViewer
+        message={viewing}
+        mine={viewing?.senderId === me.user.id}
+        onClose={() => setViewing(null)}
+        onReport={() => {
+          setViewing(null);
+          if (other) router.push({ pathname: '/report', params: { userId: other.userId, name: other.displayName, context: 'conversation' } });
+        }}
+      />
+
       <Sheet visible={reactingTo !== null} onClose={() => setReactingTo(null)} title="React">
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingBottom: spacing.md }}>
           {REACTIONS.map((emoji) => {
@@ -385,6 +489,8 @@ function Bubble({
   myId,
   failed,
   read,
+  revealed,
+  onOpen,
   onRetry,
   onLongPress,
 }: {
@@ -393,6 +499,8 @@ function Bubble({
   myId: string;
   failed: boolean;
   read: boolean;
+  revealed: boolean;
+  onOpen: () => void;
   onRetry: () => void;
   onLongPress: () => void;
 }) {
@@ -401,32 +509,39 @@ function Bubble({
   const counts = new Map<string, number>();
   for (const r of message.reactions) counts.set(r.emoji, (counts.get(r.emoji) ?? 0) + 1);
   const time = new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const photo = message.kind === 'image' ? message.image : null;
+  const content = photo ? photoDescription(photo, mine, pending) : message.body;
 
   return (
     <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', marginVertical: 2 }}>
       <Pressable
         onLongPress={onLongPress}
-        onPress={failed ? onRetry : undefined}
+        onPress={failed ? onRetry : photo ? onOpen : undefined}
         delayLongPress={300}
-        accessibilityRole={failed ? 'button' : 'text'}
-        accessibilityLabel={`${mine ? 'You' : 'Them'}: ${message.body}. ${time}.${failed ? ' Not sent, tap to retry.' : ''}`}
+        accessibilityRole={failed || photo ? 'button' : 'text'}
+        accessibilityLabel={`${mine ? 'You' : 'Them'}: ${content}. ${time}.${failed ? ' Not sent, tap to retry.' : ''}`}
         accessibilityHint="Long press to react"
+        testID={photo ? 'photo-bubble' : undefined}
         style={{
           maxWidth: '82%',
           backgroundColor: mine ? c.primary : c.surface,
           borderRadius: 20,
           borderBottomRightRadius: mine ? 6 : 20,
           borderBottomLeftRadius: mine ? 20 : 6,
-          paddingHorizontal: spacing.md,
-          paddingVertical: spacing.sm,
+          paddingHorizontal: photo ? 4 : spacing.md,
+          paddingVertical: photo ? 4 : spacing.sm,
           borderWidth: mine ? 0 : 1,
           borderColor: c.border,
           opacity: pending && !failed ? 0.7 : 1,
         }}
       >
-        <Text color={mine ? c.onPrimary : c.text} selectable>
-          {message.body}
-        </Text>
+        {photo ? (
+          <PhotoContent photo={photo} mine={mine} revealed={revealed} />
+        ) : (
+          <Text color={mine ? c.onPrimary : c.text} selectable>
+            {message.body}
+          </Text>
+        )}
       </Pressable>
       {message.hasLink && !mine ? (
         <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', marginTop: 2 }}>
@@ -463,11 +578,145 @@ function Bubble({
         <Text variant="caption" muted>
           Sending…
         </Text>
+      ) : photo && mine && photo.status === 'pending' ? (
+        <Text variant="caption" muted>
+          Being checked before it’s delivered
+        </Text>
       ) : read ? (
         <Text variant="caption" muted>
           Read
         </Text>
       ) : null}
     </View>
+  );
+}
+
+type Photo = NonNullable<MessageDto['image']>;
+
+function photoDescription(photo: Photo, mine: boolean, sending: boolean): string {
+  if (sending) return 'photo, sending';
+  if (photo.status === 'rejected') return mine ? `photo not delivered. ${photo.rejectionReason ?? ''}` : 'photo removed';
+  if (photo.status === 'pending') return mine ? 'photo, being checked before it’s delivered' : 'a photo, being checked';
+  return mine ? 'photo' : 'photo, tap to view';
+}
+
+/** Width and height for a photo in a bubble: at most 220 wide, and not absurdly tall or wide. */
+function photoBox(photo: Photo): { width: number; height: number } {
+  const ratio = Math.min(1.6, Math.max(0.6, photo.width / photo.height));
+  const width = ratio >= 1 ? 220 : Math.round(200 * Math.max(ratio, 0.8));
+  return { width, height: Math.round(width / ratio) };
+}
+
+function PhotoContent({ photo, mine, revealed }: { photo: Photo; mine: boolean; revealed: boolean }) {
+  const c = useColors();
+  const box = photoBox(photo);
+  const fg = mine ? c.onPrimary : c.text;
+
+  if (photo.status === 'rejected' || (!mine && photo.status === 'pending')) {
+    const title = photo.status === 'pending' ? 'Photo on its way' : mine ? 'Photo not delivered' : 'Photo removed';
+    const detail =
+      photo.status === 'pending'
+        ? 'Our team checks photos before they’re delivered.'
+        : mine
+          ? (photo.rejectionReason ?? 'It broke our rules.')
+          : 'It broke our rules, so it wasn’t delivered.';
+    return (
+      <View style={{ width: 200, padding: spacing.sm, gap: 4, flexDirection: 'row', alignItems: 'flex-start' }}>
+        <Icon name="image" size={20} color={fg} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="secondary" color={fg}>
+            {title}
+          </Text>
+          <Text variant="caption" color={fg}>
+            {detail}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  // Photos from the other person stay blurred until tapped.
+  const showFull = mine || revealed;
+  const uri = showFull ? photo.url : photo.previewUrl;
+  return (
+    <View style={{ width: box.width, height: box.height, borderRadius: 16, overflow: 'hidden', backgroundColor: c.surface }}>
+      {uri ? (
+        <Image
+          source={{ uri: mediaUrl(uri) }}
+          style={{ width: '100%', height: '100%' }}
+          contentFit="cover"
+          blurRadius={showFull ? 0 : 24}
+          accessibilityIgnoresInvertColors
+        />
+      ) : null}
+      {showFull ? null : (
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            padding: spacing.md,
+          }}
+        >
+          <View style={{ backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 6, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            <Icon name="image" size={16} color="#FFFFFF" />
+            <Text variant="secondary" color="#FFFFFF">
+              Tap to view
+            </Text>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function PhotoViewer({
+  message,
+  mine,
+  onClose,
+  onReport,
+}: {
+  message: MessageDto | null;
+  mine: boolean;
+  onClose: () => void;
+  onReport: () => void;
+}) {
+  const url = message?.image?.url ?? null;
+  return (
+    <Modal visible={message !== null && url !== null} animationType="fade" onRequestClose={onClose} transparent={false}>
+      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: '#000000' }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: spacing.sm }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close photo"
+            onPress={onClose}
+            hitSlop={8}
+            testID="close-photo"
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name="close" size={24} color="#FFFFFF" />
+          </Pressable>
+          {mine ? null : (
+            <Pressable accessibilityRole="button" onPress={onReport} hitSlop={8} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', padding: spacing.sm }}>
+              <Icon name="flag" size={18} color="#FFFFFF" />
+              <Text color="#FFFFFF">Report</Text>
+            </Pressable>
+          )}
+        </View>
+        {url ? (
+          <Image
+            source={{ uri: mediaUrl(url) }}
+            style={{ flex: 1 }}
+            contentFit="contain"
+            accessibilityLabel={mine ? 'Your photo' : 'Photo they sent'}
+          />
+        ) : null}
+      </SafeAreaView>
+    </Modal>
   );
 }

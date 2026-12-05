@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { REALTIME_PATH, type ServerEvent } from '@undo/shared';
 import { API_URL } from './config';
-import { keys, setOtherLastRead, setReaction, upsertMessage } from './cache';
+import { keys, replaceMessage, setOtherLastRead, setReaction, upsertMessage } from './cache';
 import { useSession } from './session';
 
 type Listener = (event: ServerEvent) => void;
@@ -42,6 +42,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       switch (event.type) {
         case 'message.created':
           upsertMessage(qc, event.message);
+          void qc.invalidateQueries({ queryKey: keys.conversations });
+          break;
+        case 'message.updated':
+          replaceMessage(qc, event.message);
           void qc.invalidateQueries({ queryKey: keys.conversations });
           break;
         case 'message.reaction':

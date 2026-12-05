@@ -37,12 +37,14 @@ export interface EvidenceMessage {
   senderId: string | null;
   body: string;
   createdAt: string;
+  /** For a photo message: a copy of the photo under evidence/<reportId>/, whatever its moderation state. */
+  imageKey?: string;
 }
 
 /**
  * Copies what a moderator needs to review a report, before any block, unmatch or account
  * deletion removes the originals: the reported profile, their photos, and the last 200
- * messages between the two people.
+ * messages between the two people (with copies of any photos sent in them).
  */
 export async function captureEvidence(
   db: Queryable,
@@ -65,15 +67,31 @@ export async function captureEvidence(
     await deps.storage.copy(ph.storage_key, key);
     photoKeys.push(key);
   }
-  const messages = await db.query<{ id: string; sender_id: string | null; body: string; created_at: Date }>(
-    `select m.id::text as id, m.sender_id, m.body, m.created_at
+  const messages = await db.query<{
+    id: string;
+    sender_id: string | null;
+    body: string;
+    created_at: Date;
+    image_key: string | null;
+  }>(
+    `select m.id::text as id, m.sender_id, m.body, m.created_at, mi.storage_key as image_key
        from messages m
+       left join message_images mi on mi.message_id = m.id
        join conversations c on c.id = m.conversation_id
        join matches mt on mt.id = c.match_id
       where mt.user_low = least($1::uuid, $2::uuid) and mt.user_high = greatest($1::uuid, $2::uuid)
       order by m.id desc limit 200`,
     [reporterId, reportedId],
   );
+  const copied: EvidenceMessage[] = [];
+  for (const m of messages.rows.reverse()) {
+    const item: EvidenceMessage = { id: m.id, senderId: m.sender_id, body: m.body, createdAt: m.created_at.toISOString() };
+    if (m.image_key) {
+      item.imageKey = `evidence/${reportId}/${randomUUID()}.jpg`;
+      await deps.storage.copy(m.image_key, item.imageKey);
+    }
+    copied.push(item);
+  }
   const p = profile.rows[0];
   return {
     snapshot: {
@@ -82,11 +100,6 @@ export async function captureEvidence(
       city: p?.city ?? null,
       photoKeys,
     },
-    messages: messages.rows.reverse().map((m) => ({
-      id: m.id,
-      senderId: m.sender_id,
-      body: m.body,
-      createdAt: m.created_at.toISOString(),
-    })),
+    messages: copied,
   };
 }

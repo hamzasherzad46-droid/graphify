@@ -500,12 +500,16 @@ export function IconButton({
   onPress,
   size = 44,
   tone = 'surface',
+  disabled = false,
+  testID,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
   size?: number;
   tone?: 'surface' | 'primary' | 'plain';
+  disabled?: boolean;
+  testID?: string;
 }) {
   const c = useColors();
   const bg = tone === 'primary' ? c.primary : tone === 'surface' ? c.surface : 'transparent';
@@ -514,6 +518,9 @@ export function IconButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      testID={testID}
       onPress={onPress}
       hitSlop={8}
       style={({ pressed }) => ({
@@ -525,7 +532,7 @@ export function IconButton({
         backgroundColor: bg,
         borderWidth: tone === 'surface' ? 1 : 0,
         borderColor: c.border,
-        opacity: pressed ? 0.75 : 1,
+        opacity: disabled ? 0.4 : pressed ? 0.75 : 1,
       })}
     >
       <Icon name={icon} size={Math.round(size * 0.48)} color={fg} />

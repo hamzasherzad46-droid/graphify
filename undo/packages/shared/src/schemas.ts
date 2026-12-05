@@ -278,6 +278,9 @@ export const SwipeInput = z.object({
   action: z.enum(['like', 'pass']),
 });
 
+/** Photos are sent as multipart form data (field "photo"), with the client's id in the query. */
+export const ImageMessageQuery = z.object({ clientId: uuid });
+
 export const SendMessageInput = z.object({
   clientId: uuid,
   body: z.string().trim().min(1, 'Write a message').max(2000, 'Keep messages under 2,000 characters'),

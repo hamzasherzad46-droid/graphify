@@ -11,6 +11,7 @@ import { loadMe } from '../profiles/me';
 import { publishMatchRemoved, type MatchRecord } from '../matching/routes';
 import { RANGE } from '../discovery/range';
 import { exportSensitive } from '../sensitive/routes';
+import { signMediaUrl } from '../media/signing';
 
 export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
   const { pool, config, storage, pubsub, limiter } = deps;
@@ -62,8 +63,25 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guard
         `select id, case when user_low = $1 then user_high else user_low end as other_user_id, created_at
            from matches where $1 in (user_low, user_high)`,
       ),
-      messagesSent: await q(
-        `select conversation_id, body, created_at from messages where sender_id = $1 order by id`,
+      // Photos you sent come with a link to download each one (valid for an hour or two).
+      messagesSent: (
+        await pool.query<{
+          conversation_id: string;
+          kind: string;
+          body: string;
+          created_at: Date;
+          storage_key: string | null;
+          photo_status: string | null;
+        }>(
+          `select m.conversation_id, m.kind, m.body, m.created_at, mi.storage_key, mi.moderation_status as photo_status
+             from messages m left join message_images mi on mi.message_id = m.id
+            where m.sender_id = $1 order by m.id`,
+          [id],
+        )
+      ).rows.map(({ storage_key, photo_status, ...m }) =>
+        m.kind === 'image'
+          ? { ...m, photo: { status: photo_status, url: storage_key ? signMediaUrl(config.publicApiUrl, config.appSecret, storage_key) : null } }
+          : m,
       ),
       reactions: await q(`select message_id::text, emoji, created_at from message_reactions where user_id = $1`),
       blocks: await q(`select blocked_id, created_at from blocks where blocker_id = $1`),

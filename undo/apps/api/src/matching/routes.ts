@@ -8,6 +8,7 @@ import { authOf, type Guards } from '../auth/guards';
 import { loadPersonCards } from '../people';
 import { eligibleCandidatesSql } from '../discovery/eligibility';
 import { audit } from '../audit';
+import { purgeDeletedMedia } from '../media/purge';
 
 export interface MatchRecord {
   matchId: string;
@@ -53,6 +54,9 @@ export async function removeMatchBetween(db: Queryable, a: string, b: string): P
   return { matchId: r.id, conversationId: r.conversation_id ?? '', matchedAt: r.created_at, userA: a, userB: b };
 }
 
+export const DEMO_GREETING =
+  'Hi! I’m a demo account on this test copy, not a real person. You can try sending messages and photos here.';
+
 export async function publishMatchRemoved(deps: AppDeps, m: MatchRecord): Promise<void> {
   for (const userId of [m.userA, m.userB]) {
     await deps.pubsub.publish(userId, {
@@ -60,6 +64,9 @@ export async function publishMatchRemoved(deps: AppDeps, m: MatchRecord): Promis
       event: { type: 'match.removed', matchId: m.matchId, conversationId: m.conversationId },
     });
   }
+  // Photos sent in the conversation were queued for deletion when it was removed. Delete the
+  // files now rather than at the next minute's run (which retries anything that fails here).
+  await purgeDeletedMedia(deps.pool, deps.storage).catch(() => undefined);
 }
 
 export function registerMatchingRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
@@ -133,6 +140,18 @@ export function registerMatchingRoutes(app: FastifyInstance, deps: AppDeps, guar
         `insert into conversation_members (conversation_id, user_id) values ($1, $2), ($1, $3)`,
         [conversationId, auth.userId, targetId],
       );
+      if (deps.config.demoAccountsLikeBack) {
+        // Development only, like the like-back above: a demo account says hello, saying plainly
+        // that it is a demo, so one person can also try receiving a message and sending photos
+        // (which need a reply first).
+        const hello = await db.query(
+          `insert into messages (conversation_id, sender_id, client_id, body)
+           select $1, id, gen_random_uuid(), $3 from users where id = $2 and email like 'demo%@undo.test'
+           returning id`,
+          [conversationId, targetId, DEMO_GREETING],
+        );
+        if (hello.rows[0]) await db.query(`update conversations set last_message_at = now() where id = $1`, [conversationId]);
+      }
       return {
         matched: true as const,
         match: {

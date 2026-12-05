@@ -39,8 +39,19 @@ The brief's five phases are kept, with four adjustments (each marked **Decision 
 | M6 | Discovery Wheel: server-chosen results (compatibility weighted by fit, random uniform), up to 8 real people per wheel shown by interest only, daily free spins reset at midnight UK time (setting), spins not counted when nobody fits, undecided result kept, physics animation with haptics, synthesised sounds with a remembered mute, reduced-motion mode, explanation sheet | **Built** (web build verified at phone size; native builds not yet run) |
 | M7 | Mutuals: connections made inside UNDO with personal codes and share links (request, accept, decline, cancel, remove, new code), friends-of-friends discovery under the usual two-way filters with mutual counts and names, private likes into the normal match flow, "Show me as a mutual connection" privacy switch, blocks end connections, live request badge | **Built** (web build verified at phone size). Contact discovery needs verified phone numbers (SMS provider) |
 | M8 | More discovery filters (shared language, relationship goals); private discovery range (selectivity-weighted, Bayesian, 10 bands, exploration window, recalculated every 15 minutes); consented ethnicity and skin-tone filters (versioned consent, blind-index storage, withdraw-and-delete); "How discovery works" page; both in the data export; admin fairness audit (groups of 50+) | **Built, gated**: production refuses `DISCOVERY_RANGE` without `DISCOVERY_RANGE_FAIRNESS_REVIEW`, and `SENSITIVE_FILTERS` without `SENSITIVE_INDEX_KEY` and `SENSITIVE_FILTERS_SIGNOFF` (§10.5). Premium widening waits for Premium. Separate database roles for the sensitive tables are not set up yet |
-| M9 | Image messages | Planned |
+| M9 | Image messages: sendable once the other person has replied; re-encoded without metadata; human approval queue before delivery (auto-approve only in development); blurred until tapped; rejection reason shown to the sender only; files deleted when the match ends (database-queued, retried every minute); copies kept in report evidence; in the data export | **Built.** No automated scan or hash matching yet: see the risk note below |
 | M10 | Stranger Chat | Needs a media relay (for example LiveKit) account, a liveness vendor and the §10.5 gate |
+
+**Risk note, image messages (record in the illegal content risk assessment).** The planned pipeline
+is automated scan, hash matching (CSAM and intimate image abuse) and then a human queue
+([07](07-system-architecture.md), media pipeline). Neither the scanning vendor nor hash-list access
+exists yet ([05](05-partnerships.md)), so what is built is the documented fallback: **human review
+of every chat photo before the recipient can open it**, which is weaker. It depends on the queue
+being staffed (photos wait until someone decides), and nothing flags known illegal images
+automatically. Mitigations in place: photos only after the other person has replied, blurred until
+tapped, rejected photos kept (not deleted) so they can be preserved for the incident runbook, a
+copy in every report's evidence, and Report from the full-screen view. Hash matching and an
+automated scan should be added before public launch (gate below).
 
 ## 10.3 Team and cost estimate
 
@@ -100,6 +111,7 @@ once real users can meet each other.
 | Stranger Chat | Turning it on for anyone | Written App Review guidance or a successful review with the feature; liveness checks live; on-device and server moderation live; hash-list access; moderators on shift for all open hours; red-team sessions run |
 | Discovery bands | Using bands in ranking | Fairness review done; "How discovery works" page live; band included in data export |
 | Sensitive-attribute filters | Collecting ethnicity / skin tone | Consent flow reviewed by counsel; blind-index storage live; DPIA updated |
+| Image messages | Public launch with photos in chat | Chat-photo queue staffed with a response target; risk assessment records the human-review-only fallback, or hash matching (IWF / PhotoDNA / Safer) and an automated scan are live; CSEA incident runbook covers chat photos |
 | AI Best Friend | Any user access | Crisis protocol tested; disclosures in place; red-team results reviewed |
 | Book on UNDO | Taking money | Stripe Connect live; business terms, refund policy and price display reviewed; webhook-only confirmation tested |
 

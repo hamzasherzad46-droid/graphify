@@ -216,15 +216,31 @@ export interface MatchDto {
   other: PersonCardDto;
 }
 
+export interface MessageImageDto {
+  /** Photos are checked before they are delivered; only approved photos can be opened by the recipient. */
+  status: 'pending' | 'approved' | 'rejected';
+  /** Signed link to the photo: for the sender always, for the recipient only once approved. */
+  url: string | null;
+  /** Signed link to a tiny blurred copy, shown until the recipient taps to view. Null until approved. */
+  previewUrl: string | null;
+  width: number;
+  height: number;
+  /** Why it was not delivered (shown to the sender only). */
+  rejectionReason: string | null;
+}
+
 export interface MessageDto {
   id: string;
   conversationId: string;
   senderId: string | null;
   clientId: string;
+  kind: 'text' | 'image';
+  /** Empty for photos. */
   body: string;
   hasLink: boolean;
   createdAt: string;
   reactions: Array<{ userId: string; emoji: Reaction }>;
+  image: MessageImageDto | null;
 }
 
 export interface ConversationSummaryDto {
@@ -310,6 +326,8 @@ export interface ReportEvidenceMessage {
   id: string;
   fromReporter: boolean;
   body: string;
+  /** A copy of a photo sent in the chat, kept with the report. */
+  imageUrl: string | null;
   createdAt: string;
 }
 
@@ -362,4 +380,14 @@ export interface FairnessAuditDto {
   byGender: FairnessGroupDto[];
   /** Only people who consented and shared a group. Someone who shared two groups counts in both. */
   byEthnicGroup: FairnessGroupDto[];
+}
+
+/** A chat photo waiting for a moderator. */
+export interface PendingChatPhotoDto {
+  messageId: string;
+  conversationId: string;
+  senderId: string | null;
+  senderName: string | null;
+  url: string;
+  sentAt: string;
 }

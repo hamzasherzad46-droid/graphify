@@ -150,7 +150,13 @@ create table live_sessions (
   match_id    uuid references matches(id) on delete set null
 );
 
--- Message media (images, voice, video)
+-- Message media. As built for images (migration 0006): messages.kind ('text' or 'image', an image
+-- has an empty body) and message_images(message_id, conversation_id, sender_id, storage_key,
+-- preview_key, width, height, sha256, moderation_status, rejection_reason, reviewed_at). A trigger
+-- queues both files in media_deletions whenever a row is deleted (the cascades from unmatch, block
+-- and account deletion), and the server deletes them from storage. moderation_actions gained
+-- message_id and the approve_chat_photo / reject_chat_photo actions. The general table below is
+-- still the plan for voice and video, and for perceptual hashes once a hash-matching vendor exists.
 create table media (
   id                uuid primary key default gen_random_uuid(),
   owner_id          uuid references users(id) on delete cascade,

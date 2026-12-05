@@ -129,7 +129,8 @@ Limits:
 - The service sleeps after 15 minutes without visits and takes about a minute to wake.
 - Test-inbox emails are lost when it restarts. Ask for a new code if one is missing.
 - The free database expires 30 days after it is created.
-- Each push to the branch redeploys.
+- Pushes to the branch redeploy automatically only if Render's GitHub app can see the repository.
+  Otherwise open the service in Render and choose **Manual Deploy → Deploy latest commit**.
 
 The copy runs every development stand-in listed above, so it is for testers only. It is not for
 real members.

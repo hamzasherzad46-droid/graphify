@@ -50,6 +50,9 @@ describe('capabilities', () => {
     expect(caps.features).toMatchObject({ discovery: true, matching: true, messaging: true, wheel: true, wheelDailySpins: 3, mutuals: true });
     expect(caps.features).toMatchObject({
       contactDiscovery: false,
+      // Built but gated (docs/10-roadmap.md §10.5): off unless switched on.
+      discoveryRange: false,
+      sensitiveFilters: false,
       strangerChat: false,
       aiBestFriend: false,
       planner: false,
@@ -125,7 +128,14 @@ describe('profile', () => {
       }),
     );
     expect(me.nextStep).toBe('done');
-    expect(me.preferences).toEqual({ seekGenders: ['woman', 'nonbinary'], ageMin: 25, ageMax: 40, maxDistanceKm: 25 });
+    expect(me.preferences).toEqual({
+      seekGenders: ['woman', 'nonbinary'],
+      ageMin: 25,
+      ageMax: 40,
+      maxDistanceKm: 25,
+      sharedLanguageOnly: false,
+      relationshipGoals: [],
+    });
   });
 
   it('rejects links in bios, unknown interests and mismatched goals', async () => {

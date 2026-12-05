@@ -1,5 +1,13 @@
 import type { FastifyInstance } from 'fastify';
-import { LocationInput, PreferencesInput, PrivacyInput, ProfileInput, VisibilityInput, snapLocation } from '@undo/shared';
+import {
+  LocationInput,
+  PreferencesInput,
+  PrivacyInput,
+  ProfileInput,
+  RELATIONSHIP_GOALS,
+  VisibilityInput,
+  snapLocation,
+} from '@undo/shared';
 import type { AppDeps } from '../context';
 import { audit } from '../audit';
 import { HttpError } from '../errors';
@@ -69,12 +77,20 @@ export function registerProfileRoutes(app: FastifyInstance, deps: AppDeps, guard
   app.put('/v1/me/preferences', { preHandler: guards.member }, async (req) => {
     const auth = authOf(req);
     const p = parse(PreferencesInput, req.body);
+    // Choosing every goal is the same as no preference, so it is stored as none.
+    const goals =
+      p.relationshipGoals === undefined ? null : p.relationshipGoals.length === RELATIONSHIP_GOALS.length ? [] : p.relationshipGoals;
+    // The optional filters keep their saved values when left out (onboarding does not send them).
     await pool.query(
-      `insert into discovery_preferences (user_id, seek_genders, age_min, age_max, max_distance_km)
-       values ($1, $2::gender[], $3, $4, $5)
+      `insert into discovery_preferences
+         (user_id, seek_genders, age_min, age_max, max_distance_km, shared_language_only, relationship_goals)
+       values ($1, $2::gender[], $3, $4, $5, coalesce($6, false), coalesce($7::text[], '{}'))
        on conflict (user_id) do update set seek_genders = excluded.seek_genders, age_min = excluded.age_min,
-         age_max = excluded.age_max, max_distance_km = excluded.max_distance_km, updated_at = now()`,
-      [auth.userId, p.seekGenders, p.ageMin, p.ageMax, p.maxDistanceKm],
+         age_max = excluded.age_max, max_distance_km = excluded.max_distance_km,
+         shared_language_only = coalesce($6, discovery_preferences.shared_language_only),
+         relationship_goals = coalesce($7::text[], discovery_preferences.relationship_goals),
+         updated_at = now()`,
+      [auth.userId, p.seekGenders, p.ageMin, p.ageMax, p.maxDistanceKm, p.sharedLanguageOnly ?? null, goals],
     );
     return loadMe(pool, config, auth.userId);
   });

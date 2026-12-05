@@ -48,6 +48,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     previewPassword: null,
     demoAccountsLikeBack: false,
     wheel: { dailyFreeSpins: 3, timeZone: 'Europe/London' },
+    discoveryRange: { enabled: false, minPopulation: 100, fairnessReview: null },
+    sensitive: { enabled: false, indexKey: Buffer.alloc(32, 7), dedicatedKey: true, signoff: null },
     termsVersion: 'test',
     privacyVersion: 'test',
     trustProxy: false,

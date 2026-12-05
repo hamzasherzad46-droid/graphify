@@ -58,6 +58,12 @@ export default function You() {
         <ListRow icon="user" label="Edit profile" detail="Name, bio, interests, languages, place" onPress={() => router.push('/settings/profile')} />
         <ListRow icon="plus" label="Photos" detail={`${me.photos.length} of 6`} onPress={() => router.push('/settings/photos')} />
         <ListRow icon="compass" label="Discovery preferences" detail="Who you see and how far" onPress={() => router.push('/settings/preferences')} />
+        <ListRow
+          icon="info"
+          label="How discovery works"
+          detail="Who you see, in what order, and why"
+          onPress={() => router.push('/settings/how-discovery-works')}
+        />
       </Section>
 
       <Section title="Privacy and safety">
@@ -88,6 +94,10 @@ export default function You() {
                 : 'printed in the server log'}
             . Photos: {capabilities.media.moderation === 'manual' ? 'reviewed by a moderator' : 'auto-approved for development'}.
             {capabilities.demoAccountsLikeBack ? ' Demo accounts like you back and accept connection requests, so you can try matching and Mutuals on your own.' : ''}
+            {capabilities.features.discoveryRange ? ' Discovery range: on for testing (it waits for a fairness review before launch).' : ''}
+            {capabilities.features.sensitiveFilters
+              ? ' Ethnicity and skin-tone filters: on for testing (they wait for a legal review before launch). Demo accounts haven’t shared either, so these filters never hide them.'
+              : ''}
           </Text>
           {capabilities.email.testInbox ? (
             <Button

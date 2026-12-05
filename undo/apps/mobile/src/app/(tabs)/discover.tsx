@@ -216,6 +216,16 @@ export default function Discover() {
           only see people whose preferences you also fit. Passing on someone hides them for 30 days.
         </Text>
         <Button label="Got it" onPress={() => setShowHow(false)} />
+        <Button
+          label="Read more"
+          kind="ghost"
+          onPress={() => {
+            setShowHow(false);
+            router.push('/settings/how-discovery-works');
+          }}
+          style={{ marginTop: spacing.sm }}
+          testID="how-discovery-more"
+        />
       </Sheet>
 
       {match ? <MatchMoment match={match} onClose={() => setMatch(null)} /> : null}

@@ -221,11 +221,13 @@ export function Chip({
   selected,
   onPress,
   tone = 'default',
+  testID,
 }: {
   label: string;
   selected?: boolean;
   onPress?: () => void;
   tone?: 'default' | 'highlight';
+  testID?: string;
 }) {
   const c = useColors();
   const bg = tone === 'highlight' ? c.highlight : selected ? c.primary : c.surface;
@@ -249,8 +251,70 @@ export function Chip({
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [style, { opacity: pressed ? 0.8 : 1 }]}
+      testID={testID}
     >
       {content}
+    </Pressable>
+  );
+}
+
+/** A tickable row: a box, a label, and an optional line of detail. */
+export function Checkbox({
+  label,
+  detail,
+  checked,
+  onChange,
+  disabled,
+  testID,
+}: {
+  label: string;
+  detail?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  testID?: string;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      aria-checked={checked}
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={() => onChange(!checked)}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        gap: spacing.sm,
+        alignItems: detail ? 'flex-start' : 'center',
+        paddingVertical: spacing.sm,
+        opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
+      })}
+      testID={testID}
+    >
+      <View
+        style={{
+          width: 24,
+          height: 24,
+          marginTop: detail ? 2 : 0,
+          borderRadius: 6,
+          borderWidth: 2,
+          borderColor: checked ? c.primary : c.textSecondary,
+          backgroundColor: checked ? c.primary : 'transparent',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {checked ? <Icon name="check" size={16} color={c.onPrimary} strokeWidth={3} /> : null}
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text>{label}</Text>
+        {detail ? (
+          <Text variant="secondary" muted>
+            {detail}
+          </Text>
+        ) : null}
+      </View>
     </Pressable>
   );
 }

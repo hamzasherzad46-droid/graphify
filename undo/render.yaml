@@ -48,6 +48,12 @@ services:
         value: auto_approve_development
       - key: DEMO_ACCOUNTS_LIKE_BACK
         value: "true"
+      # Gated Phase 2 features, on here so they can be tried. Production refuses both until the
+      # reviews in docs/10-roadmap.md §10.5 are recorded.
+      - key: DISCOVERY_RANGE
+        value: "true"
+      - key: SENSITIVE_FILTERS
+        value: "true"
       - key: TRUST_PROXY
         value: "true"
       - key: EXPO_OFFLINE

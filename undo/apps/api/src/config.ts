@@ -1,3 +1,4 @@
+import { hkdfSync } from 'node:crypto';
 import { z } from 'zod';
 
 export type Environment = 'development' | 'test' | 'production';
@@ -23,6 +24,17 @@ export interface Config {
   demoAccountsLikeBack: boolean;
   /** Discovery Wheel: free spins per day, reset at midnight in `timeZone`. */
   wheel: { dailyFreeSpins: number; timeZone: string };
+  /**
+   * Private discovery range (docs/01-product-analysis.md). Off unless DISCOVERY_RANGE=true;
+   * production also needs the reference of the signed-off fairness review (docs/10-roadmap.md §10.5).
+   * Bands stay in the middle for everyone until `minPopulation` people have enough history.
+   */
+  discoveryRange: { enabled: boolean; minPopulation: number; fairnessReview: string | null };
+  /**
+   * Consented ethnicity and skin-tone filters. Off unless SENSITIVE_FILTERS=true; production also
+   * needs a dedicated blind-index key and the reference of counsel's review and the DPIA update.
+   */
+  sensitive: { enabled: boolean; indexKey: Buffer; dedicatedKey: boolean; signoff: string | null };
   termsVersion: string;
   privacyVersion: string;
   trustProxy: boolean;
@@ -42,6 +54,13 @@ function isTimeZone(tz: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** A key given as hex (64+ characters) or base64, decoding to at least 32 bytes. */
+function decodeKey(value: string): Buffer | null {
+  const v = value.trim();
+  const bytes = /^[0-9a-f]+$/i.test(v) && v.length % 2 === 0 ? Buffer.from(v, 'hex') : Buffer.from(v, 'base64');
+  return bytes.length >= 32 ? bytes : null;
 }
 
 const EnvSchema = z.object({
@@ -71,6 +90,15 @@ const EnvSchema = z.object({
     .string()
     .default('Europe/London')
     .refine(isTimeZone, 'WHEEL_TIME_ZONE must be an IANA time zone such as Europe/London'),
+  DISCOVERY_RANGE: booleanString.default(false),
+  DISCOVERY_RANGE_MIN_POPULATION: z.coerce.number().int().min(2).max(10_000_000).default(100),
+  DISCOVERY_RANGE_FAIRNESS_REVIEW: z.string().min(3).optional(),
+  SENSITIVE_FILTERS: booleanString.default(false),
+  SENSITIVE_INDEX_KEY: z
+    .string()
+    .optional()
+    .refine((v) => v === undefined || decodeKey(v) !== null, 'SENSITIVE_INDEX_KEY must be at least 32 random bytes, as hex or base64'),
+  SENSITIVE_FILTERS_SIGNOFF: z.string().min(3).optional(),
   TERMS_VERSION: z.string().default('2026-12-01'),
   PRIVACY_VERSION: z.string().default('2026-12-01'),
   TRUST_PROXY: booleanString.default(false),
@@ -115,10 +143,31 @@ export function productionProblems(config: Config): string[] {
   if (!config.redisUrl) {
     problems.push('REDIS_URL is required so realtime events and rate limits work across instances.');
   }
+  if (config.discoveryRange.enabled && !config.discoveryRange.fairnessReview) {
+    problems.push(
+      'DISCOVERY_RANGE=true needs DISCOVERY_RANGE_FAIRNESS_REVIEW, the reference of the signed-off fairness review (docs/10-roadmap.md §10.5).',
+    );
+  }
+  if (config.sensitive.enabled && !config.sensitive.dedicatedKey) {
+    problems.push('SENSITIVE_FILTERS=true needs SENSITIVE_INDEX_KEY, a dedicated key held outside the database.');
+  }
+  if (config.sensitive.enabled && !config.sensitive.signoff) {
+    problems.push(
+      'SENSITIVE_FILTERS=true needs SENSITIVE_FILTERS_SIGNOFF, the reference of counsel’s review of the consent flow and the DPIA update (docs/10-roadmap.md §10.5).',
+    );
+  }
   if (!config.publicApiUrl.startsWith('https://')) {
     problems.push('PUBLIC_API_URL must use https in production.');
   }
   return problems;
+}
+
+/**
+ * Outside production, a key derived from APP_SECRET stands in for a dedicated one, so a test copy
+ * can try the filters. Production refuses this (see productionProblems).
+ */
+function developmentIndexKey(appSecret: string): Buffer {
+  return Buffer.from(hkdfSync('sha256', appSecret, 'undo', 'sensitive blind index v1', 32));
 }
 
 /** Treats empty values as unset, so a blank variable in a hosting dashboard falls back to the default. */
@@ -135,6 +184,10 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     WHEEL_DAILY_FREE_SPINS: present(env.WHEEL_DAILY_FREE_SPINS),
     WHEEL_TIME_ZONE: present(env.WHEEL_TIME_ZONE),
     PREVIEW_PASSWORD: present(env.PREVIEW_PASSWORD),
+    DISCOVERY_RANGE_MIN_POPULATION: present(env.DISCOVERY_RANGE_MIN_POPULATION),
+    DISCOVERY_RANGE_FAIRNESS_REVIEW: present(env.DISCOVERY_RANGE_FAIRNESS_REVIEW),
+    SENSITIVE_INDEX_KEY: present(env.SENSITIVE_INDEX_KEY),
+    SENSITIVE_FILTERS_SIGNOFF: present(env.SENSITIVE_FILTERS_SIGNOFF),
   });
   if (!parsed.success) {
     throw new ConfigError(parsed.error.issues.map((i) => `${i.path.join('.') || 'env'}: ${i.message}`));
@@ -165,6 +218,17 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     previewPassword: e.PREVIEW_PASSWORD ?? null,
     demoAccountsLikeBack: e.DEMO_ACCOUNTS_LIKE_BACK,
     wheel: { dailyFreeSpins: e.WHEEL_DAILY_FREE_SPINS, timeZone: e.WHEEL_TIME_ZONE },
+    discoveryRange: {
+      enabled: e.DISCOVERY_RANGE,
+      minPopulation: e.DISCOVERY_RANGE_MIN_POPULATION,
+      fairnessReview: e.DISCOVERY_RANGE_FAIRNESS_REVIEW ?? null,
+    },
+    sensitive: {
+      enabled: e.SENSITIVE_FILTERS,
+      indexKey: e.SENSITIVE_INDEX_KEY ? decodeKey(e.SENSITIVE_INDEX_KEY)! : developmentIndexKey(e.APP_SECRET),
+      dedicatedKey: e.SENSITIVE_INDEX_KEY !== undefined,
+      signoff: e.SENSITIVE_FILTERS_SIGNOFF ?? null,
+    },
     termsVersion: e.TERMS_VERSION,
     privacyVersion: e.PRIVACY_VERSION,
     trustProxy: e.TRUST_PROXY,

@@ -63,7 +63,7 @@ export async function publishMatchRemoved(deps: AppDeps, m: MatchRecord): Promis
 }
 
 export function registerMatchingRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
-  const { pool, limiter, pubsub } = deps;
+  const { pool, config, limiter, pubsub } = deps;
 
   app.post('/v1/swipes', { preHandler: guards.onboarded }, async (req): Promise<SwipeResultDto> => {
     const auth = authOf(req);
@@ -90,7 +90,7 @@ export function registerMatchingRoutes(app: FastifyInstance, deps: AppDeps, guar
       }
 
       const eligible = await db.query(
-        `${eligibleCandidatesSql({ excludeMySwipes: false, extraWhere: 'and c.id = $2' })}`,
+        `${eligibleCandidatesSql({ excludeMySwipes: false, sensitiveFilters: config.sensitive.enabled, extraWhere: 'and c.id = $2' })}`,
         [auth.userId, targetId],
       );
       if (!eligible.rows[0]) throw notFound('This person is no longer available.');

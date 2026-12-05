@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { PASSWORD_MIN_LENGTH, type SessionDto } from '@undo/shared';
 import { errorMessage, fieldErrors, post } from '../../lib/api';
 import { useSession } from '../../lib/session';
-import { Button, Field, Header, Notice, Screen, Text } from '../../ui/components';
+import { Button, Checkbox, Field, Header, Notice, Screen, Text } from '../../ui/components';
 import { goBack } from '../../features/navigation';
-import { Icon } from '../../ui/icons';
 import { spacing, useColors } from '../../ui/theme';
 
 export default function SignUp() {
@@ -89,30 +88,12 @@ export default function SignUp() {
         You must be 18 or over. We use your date of birth to check this and to show your age; it is never shown
         to anyone.
       </Text>
-      <Pressable
-        accessibilityRole="checkbox"
-        aria-checked={accepted}
-        accessibilityLabel="I accept the Terms and Privacy Notice"
-        onPress={() => setAccepted((a) => !a)}
-        style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center', paddingVertical: spacing.sm }}
+      <Checkbox
+        label="I accept the Terms and Privacy Notice"
+        checked={accepted}
+        onChange={setAccepted}
         testID="accept-terms"
-      >
-        <View
-          style={{
-            width: 24,
-            height: 24,
-            borderRadius: 6,
-            borderWidth: 2,
-            borderColor: accepted ? c.primary : c.textSecondary,
-            backgroundColor: accepted ? c.primary : 'transparent',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          {accepted ? <Icon name="check" size={16} color={c.onPrimary} strokeWidth={3} /> : null}
-        </View>
-        <Text style={{ flex: 1 }}>I accept the Terms and Privacy Notice</Text>
-      </Pressable>
+      />
       {fields.acceptTerms ? (
         <Text variant="caption" color={c.danger}>
           {fields.acceptTerms}

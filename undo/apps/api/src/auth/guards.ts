@@ -28,6 +28,8 @@ export interface Guards {
   onboarded: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
   /** Moderators and admins. */
   staff: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+  /** Admins only (for example the fairness audit, reviewed outside the team that builds ranking). */
+  admin: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
 }
 
 export function createGuards(deps: AppDeps): Guards {
@@ -81,5 +83,11 @@ export function createGuards(deps: AppDeps): Guards {
     if (!rows[0]) throw forbidden('staff_only', 'This area is for UNDO staff only.');
   }
 
-  return { auth, member, onboarded, staff };
+  async function admin(req: FastifyRequest): Promise<void> {
+    await auth(req);
+    const { rows } = await deps.pool.query(`select role from staff_members where user_id = $1`, [req.auth!.userId]);
+    if (rows[0]?.role !== 'admin') throw forbidden('admin_only', 'This area is for UNDO administrators only.');
+  }
+
+  return { auth, member, onboarded, staff, admin };
 }

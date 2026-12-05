@@ -1,6 +1,8 @@
 import type { DiscoveryMode, Intent, RelationshipGoal } from '@undo/shared';
+import type { Config } from '../config';
 import type { Queryable } from '../db';
 import { eligibleCandidatesSql } from './eligibility';
+import { discoveryRangeSql } from './range';
 import { scoreCandidate } from './scoring';
 
 /** How many recently active people compatibility mode ranks before taking the best. */
@@ -32,6 +34,16 @@ export interface PickedCandidate {
   reasons: string[];
   sharedInterests: string[];
   interests: string[];
+}
+
+/** Which gated filters this deployment applies (docs/10-roadmap.md §10.5). */
+export interface CandidateFilters {
+  discoveryRange: boolean;
+  sensitiveFilters: boolean;
+}
+
+export function candidateFilters(config: Config): CandidateFilters {
+  return { discoveryRange: config.discoveryRange.enabled, sensitiveFilters: config.sensitive.enabled };
 }
 
 export async function loadViewer(db: Queryable, userId: string): Promise<Viewer> {
@@ -67,10 +79,16 @@ export async function pickCandidates(
   viewer: Viewer,
   mode: DiscoveryMode,
   limit: number,
+  filters: CandidateFilters,
 ): Promise<PickedCandidate[]> {
+  const eligible = eligibleCandidatesSql({
+    excludeMySwipes: true,
+    sensitiveFilters: filters.sensitiveFilters,
+    extraWhere: filters.discoveryRange ? discoveryRangeSql() : '',
+  });
   if (mode === 'random') {
     const { rows } = await db.query<CandidateRow>(
-      `${eligibleCandidatesSql({ excludeMySwipes: true })} order by random() limit $2`,
+      `${eligible} order by random() limit $2`,
       [viewerId, limit],
     );
     const mine = new Set(viewer.interests);
@@ -83,7 +101,7 @@ export async function pickCandidates(
     }));
   }
   const { rows } = await db.query<CandidateRow>(
-    `${eligibleCandidatesSql({ excludeMySwipes: true })} order by c.last_active_at desc limit $2`,
+    `${eligible} order by c.last_active_at desc limit $2`,
     [viewerId, COMPATIBILITY_POOL],
   );
   return rows

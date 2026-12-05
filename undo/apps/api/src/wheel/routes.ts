@@ -11,6 +11,7 @@ import {
   type WheelSpinResultDto,
   type WheelStateDto,
 } from '@undo/shared';
+import type { Config } from '../config';
 import type { AppDeps } from '../context';
 import { withTransaction, type Queryable } from '../db';
 import { HttpError } from '../errors';
@@ -18,7 +19,8 @@ import { parse } from '../lib/validate';
 import { authOf, type Guards } from '../auth/guards';
 import { loadPersonCards } from '../people';
 import { eligibleCandidatesSql } from '../discovery/eligibility';
-import { loadViewer, pickCandidates, type PickedCandidate } from '../discovery/candidates';
+import { candidateFilters, loadViewer, pickCandidates, type PickedCandidate } from '../discovery/candidates';
+import { RANGE_NOTE } from '../discovery/routes';
 
 /** Most people on the wheel at once. Fewer when fewer people fit. */
 export const WHEEL_SIZE = 8;
@@ -29,6 +31,11 @@ export const WHEEL_EXPLANATIONS: Record<DiscoveryMode, string> = {
   random:
     'Random: the wheel holds up to 8 people picked at random from everyone who matches your filters and whose filters you match. Where it stops is random too, with every slice equally likely. No ranking is used.',
 };
+
+export function wheelExplanations(config: Config): Record<DiscoveryMode, string> {
+  const note = config.discoveryRange.enabled ? RANGE_NOTE : '';
+  return { compatibility: WHEEL_EXPLANATIONS.compatibility + note, random: WHEEL_EXPLANATIONS.random + note };
+}
 
 /** Cryptographically random float in [0, 1). */
 function uniform(): number {
@@ -135,7 +142,7 @@ export function registerWheelRoutes(app: FastifyInstance, deps: AppDeps, guards:
     const last = rows[0];
     if (last?.result_user_id) {
       const still = await pool.query(
-        `${eligibleCandidatesSql({ excludeMySwipes: true, extraWhere: 'and c.id = $2' })}`,
+        `${eligibleCandidatesSql({ excludeMySwipes: true, sensitiveFilters: config.sensitive.enabled, extraWhere: 'and c.id = $2' })}`,
         [auth.userId, last.result_user_id],
       );
       if (still.rowCount) {
@@ -143,7 +150,7 @@ export function registerWheelRoutes(app: FastifyInstance, deps: AppDeps, guards:
         pending = await toDto(pool, auth.userId, viewer.interests, last);
       }
     }
-    return { allowance: current, explanations: WHEEL_EXPLANATIONS, pending };
+    return { allowance: current, explanations: wheelExplanations(config), pending };
   });
 
   app.post('/v1/wheel/spins', { preHandler: guards.onboarded }, async (req): Promise<WheelSpinResultDto> => {
@@ -164,7 +171,7 @@ export function registerWheelRoutes(app: FastifyInstance, deps: AppDeps, guards:
       }
 
       const viewer = await loadViewer(db, auth.userId);
-      const ranked = await pickCandidates(db, auth.userId, viewer, mode, WHEEL_SIZE);
+      const ranked = await pickCandidates(db, auth.userId, viewer, mode, WHEEL_SIZE, candidateFilters(config));
       if (ranked.length === 0) return { spin: null, allowance: before };
       // Compatibility candidates arrive best-first; shuffle so a slice's position says nothing.
       const people = mode === 'random' ? ranked : shuffle(ranked);

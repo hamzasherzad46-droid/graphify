@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { MAXIMUM_AGE, MINIMUM_AGE, parseIsoDate } from './age';
 import { COUNTRY_CODES, LANGUAGE_CODES } from './geo-data';
 import { INTEREST_SLUGS } from './interests';
+import { ETHNIC_GROUPS, MAX_OWN_ETHNIC_GROUPS, SENSITIVE_CONSENT_VERSION, SKIN_TONES } from './sensitive';
 
 // ---------------------------------------------------------------------------
 // Closed sets (stored as Postgres enums or checked text; never rename values)
@@ -194,6 +195,10 @@ export const PreferencesInput = z
     ageMin: z.number().int().min(MINIMUM_AGE).max(MAXIMUM_AGE),
     ageMax: z.number().int().min(MINIMUM_AGE).max(MAXIMUM_AGE),
     maxDistanceKm: z.number().int().min(1).max(300),
+    /** Only people who speak at least one of your languages. Left out = keep the saved value. */
+    sharedLanguageOnly: z.boolean().optional(),
+    /** Only people looking for one of these (people who haven't said are still shown). Empty = anyone. */
+    relationshipGoals: uniqueArray(z.enum(RELATIONSHIP_GOALS), 0, RELATIONSHIP_GOALS.length, 'goal', 'goals').optional(),
   })
   .refine((p) => p.ageMin <= p.ageMax, { path: ['ageMax'], message: 'Maximum age must be at least the minimum' });
 export type PreferencesInput = z.infer<typeof PreferencesInput>;
@@ -244,6 +249,29 @@ export const ConnectInput = z.object({
 });
 
 export const WheelSpinInput = z.object({ mode: z.enum(DISCOVERY_MODES) });
+
+const skinTone = z
+  .number()
+  .int('Choose a tone from 1 to 10')
+  .min(1, 'Choose a tone from 1 to 10')
+  .max(SKIN_TONES.length, 'Choose a tone from 1 to 10');
+
+export const SensitiveConsentInput = z.object({
+  version: z.literal(SENSITIVE_CONSENT_VERSION, 'This explanation has changed. Reload and read it again.'),
+  agree: z.literal(true, 'Tick the box to agree, or choose Not now'),
+});
+
+/** What you share about yourself. Both empty = share nothing (the row is deleted). */
+export const SensitiveAttributesInput = z.object({
+  ethnicGroups: uniqueArray(z.enum(ETHNIC_GROUPS), 0, MAX_OWN_ETHNIC_GROUPS, 'group', 'groups'),
+  skinTone: skinTone.nullable(),
+});
+
+/** Who you'd like to see. Empty lists = no preference. */
+export const SensitivePreferencesInput = z.object({
+  ethnicGroups: uniqueArray(z.enum(ETHNIC_GROUPS), 0, ETHNIC_GROUPS.length, 'group', 'groups'),
+  skinTones: uniqueArray(skinTone, 0, SKIN_TONES.length, 'tone', 'tones'),
+});
 
 export const SwipeInput = z.object({
   targetId: uuid,

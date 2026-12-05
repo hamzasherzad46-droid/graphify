@@ -283,7 +283,11 @@ export function registerMutualsRoutes(app: FastifyInstance, deps: AppDeps, guard
       interests: string[];
       km: number | null;
       their_max_distance_km: number;
-    }>(eligibleCandidatesSql({ excludeMySwipes: true, extraWhere: 'and c.id = any($2::uuid[])' }), [
+    }>(eligibleCandidatesSql({
+      excludeMySwipes: true,
+      sensitiveFilters: config.sensitive.enabled,
+      extraWhere: 'and c.id = any($2::uuid[])',
+    }), [
       auth.userId,
       [...bridgesOf.keys()],
     ]);

@@ -31,6 +31,10 @@ export function capabilities(deps: AppDeps): CapabilitiesDto {
       mutuals: true,
       // Needs verified phone numbers, which need an SMS provider (docs/05-partnerships.md).
       contactDiscovery: false,
+      // Built, but each stays off until its gate in docs/10-roadmap.md §10.5 is met (production
+      // refuses to start with them on without the sign-off references).
+      discoveryRange: deps.config.discoveryRange.enabled,
+      sensitiveFilters: deps.config.sensitive.enabled,
       // Later phases. Each needs work or contracts listed in docs/10-roadmap.md.
       strangerChat: false,
       aiBestFriend: false,

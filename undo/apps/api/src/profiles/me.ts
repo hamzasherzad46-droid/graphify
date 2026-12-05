@@ -81,6 +81,8 @@ export async function loadMe(db: Queryable, config: Config, userId: string): Pro
         ageMin: d.age_min as number,
         ageMax: d.age_max as number,
         maxDistanceKm: d.max_distance_km as number,
+        sharedLanguageOnly: (d.shared_language_only as boolean | undefined) ?? false,
+        relationshipGoals: (d.relationship_goals as RelationshipGoal[] | undefined) ?? [],
       }
     : null;
 

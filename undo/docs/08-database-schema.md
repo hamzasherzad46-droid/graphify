@@ -60,14 +60,19 @@ erDiagram
 
 ```sql
 -- Engagement band (private discovery range), see docs/01 §1.2
+-- As built (migration 0005): likes are compared with the likes the same people would be expected
+-- to give (each decider's own like rate), which weights likes by selectivity. The exploration
+-- window is the first 14 days after the profile was created, so it needs no column.
 create table discovery_stats (
-  user_id            uuid primary key references users(id) on delete cascade,
-  impressions        integer not null default 0,
-  weighted_likes     real    not null default 0,   -- likes weighted by liker selectivity
-  band               smallint not null default 5 check (band between 1 and 10),
-  exploration_until  timestamptz,                  -- new-profile exploration window
-  updated_at         timestamptz not null default now()
+  user_id         uuid primary key references users(id) on delete cascade,
+  impressions     integer not null default 0,   -- people who liked or passed, last 90 days
+  likes           integer not null default 0,
+  expected_likes  real    not null default 0,   -- sum of those people's own like rates
+  score           real,                         -- smoothed likes / expected likes; null = too little history
+  band            smallint not null default 5 check (band between 1 and 10),
+  updated_at      timestamptz not null default now()
 );
+-- Also added: discovery_preferences.shared_language_only and .relationship_goals.
 
 -- Wheel
 create table wheel_spins (

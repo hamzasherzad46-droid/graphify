@@ -1,14 +1,20 @@
 import { useState } from 'react';
-import type { MeDto, PrivacyDto } from '@undo/shared';
-import { errorMessage, patch, put } from '../../lib/api';
+import { router } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import type { MeDto, PrivacyDto, SensitiveDto } from '@undo/shared';
+import { errorMessage, get, patch, put } from '../../lib/api';
 import { useMe, useSession } from '../../lib/session';
-import { Header, Notice, Screen, Section, Text, ToggleRow } from '../../ui/components';
+import { Header, ListRow, Notice, Screen, Section, Text, ToggleRow } from '../../ui/components';
 import { goBack } from '../../features/navigation';
 import { spacing } from '../../ui/theme';
 
 export default function Privacy() {
   const me = useMe();
   const { setMe } = useSession();
+  // Shown when the feature is on, or when someone shared details earlier (so they can always delete them).
+  const sensitive = useQuery({ queryKey: ['sensitive'], queryFn: () => get<SensitiveDto>('/v1/me/sensitive') });
+  const s = sensitive.data;
+  const showSensitive = !!s && (s.available || s.consent !== null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -89,6 +95,16 @@ export default function Privacy() {
           disabled={busy}
         />
       </Section>
+      {showSensitive ? (
+        <Section title="Sensitive details">
+          <ListRow
+            icon="people"
+            label="Ethnicity and skin tone"
+            detail={s.consent ? 'You agreed to share these. Change or delete them.' : 'Optional. Not shared.'}
+            onPress={() => router.push('/settings/sensitive')}
+          />
+        </Section>
+      ) : null}
     </Screen>
   );
 }

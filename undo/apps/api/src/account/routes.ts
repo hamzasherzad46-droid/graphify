@@ -9,6 +9,8 @@ import { authOf, type Guards } from '../auth/guards';
 import { verifyPassword } from '../auth/passwords';
 import { loadMe } from '../profiles/me';
 import { publishMatchRemoved, type MatchRecord } from '../matching/routes';
+import { RANGE } from '../discovery/range';
+import { exportSensitive } from '../sensitive/routes';
 
 export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
   const { pool, config, storage, pubsub, limiter } = deps;
@@ -28,6 +30,18 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guard
       )[0],
       profile: me.profile,
       preferences: me.preferences,
+      // The private discovery range is never shown as a number in the app, but it is yours to see here.
+      discoveryRange: {
+        switchedOn: config.discoveryRange.enabled,
+        explanation:
+          `A band from 1 to 10 (5 is the middle), from how people who saw your profile in the last ${RANGE.windowDays} days chose, ` +
+          'weighted by how selective each of them is. It decides which bands you are shown, only while the discovery range is switched on. ' +
+          'Photos, appearance, ethnicity, skin tone and messages are never used.',
+        held: (
+          await q(`select band, impressions, likes, expected_likes, score, updated_at from discovery_stats where user_id = $1`)
+        )[0] ?? { band: 5, note: 'No history yet: everyone starts in the middle band.' },
+      },
+      ethnicityAndSkinTone: await exportSensitive(pool, config, id),
       privacy: me.privacy,
       photos: me.photos,
       ageChecks: await q(`select provider, method, status, created_at, completed_at from age_checks where user_id = $1`),

@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { DiscoveryQuery, type DiscoveryCardDto, type DiscoveryMode } from '@undo/shared';
+import type { Config } from '../config';
 import type { AppDeps } from '../context';
 import { parse } from '../lib/validate';
 import { authOf, type Guards } from '../auth/guards';
 import { loadPersonCards } from '../people';
-import { loadViewer, pickCandidates } from './candidates';
+import { candidateFilters, loadViewer, pickCandidates } from './candidates';
 
 export const DISCOVERY_EXPLANATIONS: Record<DiscoveryMode, string> = {
   compatibility:
@@ -12,6 +13,14 @@ export const DISCOVERY_EXPLANATIONS: Record<DiscoveryMode, string> = {
   random:
     'Random shows people who match your filters and whose filters you match, in a genuinely random order. No ranking signals are used.',
 };
+
+/** Added to every explanation while the private discovery range is switched on. */
+export const RANGE_NOTE =
+  ' You see people within your private discovery range, plus everyone new in their first two weeks. “How discovery works” explains it.';
+
+export function discoveryExplanation(mode: DiscoveryMode, config: Config): string {
+  return DISCOVERY_EXPLANATIONS[mode] + (config.discoveryRange.enabled ? RANGE_NOTE : '');
+}
 
 export function registerDiscoveryRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
   const { pool, config, limiter } = deps;
@@ -23,7 +32,7 @@ export function registerDiscoveryRoutes(app: FastifyInstance, deps: AppDeps, gua
     const { mode, limit } = parse(DiscoveryQuery, req.query);
 
     const viewer = await loadViewer(pool, auth.userId);
-    const picked = await pickCandidates(pool, auth.userId, viewer, mode, limit);
+    const picked = await pickCandidates(pool, auth.userId, viewer, mode, limit, candidateFilters(config));
 
     const cards = await loadPersonCards(pool, config, auth.userId, picked.map((p) => p.id));
     const result: DiscoveryCardDto[] = [];
@@ -31,6 +40,6 @@ export function registerDiscoveryRoutes(app: FastifyInstance, deps: AppDeps, gua
       const card = cards.get(p.id);
       if (card) result.push({ ...card, reasons: p.reasons, sharedInterests: p.sharedInterests });
     }
-    return { mode, explanation: DISCOVERY_EXPLANATIONS[mode], cards: result };
+    return { mode, explanation: discoveryExplanation(mode, config), cards: result };
   });
 }

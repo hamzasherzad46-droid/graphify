@@ -1,5 +1,6 @@
 import type { InterestCategory } from './interests';
 import type { DiscoveryMode, Gender, Intent, Reaction, RelationshipGoal, ReportCategory } from './schemas';
+import type { EthnicGroup, SkinTone } from './sensitive';
 
 // Response shapes returned by the API. Kept as plain TypeScript types: the server builds them,
 // the client consumes them, and tests assert on them.
@@ -45,6 +46,10 @@ export interface PreferencesDto {
   ageMin: number;
   ageMax: number;
   maxDistanceKm: number;
+  /** Only people who speak at least one of your languages. */
+  sharedLanguageOnly: boolean;
+  /** Only people looking for one of these; empty means anyone. People who haven't said are still shown. */
+  relationshipGoals: RelationshipGoal[];
 }
 
 export interface PrivacyDto {
@@ -273,6 +278,10 @@ export interface CapabilitiesDto {
     mutuals: boolean;
     /** Finding connections from phone contacts (needs verified phone numbers). */
     contactDiscovery: boolean;
+    /** Private discovery range (engagement bands). Off until the fairness gate in docs/10-roadmap.md §10.5 is met. */
+    discoveryRange: boolean;
+    /** Consented ethnicity and skin-tone filters. Off until the gate in docs/10-roadmap.md §10.5 is met. */
+    sensitiveFilters: boolean;
     aiBestFriend: boolean;
     planner: boolean;
     premium: boolean;
@@ -314,4 +323,43 @@ export interface ReportDetailDto extends ReportSummaryDto {
   messages: ReportEvidenceMessage[];
   priorActions: Array<{ action: string; reason: string; createdAt: string }>;
   resolution: { action: string; note: string; resolvedAt: string } | null;
+}
+
+// ---------------------------------------------------------------------------
+// Ethnicity and skin tone (optional, consented; see sensitive.ts)
+// ---------------------------------------------------------------------------
+
+export interface SensitiveDto {
+  /** Whether this deployment lets people share these details. Withdrawing always works. */
+  available: boolean;
+  /** The wording version someone must agree to now. */
+  consentVersion: string;
+  /** The agreement in force, or null. `current` is false when the wording has changed since. */
+  consent: { version: string; grantedAt: string; current: boolean } | null;
+  attributes: { ethnicGroups: EthnicGroup[]; skinTone: SkinTone | null };
+  preferences: { ethnicGroups: EthnicGroup[]; skinTones: SkinTone[] };
+}
+
+/** One group in the fairness audit. Groups under the minimum size are suppressed, not shown. */
+export interface FairnessGroupDto {
+  group: string;
+  label: string;
+  suppressed: boolean;
+  /** Null when suppressed. */
+  people: number | null;
+  meanBand: number | null;
+  /** Percentage of the group in each band, 1 to 10. Null when suppressed. */
+  bandShares: number[] | null;
+}
+
+export interface FairnessAuditDto {
+  generatedAt: string;
+  rangeEnabled: boolean;
+  minGroupSize: number;
+  windowDays: number;
+  /** People with enough history to have a band of their own. Everyone else is in the middle band. */
+  peopleWithBands: number;
+  byGender: FairnessGroupDto[];
+  /** Only people who consented and shared a group. Someone who shared two groups counts in both. */
+  byEthnicGroup: FairnessGroupDto[];
 }

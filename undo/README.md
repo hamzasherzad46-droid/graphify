@@ -53,6 +53,22 @@ Phase 1 of the backend is implemented and tested end to end against PostgreSQL a
   under the usual two-way filters, with how many connections you share and their names. Anyone can
   opt out of being named or used to introduce people. Blocking ends a connection. Finding friends
   from phone contacts is not built: it needs verified phone numbers.
+- **More discovery filters** (Phase 2): "only people who share a language" and relationship goals,
+  both applied both ways like the other preferences.
+- **Private discovery range** (Phase 2, gated): a band from 1 to 10 per person, recalculated every
+  15 minutes from the last 90 days of likes and passes, with likes from selective people counting for
+  more. Discover and the Wheel show your band and below, a small share of the band above, and everyone
+  new for their first two weeks. Nobody has a band until enough people have history (100 by default).
+  Never shown as a number; included in the data export. **Off unless `DISCOVERY_RANGE=true`, and
+  production refuses it until the fairness review is recorded** ([docs/10-roadmap.md](docs/10-roadmap.md) §10.5).
+- **Ethnicity and skin-tone filters** (Phase 2, gated): optional, after explicit, versioned consent.
+  The five 2021 Census groups and the ten Monk Skin Tone Scale tones, stored only as keyed blind
+  indexes (HMAC-SHA-256). Only people who shared a value outside your preference are hidden, both
+  ways; people who shared nothing are always shown. Never used for ranking or the range. Withdrawing
+  deletes everything at once and works even when the feature is off. An admin-only fairness audit
+  shows band spread by gender and consented ethnic group, for groups of 50 or more only. **Off
+  unless `SENSITIVE_FILTERS=true`, and production refuses it without a dedicated key and the
+  recorded legal review and DPIA update.**
 - **Capabilities**: `GET /v1/capabilities` tells the app which features this deployment really
   supports, so it never shows a button for something that does not work.
 
@@ -69,6 +85,10 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   a "send a request" screen, and a privacy switch.
 - **Discover**: *For you* and *Random* modes, a "How discovery works" sheet with the server's own
   explanation, the reasons each person is shown, pass and like, and an "It's mutual" moment.
+- **How discovery works**: a full plain-English page (You → How discovery works) covering filters,
+  ordering, the discovery range and the ethnicity filters, matching what this deployment really does.
+- **Ethnicity and skin tone**: the consent screen, then "about you" and "who you'd like to see"
+  with Monk-scale swatches, and withdraw-and-delete (Preferences, or Privacy → Sensitive details).
 - **Chats**: new matches, conversations with unread counts, real-time messages, typing, read
   receipts, reactions, link warnings, failed-send retry, and a menu to view the profile, unmatch,
   block or report.
@@ -105,7 +125,7 @@ need Xcode or Android Studio (or EAS) on a machine that has them.
 
 ### Not built yet
 
-Phone and Sign in with Apple/Google, push notifications, image and voice messages, Stranger Chat, contact discovery for Mutuals, private discovery ranges, sensitive-attribute preferences, AI Best
+Phone and Sign in with Apple/Google, push notifications, image and voice messages, Stranger Chat, contact discovery for Mutuals, Premium widening of the discovery range, AI Best
 Friend, Premium, the Planner and bookings, the business dashboard and sponsored placements, and a
 dedicated web moderation console with staff sign-in protection (staff use the app's Moderation
 screen for now). These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need
@@ -139,6 +159,11 @@ Using it:
 - To try **Mutuals**, copy the connect code from a demo person's bio, then go to Mutuals →
   Connections and enter it. Demo accounts accept straight away, and each knows two other demos, who
   then appear in Mutuals.
+- The test copy has the **discovery range** and the **ethnicity and skin-tone filters** switched
+  on so you can try them (production refuses both until their reviews are done). With so few people
+  everyone stays in the middle band, so the range changes nothing yet. Demo accounts haven't shared
+  an ethnicity or skin tone, so the filters never hide them: try them with two accounts of your own,
+  and use made-up choices.
 - To try moderation, sign in as `moderator@undo.test` with the same password, then go to
   You → Moderation.
 

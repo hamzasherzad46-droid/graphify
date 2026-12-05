@@ -3,6 +3,7 @@ import { ConfigError, loadConfig } from './config';
 import { createDeps } from './deps';
 import { loadDotEnv } from './env';
 import { migrate } from './migrate';
+import { startDiscoveryRangeJob } from './discovery/range';
 
 async function main(): Promise<void> {
   loadDotEnv();
@@ -23,9 +24,11 @@ async function main(): Promise<void> {
     if (ran.length) console.log(`Applied migrations: ${ran.join(', ')}`);
   }
   const app = await buildApp(deps);
+  const stopRangeJob = startDiscoveryRangeJob(deps.pool, config, app.log);
 
   const shutdown = async (signal: string) => {
     app.log.info(`${signal} received, shutting down`);
+    stopRangeJob();
     await app.close();
     await deps.close();
     process.exit(0);

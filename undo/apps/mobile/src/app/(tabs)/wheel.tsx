@@ -357,6 +357,15 @@ export default function WheelScreen() {
           fit theirs. Liking someone from the wheel works the same as in Discover: if they like you too, it’s a match.
         </Text>
         <Button label="Got it" onPress={() => setShowHow(false)} />
+        <Button
+          label="How discovery works"
+          kind="ghost"
+          onPress={() => {
+            setShowHow(false);
+            router.push('/settings/how-discovery-works');
+          }}
+          style={{ marginTop: spacing.sm }}
+        />
       </Sheet>
 
       {match ? <MatchMoment match={match} onClose={() => setMatch(null)} /> : null}

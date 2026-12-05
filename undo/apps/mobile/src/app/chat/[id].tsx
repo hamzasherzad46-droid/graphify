@@ -365,7 +365,7 @@ export default function Chat() {
                 key={emoji}
                 accessibilityRole="button"
                 accessibilityLabel={`React with ${emoji}`}
-                accessibilityState={{ selected: !!selected }}
+                aria-selected={!!selected}
                 onPress={() => reactingTo && react(reactingTo, selected ? null : emoji)}
                 style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? c.primary : c.surface }}
               >

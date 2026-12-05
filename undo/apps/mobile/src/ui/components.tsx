@@ -138,7 +138,8 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: !!inactive, busy: !!loading }}
+      disabled={!!inactive}
+      aria-busy={!!loading}
       onPress={inactive ? undefined : onPress}
       style={({ pressed }) => [
         {
@@ -243,7 +244,7 @@ export function Chip({
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: !!selected }}
+      aria-checked={!!selected}
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [style, { opacity: pressed ? 0.8 : 1 }]}
@@ -278,7 +279,7 @@ export function Segmented<T extends string>({
           <Pressable
             key={o.value}
             accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
+            aria-selected={active}
             accessibilityLabel={o.label}
             onPress={() => onChange(o.value)}
             style={{

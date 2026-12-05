@@ -95,7 +95,7 @@ export default function Report() {
               <Pressable
                 key={cat.id}
                 accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
+                aria-checked={selected}
                 accessibilityLabel={cat.label}
                 onPress={() => setCategory(cat.id)}
                 testID={`report-${cat.id}`}

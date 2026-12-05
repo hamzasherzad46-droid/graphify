@@ -91,7 +91,7 @@ export default function SignUp() {
       </Text>
       <Pressable
         accessibilityRole="checkbox"
-        accessibilityState={{ checked: accepted }}
+        aria-checked={accepted}
         accessibilityLabel="I accept the Terms and Privacy Notice"
         onPress={() => setAccepted((a) => !a)}
         style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center', paddingVertical: spacing.sm }}

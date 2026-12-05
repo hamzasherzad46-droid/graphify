@@ -94,6 +94,13 @@ export default function Privacy() {
           onChange={(v) => update({ typingIndicators: v })}
           disabled={busy}
         />
+        <ToggleRow
+          label="Voice messages"
+          description="Lets your matches send you voice messages (after you’ve written to them). When this is off, they can’t record one for you."
+          value={me.privacy.voiceMessages}
+          onChange={(v) => update({ voiceMessages: v })}
+          disabled={busy}
+        />
       </Section>
       {showSensitive ? (
         <Section title="Sensitive details">

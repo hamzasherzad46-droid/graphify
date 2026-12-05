@@ -9,6 +9,7 @@ import { mediaUrl } from '../../../lib/config';
 import { Button, Chip, ChipRow, Field, Header, Loading, Notice, Screen, Section, Text } from '../../../ui/components';
 import { ConfirmSheet } from '../../../ui/Sheet';
 import { goBack } from '../../../features/navigation';
+import { VoicePlayer } from '../../../features/voice/VoicePlayer';
 import { categoryLabel, formatDateTime, PRIORITY_LABELS } from '../../../features/moderation';
 import { radii, spacing, useColors } from '../../../ui/theme';
 
@@ -161,10 +162,12 @@ export default function ReportDetail() {
                       contentFit="contain"
                       accessibilityLabel="Photo sent in the conversation (a copy kept as evidence)"
                     />
+                  ) : m.audioUrl ? (
+                    <VoicePlayer url={m.audioUrl} testID="evidence-voice" />
                   ) : m.body ? (
                     <Text>{m.body}</Text>
                   ) : (
-                    <Text muted>Photo (no copy kept)</Text>
+                    <Text muted>Photo or voice message (no copy kept)</Text>
                   )}
                 </View>
               ))

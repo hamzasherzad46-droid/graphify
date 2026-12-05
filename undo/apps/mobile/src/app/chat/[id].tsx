@@ -10,13 +10,16 @@ import { ApiError, del, errorMessage, get, post, put } from '../../lib/api';
 import { keys, removeMessage, setReaction, upsertMessage } from '../../lib/cache';
 import { mediaUrl } from '../../lib/config';
 import { useRealtime, useRealtimeEvent } from '../../lib/realtime';
-import { useMe } from '../../lib/session';
+import { useMe, useSession } from '../../lib/session';
 import { uuidv4 } from '../../lib/uuid';
 import { Button, IconButton, ListRow, Loading, Notice, Text } from '../../ui/components';
 import { Icon } from '../../ui/icons';
 import { ConfirmSheet, Sheet } from '../../ui/Sheet';
 import { PersonCard } from '../../features/PersonCard';
 import { goBack } from '../../features/navigation';
+import { useVoiceRecorder } from '../../features/voice/recorder';
+import { VoicePlayer } from '../../features/voice/VoicePlayer';
+import { clock, MIN_VOICE_MS, RecorderError, spokenLength } from '../../features/voice/shared';
 import { fonts, radii, spacing, typeScale, useColors } from '../../ui/theme';
 
 const TYPING_SEND_INTERVAL = 2500;
@@ -28,6 +31,8 @@ export default function Chat() {
   const qc = useQueryClient();
   const focused = useIsFocused();
   const { sendTyping } = useRealtime();
+  const { capabilities } = useSession();
+  const recorder = useVoiceRecorder();
 
   // Always refetch on open: a conversation created moments ago may not be in a cached list yet.
   const convos = useQuery({
@@ -60,8 +65,8 @@ export default function Chat() {
   const [photoNotice, setPhotoNotice] = useState<string | null>(null);
   const [viewing, setViewing] = useState<MessageDto | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
-  // Photos being sent, kept so a failed upload can be retried without picking it again.
-  const uploads = useRef(new Map<string, FormData>());
+  // Photos and recordings being sent, kept so a failed upload can be retried.
+  const uploads = useRef(new Map<string, { form: FormData; path: 'images' | 'voice' }>());
   const lastTypingSent = useRef(0);
   const lastMarked = useRef('0');
 
@@ -127,29 +132,30 @@ export default function Chat() {
       createdAt: new Date().toISOString(),
       reactions: [],
       image: null,
+      voice: null,
     });
     setDraft('');
     setPhotoNotice(null);
     void deliver(clientId, body);
   }
 
-  async function deliverPhoto(clientId: string) {
-    const form = uploads.current.get(clientId);
-    if (!form) return;
+  async function deliverMedia(clientId: string) {
+    const upload = uploads.current.get(clientId);
+    if (!upload) return;
     setFailed((f) => {
       const n = new Set(f);
       n.delete(clientId);
       return n;
     });
     try {
-      const saved = await post<MessageDto>(`/v1/conversations/${id}/images?clientId=${clientId}`, form);
+      const saved = await post<MessageDto>(`/v1/conversations/${id}/${upload.path}?clientId=${clientId}`, upload.form);
       uploads.current.delete(clientId);
       upsertMessage(qc, saved);
       void qc.invalidateQueries({ queryKey: keys.conversations });
     } catch (err) {
       const permanent = err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
       if (permanent) {
-        // Sending it again would not help (not a photo, too small, or not allowed yet): take it back out.
+        // Sending it again would not help (unreadable, too short, or not allowed): take it back out.
         uploads.current.delete(clientId);
         removeMessage(qc, id, `pending-${clientId}`);
         setPhotoNotice(errorMessage(err));
@@ -178,7 +184,7 @@ export default function Chat() {
       form.append('photo', { uri: asset.uri, name: asset.fileName ?? 'photo.jpg', type: asset.mimeType ?? 'image/jpeg' } as unknown as Blob);
     }
     const clientId = uuidv4();
-    uploads.current.set(clientId, form);
+    uploads.current.set(clientId, { form, path: 'images' });
     upsertMessage(qc, {
       id: `pending-${clientId}`,
       conversationId: id,
@@ -190,8 +196,55 @@ export default function Chat() {
       createdAt: new Date().toISOString(),
       reactions: [],
       image: { status: 'pending', url: asset.uri, previewUrl: null, width: asset.width || 4, height: asset.height || 5, rejectionReason: null },
+      voice: null,
     });
-    void deliverPhoto(clientId);
+    void deliverMedia(clientId);
+  }
+
+  const otherAcceptsVoice = messages.data?.pages[0]?.otherAcceptsVoice ?? true;
+
+  async function startVoice() {
+    setPhotoNotice(null);
+    // The server has the final say; this saves recording something that cannot be sent.
+    const theyWrote = list.some((m) => m.senderId === other?.userId) || messages.hasNextPage;
+    if (!theyWrote) {
+      setPhotoNotice(`You can send voice messages once ${other?.displayName ?? 'they'} has replied to you.`);
+      return;
+    }
+    if (!otherAcceptsVoice) {
+      setPhotoNotice(`${other?.displayName ?? 'They'} has turned off voice messages.`);
+      return;
+    }
+    try {
+      await recorder.start();
+    } catch (err) {
+      setPhotoNotice(err instanceof RecorderError ? err.message : 'The microphone couldn’t be started.');
+    }
+  }
+
+  async function sendVoice() {
+    const clip = await recorder.finish();
+    if (!clip) return;
+    if (clip.durationMs < MIN_VOICE_MS) {
+      setPhotoNotice('That was too short to send.');
+      return;
+    }
+    const clientId = uuidv4();
+    uploads.current.set(clientId, { form: clip.form, path: 'voice' });
+    upsertMessage(qc, {
+      id: `pending-${clientId}`,
+      conversationId: id,
+      senderId: me.user.id,
+      clientId,
+      kind: 'voice',
+      body: '',
+      hasLink: false,
+      createdAt: new Date().toISOString(),
+      reactions: [],
+      image: null,
+      voice: { url: clip.uri, durationMs: clip.durationMs, peaks: clip.peaks },
+    });
+    void deliverMedia(clientId);
   }
 
   function openPhoto(message: MessageDto) {
@@ -341,7 +394,7 @@ export default function Chat() {
                   read={item.id === lastMine?.id && otherLastRead !== null && BigInt(otherLastRead) >= BigInt(item.id)}
                   revealed={revealed.has(item.id)}
                   onOpen={() => openPhoto(item)}
-                  onRetry={() => (item.kind === 'image' ? deliverPhoto(item.clientId) : deliver(item.clientId, item.body))}
+                  onRetry={() => (item.kind === 'text' ? deliver(item.clientId, item.body) : deliverMedia(item.clientId))}
                   onLongPress={() => (item.id.startsWith('pending-') ? undefined : setReactingTo(item))}
                 />
               )}
@@ -360,7 +413,52 @@ export default function Chat() {
             </Pressable>
           ) : null}
 
-          {!gone && summary ? (
+          {!gone && summary && recorder.state !== 'idle' ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing.xs,
+                padding: spacing.sm,
+                borderTopWidth: 1,
+                borderTopColor: c.border,
+              }}
+            >
+              <IconButton icon="trash" label="Delete recording" tone="plain" onPress={recorder.cancel} testID="voice-cancel" />
+              <View
+                accessibilityLiveRegion="polite"
+                style={{
+                  flex: 1,
+                  minHeight: 44,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing.sm,
+                  paddingHorizontal: spacing.md,
+                  borderRadius: radii.input,
+                  backgroundColor: c.surface,
+                  borderWidth: 1,
+                  borderColor: c.border,
+                }}
+              >
+                <View
+                  style={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: 5,
+                    backgroundColor: c.danger,
+                    transform: [{ scale: recorder.state === 'recording' ? 1 + recorder.level : 1 }],
+                  }}
+                />
+                <Text style={{ fontVariant: ['tabular-nums'] }} testID="voice-timer">
+                  {clock(Math.floor(recorder.elapsedMs / 1000) * 1000)}
+                </Text>
+                <Text variant="secondary" muted style={{ flex: 1 }} numberOfLines={1}>
+                  {recorder.state === 'ready' ? 'Limit reached' : 'Recording… up to 1:00'}
+                </Text>
+              </View>
+              <IconButton icon="send" label="Send voice message" tone="primary" onPress={() => void sendVoice()} testID="voice-send" />
+            </View>
+          ) : !gone && summary ? (
             <View
               style={{
                 flexDirection: 'row',
@@ -405,7 +503,11 @@ export default function Chat() {
                   fontSize: typeScale.body,
                 }}
               />
-              <IconButton icon="send" label="Send" tone="primary" onPress={send} />
+              {!draft.trim() && capabilities?.features.voiceMessages ? (
+                <IconButton icon="mic" label="Record a voice message" tone="primary" onPress={() => void startVoice()} testID="record-voice" />
+              ) : (
+                <IconButton icon="send" label="Send" tone="primary" onPress={send} />
+              )}
             </View>
           ) : null}
         </View>
@@ -510,7 +612,12 @@ function Bubble({
   for (const r of message.reactions) counts.set(r.emoji, (counts.get(r.emoji) ?? 0) + 1);
   const time = new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const photo = message.kind === 'image' ? message.image : null;
-  const content = photo ? photoDescription(photo, mine, pending) : message.body;
+  const voice = message.kind === 'voice' ? message.voice : null;
+  const content = photo
+    ? photoDescription(photo, mine, pending)
+    : voice
+      ? `voice message, ${spokenLength(voice.durationMs)}${pending ? ', sending' : ''}`
+      : message.body;
 
   return (
     <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', marginVertical: 2 }}>
@@ -518,18 +625,20 @@ function Bubble({
         onLongPress={onLongPress}
         onPress={failed ? onRetry : photo ? onOpen : undefined}
         delayLongPress={300}
+        // A voice message's play button must stay reachable by screen readers.
+        accessible={voice && !failed ? false : undefined}
         accessibilityRole={failed || photo ? 'button' : 'text'}
         accessibilityLabel={`${mine ? 'You' : 'Them'}: ${content}. ${time}.${failed ? ' Not sent, tap to retry.' : ''}`}
         accessibilityHint="Long press to react"
-        testID={photo ? 'photo-bubble' : undefined}
+        testID={photo ? 'photo-bubble' : voice ? 'voice-bubble' : undefined}
         style={{
           maxWidth: '82%',
           backgroundColor: mine ? c.primary : c.surface,
           borderRadius: 20,
           borderBottomRightRadius: mine ? 6 : 20,
           borderBottomLeftRadius: mine ? 20 : 6,
-          paddingHorizontal: photo ? 4 : spacing.md,
-          paddingVertical: photo ? 4 : spacing.sm,
+          paddingHorizontal: photo ? 4 : voice ? spacing.sm : spacing.md,
+          paddingVertical: photo ? 4 : voice ? spacing.xs : spacing.sm,
           borderWidth: mine ? 0 : 1,
           borderColor: c.border,
           opacity: pending && !failed ? 0.7 : 1,
@@ -537,6 +646,8 @@ function Bubble({
       >
         {photo ? (
           <PhotoContent photo={photo} mine={mine} revealed={revealed} />
+        ) : voice ? (
+          <VoicePlayer url={voice.url} durationMs={voice.durationMs} peaks={voice.peaks} onPrimary={mine} testID="voice-play" />
         ) : (
           <Text color={mine ? c.onPrimary : c.text} selectable>
             {message.body}

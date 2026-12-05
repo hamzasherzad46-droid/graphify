@@ -63,7 +63,8 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guard
         `select id, case when user_low = $1 then user_high else user_low end as other_user_id, created_at
            from matches where $1 in (user_low, user_high)`,
       ),
-      // Photos you sent come with a link to download each one (valid for an hour or two).
+      // Photos and voice messages you sent come with a link to download each one (valid for an
+      // hour or two).
       messagesSent: (
         await pool.query<{
           conversation_id: string;
@@ -72,16 +73,23 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guard
           created_at: Date;
           storage_key: string | null;
           photo_status: string | null;
+          voice_key: string | null;
+          duration_ms: number | null;
         }>(
-          `select m.conversation_id, m.kind, m.body, m.created_at, mi.storage_key, mi.moderation_status as photo_status
-             from messages m left join message_images mi on mi.message_id = m.id
+          `select m.conversation_id, m.kind, m.body, m.created_at, mi.storage_key, mi.moderation_status as photo_status,
+                  mv.storage_key as voice_key, mv.duration_ms
+             from messages m
+             left join message_images mi on mi.message_id = m.id
+             left join message_voice mv on mv.message_id = m.id
             where m.sender_id = $1 order by m.id`,
           [id],
         )
-      ).rows.map(({ storage_key, photo_status, ...m }) =>
+      ).rows.map(({ storage_key, photo_status, voice_key, duration_ms, ...m }) =>
         m.kind === 'image'
           ? { ...m, photo: { status: photo_status, url: storage_key ? signMediaUrl(config.publicApiUrl, config.appSecret, storage_key) : null } }
-          : m,
+          : m.kind === 'voice'
+            ? { ...m, voice: { durationMs: duration_ms, url: voice_key ? signMediaUrl(config.publicApiUrl, config.appSecret, voice_key) : null } }
+            : m,
       ),
       reactions: await q(`select message_id::text, emoji, created_at from message_reactions where user_id = $1`),
       blocks: await q(`select blocked_id, created_at from blocks where blocker_id = $1`),

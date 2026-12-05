@@ -90,7 +90,7 @@ export default function Chats() {
               return (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${item.other.displayName}. ${unread ? `${item.unreadCount} unread. ` : ''}${fromMe ? 'You: ' : ''}${last.kind === 'image' ? 'Photo' : last.body}`}
+                  accessibilityLabel={`${item.other.displayName}. ${unread ? `${item.unreadCount} unread. ` : ''}${fromMe ? 'You: ' : ''}${last.kind === 'image' ? 'Photo' : last.kind === 'voice' ? 'Voice message' : last.body}`}
                   onPress={() => router.push(`/chat/${item.conversationId}`)}
                   style={({ pressed }) => ({
                     flexDirection: 'row',
@@ -117,7 +117,7 @@ export default function Chats() {
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
                       <Text variant="secondary" muted={!unread} numberOfLines={1} style={{ flex: 1 }}>
                         {fromMe ? 'You: ' : ''}
-                        {last.kind === 'image' ? 'Photo' : last.body}
+                        {last.kind === 'image' ? 'Photo' : last.kind === 'voice' ? 'Voice message' : last.body}
                       </Text>
                       {unread ? (
                         <View style={{ minWidth: 22, height: 22, borderRadius: radii.pill, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>

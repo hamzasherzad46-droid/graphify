@@ -210,6 +210,7 @@ export const PrivacyInput = z
     typingIndicators: z.boolean(),
     showActiveStatus: z.boolean(),
     showAsMutual: z.boolean(),
+    voiceMessages: z.boolean(),
   })
   .partial();
 export type PrivacyInput = z.infer<typeof PrivacyInput>;
@@ -280,6 +281,7 @@ export const SwipeInput = z.object({
 
 /** Photos are sent as multipart form data (field "photo"), with the client's id in the query. */
 export const ImageMessageQuery = z.object({ clientId: uuid });
+export const VoiceMessageQuery = ImageMessageQuery;
 
 export const SendMessageInput = z.object({
   clientId: uuid,

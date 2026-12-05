@@ -98,7 +98,14 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
 - **Chats**: new matches, conversations with unread counts, real-time messages, typing, read
   receipts, reactions, link warnings, failed-send retry, and a menu to view the profile, unmatch,
   block or report. The photo button sends a photo; photos from the other person arrive blurred
-  with "Tap to view", and open full screen with a Report button.
+  with "Tap to view", and open full screen with a Report button. With the message box empty, the
+  microphone button records a voice message (tap to start, then send or delete; up to a minute),
+  which plays with a waveform. Like photos, it can only be sent once the other person has written,
+  and anyone can turn voice messages off in Privacy. The server rewrites every recording as plain
+  16 kHz mono WAV from its samples alone, so nothing else in the upload is kept, and serves it
+  with byte ranges for Safari. Voice messages are delivered straight away like text (not held for
+  review); a report keeps a copy for the moderator, and they're deleted when the match ends.
+  There are no transcripts yet (that needs a speech-to-text provider).
 - **Safety**: reporting from a profile or a conversation (with block on by default), a blocked list
   with unblock, a safety page with UK emergency numbers, and privacy controls.
 - **Account**: edit profile, photos and preferences, download your data, sign out everywhere, and
@@ -140,7 +147,7 @@ need Xcode or Android Studio (or EAS) on a machine that has them.
 
 ### Not built yet
 
-Phone and Sign in with Apple/Google, push notifications, voice messages, automated image scanning and hash matching, Stranger Chat, contact discovery for Mutuals, Premium widening of the discovery range, AI Best
+Phone and Sign in with Apple/Google, push notifications, voice message transcripts, automated image scanning and hash matching, Stranger Chat, contact discovery for Mutuals, Premium widening of the discovery range, AI Best
 Friend, Premium, the Planner and bookings, the business dashboard and sponsored placements, and
 company single sign-on for staff (it needs an identity provider such as Google Workspace or
 Microsoft Entra; staff use their UNDO account plus an authenticator app for now). These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need

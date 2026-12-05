@@ -109,6 +109,7 @@ export function registerProfileRoutes(app: FastifyInstance, deps: AppDeps, guard
          typing_indicators = coalesce($4, typing_indicators),
          show_active_status = coalesce($5, show_active_status),
          mutuals_visibility = coalesce($6, mutuals_visibility),
+         voice_messages = coalesce($7, voice_messages),
          updated_at = now()
        where user_id = $1`,
       [
@@ -118,6 +119,7 @@ export function registerProfileRoutes(app: FastifyInstance, deps: AppDeps, guard
         p.typingIndicators ?? null,
         p.showActiveStatus ?? null,
         p.showAsMutual === undefined ? null : p.showAsMutual ? 'connections' : 'off',
+        p.voiceMessages ?? null,
       ],
     );
     return loadMe(pool, config, auth.userId);

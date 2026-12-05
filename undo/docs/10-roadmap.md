@@ -43,6 +43,27 @@ The brief's five phases are kept, with four adjustments (each marked **Decision 
 | M10 | Moderation console: staff two-step sign-in (authenticator app, recovery codes, 12-hour re-check, no code reuse; production refuses it off), overview of waiting work, report and photo queues, member search with reports and history, direct warn/suspend/ban, admin-only staff management (grant, change role, remove, reset two-step) and audit log browser; staff can't action staff or change their own access; searches and account views audited | **Built** (web build verified at phone and computer sizes). SSO needs an identity provider; the four extra staff roles in [07](07-system-architecture.md) §7.4 wait for a larger team |
 | M11 | Stranger Chat | Needs a media relay (for example LiveKit) account, a liveness vendor and the §10.5 gate |
 
+## 10.2b Phase 3 milestones
+
+| Milestone | Content | Status |
+| --- | --- | --- |
+| M12 | Voice messages: tap to record, up to a minute (stops itself at the limit), delete or send; sendable once the other person has replied; recipients can turn them off in Privacy; the server rewrites each recording as 16 kHz mono 16-bit WAV from its samples alone (no other chunk or metadata kept), refuses unreadable, silent, too short and too long ones, and draws a 48-slice waveform; served with byte ranges; delivered straight away; copied into report evidence; deleted when the match ends; in the data export | **Built** (web build verified at phone size with a test microphone; the iOS and Android recorder is written against expo-audio's WAV stream but not yet run on a device). **Decision needed**: delivered like text, not held for review (see the note below). No transcripts yet |
+| M13 | AI Best Friend | Needs an Anthropic API key, the crisis protocol and the §10.5 gate |
+| M14 | Premium (stores and web) | Needs App Store, Google Play and Stripe accounts |
+| M15 | Learned compatibility | Needs real usage data from the beta |
+
+**Decision needed, voice messages (record in the illegal content risk assessment).**
+[01](01-product-analysis.md) planned to send voice through the same pipeline as photos. As built,
+voice messages are treated like text: delivered at once, with no automated or human check before
+the recipient hears them. Reasons: there is no hash list for audio, an automated check needs a
+speech-to-text and classification vendor, and holding every voice note for a person to listen to
+would make the feature too slow to be useful and costly to staff. Mitigations in place: only after
+the other person has replied, a one-minute limit, rate limits (30 an hour, 150 a day), recipients
+can turn voice messages off, Report on the conversation keeps a copy for the moderator even after
+the block removes the original, and the files are deleted when the match ends. A speech-to-text
+vendor would add transcripts (an accessibility gap today for deaf and hard-of-hearing members) and
+automated screening.
+
 **Risk note, image messages (record in the illegal content risk assessment).** The planned pipeline
 is automated scan, hash matching (CSAM and intimate image abuse) and then a human queue
 ([07](07-system-architecture.md), media pipeline). Neither the scanning vendor nor hash-list access
@@ -112,6 +133,7 @@ once real users can meet each other.
 | Stranger Chat | Turning it on for anyone | Written App Review guidance or a successful review with the feature; liveness checks live; on-device and server moderation live; hash-list access; moderators on shift for all open hours; red-team sessions run |
 | Discovery bands | Using bands in ranking | Fairness review done; "How discovery works" page live; band included in data export |
 | Sensitive-attribute filters | Collecting ethnicity / skin tone | Consent flow reviewed by counsel; blind-index storage live; DPIA updated |
+| Voice messages | Public launch with voice in chat | Risk assessment records that voice messages are delivered unreviewed (like text) with the mitigations above, or a speech-to-text and audio-screening vendor is live; moderators can play report copies; the decision above is signed off |
 | Image messages | Public launch with photos in chat | Chat-photo queue staffed with a response target; risk assessment records the human-review-only fallback, or hash matching (IWF / PhotoDNA / Safer) and an automated scan are live; CSEA incident runbook covers chat photos |
 | AI Best Friend | Any user access | Crisis protocol tested; disclosures in place; red-team results reviewed |
 | Book on UNDO | Taking money | Stripe Connect live; business terms, refund policy and price display reviewed; webhook-only confirmation tested |

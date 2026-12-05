@@ -26,6 +26,7 @@ export function capabilities(deps: AppDeps): CapabilitiesDto {
       discovery: true,
       matching: true,
       messaging: true,
+      voiceMessages: true,
       wheel: true,
       wheelDailySpins: deps.config.wheel.dailyFreeSpins,
       mutuals: true,

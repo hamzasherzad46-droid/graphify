@@ -9,6 +9,7 @@ import { authOf, type Guards } from '../auth/guards';
 import { loadMe } from '../profiles/me';
 import { MAX_UPLOAD_BYTES, processPhoto } from './images';
 import { isValidMediaKey } from './storage';
+import { parseRange } from './audio';
 import { verifyMediaSignature } from './signing';
 
 export function registerMediaRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
@@ -120,9 +121,21 @@ export function registerMediaRoutes(app: FastifyInstance, deps: AppDeps, guards:
       const data = await storage.get(key);
       if (!data) throw notFound();
       reply
-        .header('content-type', 'image/jpeg')
+        .header('content-type', key.endsWith('.wav') ? 'audio/wav' : 'image/jpeg')
         .header('cache-control', `private, max-age=${check.secondsLeft}`)
-        .header('x-content-type-options', 'nosniff');
+        .header('x-content-type-options', 'nosniff')
+        .header('accept-ranges', 'bytes');
+      // Audio players (Safari in particular) fetch recordings in byte ranges.
+      const range = parseRange(req.headers.range, data.length);
+      if (range === 'unsatisfiable') {
+        return reply.code(416).header('content-range', `bytes */${data.length}`).send();
+      }
+      if (range) {
+        return reply
+          .code(206)
+          .header('content-range', `bytes ${range.start}-${range.end}/${data.length}`)
+          .send(data.subarray(range.start, range.end + 1));
+      }
       return reply.send(data);
     },
   );

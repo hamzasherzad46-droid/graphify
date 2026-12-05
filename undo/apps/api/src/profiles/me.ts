@@ -92,6 +92,7 @@ export async function loadMe(db: Queryable, config: Config, userId: string): Pro
     typingIndicators: (ps?.typing_indicators as boolean | undefined) ?? true,
     showActiveStatus: (ps?.show_active_status as boolean | undefined) ?? true,
     showAsMutual: ((ps?.mutuals_visibility as string | undefined) ?? 'connections') === 'connections',
+    voiceMessages: (ps?.voice_messages as boolean | undefined) ?? true,
   };
 
   const emailVerified = r.email_verified_at !== null;

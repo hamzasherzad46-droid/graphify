@@ -59,6 +59,8 @@ export interface PrivacyDto {
   showActiveStatus: boolean;
   /** Whether your connections can see you as a shared connection (and meet people through you). */
   showAsMutual: boolean;
+  /** Whether matches can send you voice messages. */
+  voiceMessages: boolean;
 }
 
 export interface MeDto {
@@ -229,18 +231,27 @@ export interface MessageImageDto {
   rejectionReason: string | null;
 }
 
+export interface MessageVoiceDto {
+  /** Signed link to the recording (16 kHz mono WAV). */
+  url: string;
+  durationMs: number;
+  /** Loudness of equal slices of the recording, 0 to 100, for drawing the waveform. */
+  peaks: number[];
+}
+
 export interface MessageDto {
   id: string;
   conversationId: string;
   senderId: string | null;
   clientId: string;
-  kind: 'text' | 'image';
-  /** Empty for photos. */
+  kind: 'text' | 'image' | 'voice';
+  /** Empty for photos and voice messages. */
   body: string;
   hasLink: boolean;
   createdAt: string;
   reactions: Array<{ userId: string; emoji: Reaction }>;
   image: MessageImageDto | null;
+  voice: MessageVoiceDto | null;
 }
 
 export interface ConversationSummaryDto {
@@ -257,6 +268,8 @@ export interface MessagesPageDto {
   /** Highest message id the other person has read; null if receipts are off for either person. */
   otherLastReadMessageId: string | null;
   hasMore: boolean;
+  /** Whether the other person accepts voice messages (their privacy setting). */
+  otherAcceptsVoice: boolean;
 }
 
 export interface BlockedUserDto {
@@ -287,6 +300,8 @@ export interface CapabilitiesDto {
     discovery: boolean;
     matching: boolean;
     messaging: boolean;
+    /** Voice messages in chat (recorded in the app, up to a minute). */
+    voiceMessages: boolean;
     wheel: boolean;
     /** Free spins per day on the Discovery Wheel (0 when the wheel is off). */
     wheelDailySpins: number;
@@ -328,6 +343,8 @@ export interface ReportEvidenceMessage {
   body: string;
   /** A copy of a photo sent in the chat, kept with the report. */
   imageUrl: string | null;
+  /** A copy of a voice message sent in the chat, kept with the report. */
+  audioUrl: string | null;
   createdAt: string;
 }
 

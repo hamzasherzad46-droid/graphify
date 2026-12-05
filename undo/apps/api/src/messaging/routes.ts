@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import {
   ImageMessageQuery,
   MessagesQuery,
+  VoiceMessageQuery,
   ReactionInput,
   ReadInput,
   SendMessageInput,
@@ -18,6 +19,7 @@ import { containsLink, isUuid, parse } from '../lib/validate';
 import { authOf, type Guards } from '../auth/guards';
 import { loadPersonCards } from '../people';
 import { MAX_UPLOAD_BYTES, blurredPreview, processPhoto } from '../media/images';
+import { MAX_VOICE_UPLOAD_BYTES, processVoice } from '../media/audio';
 import { signMediaUrl } from '../media/signing';
 
 export interface MessageRow {
@@ -25,7 +27,7 @@ export interface MessageRow {
   conversation_id: string;
   sender_id: string | null;
   client_id: string;
-  kind: 'text' | 'image';
+  kind: 'text' | 'image' | 'voice';
   body: string;
   has_link: boolean;
   created_at: Date;
@@ -38,6 +40,7 @@ export interface MessageRow {
     status: 'pending' | 'approved' | 'rejected';
     reason: string | null;
   } | null;
+  voice: { storage_key: string; duration_ms: number; peaks: number[] } | null;
 }
 
 /** The photo behind an image message, as JSON (null for text). Expects the message as `m`. */
@@ -45,10 +48,15 @@ const IMAGE_JSON = `(select json_build_object('storage_key', mi.storage_key, 'pr
     'height', mi.height, 'status', mi.moderation_status, 'reason', mi.rejection_reason)
    from message_images mi where mi.message_id = m.id)`;
 
+/** The recording behind a voice message, as JSON (null otherwise). Expects the message as `m`. */
+const VOICE_JSON = `(select json_build_object('storage_key', mv.storage_key, 'duration_ms', mv.duration_ms, 'peaks', mv.peaks)
+   from message_voice mv where mv.message_id = m.id)`;
+
 export const MESSAGE_COLUMNS = `m.id::text as id, m.conversation_id, m.sender_id, m.client_id, m.kind, m.body, m.has_link, m.created_at,
   coalesce((select json_agg(json_build_object('userId', r.user_id, 'emoji', r.emoji) order by r.created_at)
               from message_reactions r where r.message_id = m.id), '[]'::json) as reactions,
-  ${IMAGE_JSON} as image`;
+  ${IMAGE_JSON} as image,
+  ${VOICE_JSON} as voice`;
 
 export type Signer = (key: string) => string;
 
@@ -84,6 +92,7 @@ export function toMessageDto(r: MessageRow, viewerId: string, sign: Signer): Mes
           rejectionReason: mine ? img.reason : null,
         }
       : null,
+    voice: r.voice ? { url: sign(r.voice.storage_key), durationMs: r.voice.duration_ms, peaks: r.voice.peaks } : null,
   };
 }
 
@@ -158,7 +167,8 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
                   and x.sender_id is distinct from me.user_id) as unread,
               (select json_build_object('id', m.id::text, 'conversation_id', m.conversation_id, 'sender_id', m.sender_id,
                                         'client_id', m.client_id, 'kind', m.kind, 'body', m.body, 'has_link', m.has_link,
-                                        'created_at', m.created_at, 'reactions', '[]'::json, 'image', ${IMAGE_JSON})
+                                        'created_at', m.created_at, 'reactions', '[]'::json, 'image', ${IMAGE_JSON},
+                                        'voice', ${VOICE_JSON})
                  from messages m where m.conversation_id = c.id order by m.id desc limit 1) as last
          from conversation_members me
          join conversations c on c.id = me.conversation_id
@@ -212,7 +222,11 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
         );
         otherLastRead = r.rows[0]?.id ?? null;
       }
-      return { messages: page, otherLastReadMessageId: otherLastRead, hasMore };
+      const voice = await pool.query<{ on: boolean }>(
+        `select coalesce((select voice_messages from privacy_settings where user_id = $1), true) as on`,
+        [membership.otherId],
+      );
+      return { messages: page, otherLastReadMessageId: otherLastRead, hasMore, otherAcceptsVoice: voice.rows[0]!.on };
     },
   );
 
@@ -356,6 +370,96 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
         );
         reply.code(200);
         return toMessageDto(first.rows[0]!, auth.userId, sign);
+      }
+      await publishMessage(deps, 'message.created', row, [membership.otherId, auth.userId]);
+      reply.code(201);
+      return toMessageDto(row, auth.userId, sign);
+    },
+  );
+
+  // A voice message (a WAV recording from the app). Rewritten as 16 kHz mono from its samples
+  // alone, then delivered straight away like text. Reports copy it into the evidence.
+  app.post<{ Params: { id: string }; Querystring: { clientId?: string } }>(
+    '/v1/conversations/:id/voice',
+    { preHandler: guards.member },
+    async (req, reply): Promise<MessageDto> => {
+      const auth = authOf(req);
+      await limiter.hit('voice-hour', auth.userId, 30, 3600);
+      await limiter.hit('voice-day', auth.userId, 150, 86_400);
+      const membership = await requireMembership(auth.userId, req.params.id);
+      const { clientId } = parse(VoiceMessageQuery, req.query);
+
+      const byClientId = async () =>
+        (
+          await pool.query<MessageRow>(
+            `select ${MESSAGE_COLUMNS} from messages m where m.conversation_id = $1 and m.sender_id = $2 and m.client_id = $3`,
+            [req.params.id, auth.userId, clientId],
+          )
+        ).rows[0];
+      const existing = await byClientId();
+      if (existing) {
+        // A retry of a recording that already arrived.
+        reply.code(200);
+        return toMessageDto(existing, auth.userId, sign);
+      }
+
+      const other = await pool.query<{ status: string; replied: boolean; accepts: boolean }>(
+        `select u.status,
+                exists (select 1 from messages where conversation_id = $2 and sender_id = $1) as replied,
+                coalesce(ps.voice_messages, true) as accepts
+           from users u left join privacy_settings ps on ps.user_id = u.id
+          where u.id = $1`,
+        [membership.otherId, req.params.id],
+      );
+      const o = other.rows[0];
+      if (o?.status !== 'active') throw forbidden('recipient_unavailable', 'This person cannot receive messages right now.');
+      if (!o.accepts) throw forbidden('voice_off', 'They’ve turned off voice messages.');
+      // Nobody gets a voice message from someone they have never written to.
+      if (!o.replied) throw conflict('voice_after_reply', 'You can send voice messages once they’ve replied to you.');
+
+      if (!req.isMultipart()) throw new HttpError(415, 'multipart_required', 'Upload the recording as multipart form data.');
+      const file = await req.file({ limits: { fileSize: MAX_VOICE_UPLOAD_BYTES, files: 1, fields: 0 } });
+      if (!file || file.fieldname !== 'voice') throw new HttpError(400, 'voice_missing', 'Attach the recording in the "voice" field.');
+      let buffer: Buffer;
+      try {
+        buffer = await file.toBuffer();
+      } catch {
+        throw new HttpError(413, 'voice_too_large', 'That recording is too large.');
+      }
+      const voice = processVoice(buffer);
+      const storageKey = `chat/${req.params.id}/${randomUUID()}.wav`;
+      await storage.put(storageKey, voice.wav);
+
+      const row = await withTransaction(pool, async (db) => {
+        const ins = await db.query<{ id: string }>(
+          `insert into messages (conversation_id, sender_id, client_id, kind, body, has_link)
+           values ($1, $2, $3, 'voice', '', false)
+           on conflict (conversation_id, sender_id, client_id) do nothing returning id::text`,
+          [req.params.id, auth.userId, clientId],
+        );
+        const id = ins.rows[0]?.id;
+        if (!id) return null;
+        await db.query(
+          `insert into message_voice (message_id, conversation_id, sender_id, storage_key, duration_ms, peaks, sha256)
+           values ($1, $2, $3, $4, $5, $6, $7)`,
+          [id, req.params.id, auth.userId, storageKey, voice.durationMs, voice.peaks, voice.sha256],
+        );
+        await db.query(`update conversations set last_message_at = now() where id = $1`, [req.params.id]);
+        await db.query(
+          `update conversation_members set last_read_message_id = $3 where conversation_id = $1 and user_id = $2`,
+          [req.params.id, auth.userId, id],
+        );
+        return loadMessage(db, id);
+      }).catch(async (err) => {
+        await storage.delete(storageKey).catch(() => undefined);
+        throw err;
+      });
+
+      if (!row) {
+        // The same recording arrived twice at once: keep the first, drop this copy's file.
+        await storage.delete(storageKey).catch(() => undefined);
+        reply.code(200);
+        return toMessageDto((await byClientId())!, auth.userId, sign);
       }
       await publishMessage(deps, 'message.created', row, [membership.otherId, auth.userId]);
       reply.code(201);

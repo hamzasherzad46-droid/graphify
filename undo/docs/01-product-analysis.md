@@ -255,7 +255,8 @@ service's database role. See [07-system-architecture.md](07-system-architecture.
 Straightforward technically; the hard parts are safety and scale:
 
 - Image, voice and video messages are user-generated content and go through the same moderation
-  pipeline as photos (automated scan, hash matching, then delivery).
+  pipeline as photos (automated scan, hash matching, then delivery). (As built, voice messages are
+  delivered like text, with a copy kept in reports: see [10](10-roadmap.md) §10.2b.)
 - Unsolicited nude images (cyberflashing) are a priority offence. Recommended: images from a match
   arrive blurred with a "this may be explicit" label when the classifier flags them; first images in
   a new conversation are blurred by default.

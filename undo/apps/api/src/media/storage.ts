@@ -12,10 +12,10 @@ export interface MediaStorage {
 }
 
 /**
- * Keys look like photos/<uuid>/<uuid>.jpg (also evidence/ and chat/, and _thumb or _preview copies);
+ * Keys look like photos/<uuid>/<uuid>.jpg (also evidence/ and chat/, _thumb or _preview copies, and .wav voice messages);
  * anything else is rejected before touching disk.
  */
-const KEY_PATTERN = /^(photos|evidence|chat)\/[0-9a-f-]{36}\/[0-9a-f-]{36}(_thumb|_preview)?\.jpg$/;
+const KEY_PATTERN = /^(photos|evidence|chat)\/[0-9a-f-]{36}\/[0-9a-f-]{36}((_thumb|_preview)?\.jpg|\.wav)$/;
 
 export function isValidMediaKey(key: string): boolean {
   return KEY_PATTERN.test(key);

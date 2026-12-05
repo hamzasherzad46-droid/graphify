@@ -23,7 +23,10 @@ export type IconName =
   | 'mute'
   | 'people'
   | 'share'
-  | 'image';
+  | 'image'
+  | 'mic'
+  | 'play'
+  | 'pause';
 
 const PATHS: Record<IconName, string> = {
   compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm3.5 5.5-2 5-5 2 2-5 5-2Z',
@@ -49,6 +52,9 @@ const PATHS: Record<IconName, string> = {
   people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6 9a6 6 0 0 1 12 0m1-9a3 3 0 1 0 0-6m2 15h3a5 5 0 0 0-4-5',
   share: 'M12 15V3m0 0L8 7m4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7',
   image: 'M4 5h16v14H4V5Zm0 10 4.5-4.5 4 4 2.5-2.5 5 5M15.5 9.5h.01',
+  mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-6 9a6 6 0 0 0 12 0m-6 6v3',
+  play: 'M8 5.5v13l10-6.5-10-6.5Z',
+  pause: 'M8 5v14m8-14v14',
 };
 
 export function Icon({

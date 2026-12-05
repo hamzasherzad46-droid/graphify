@@ -39,12 +39,14 @@ export interface EvidenceMessage {
   createdAt: string;
   /** For a photo message: a copy of the photo under evidence/<reportId>/, whatever its moderation state. */
   imageKey?: string;
+  /** For a voice message: a copy of the recording under evidence/<reportId>/. */
+  audioKey?: string;
 }
 
 /**
  * Copies what a moderator needs to review a report, before any block, unmatch or account
  * deletion removes the originals: the reported profile, their photos, and the last 200
- * messages between the two people (with copies of any photos sent in them).
+ * messages between the two people (with copies of any photos and voice messages sent in them).
  */
 export async function captureEvidence(
   db: Queryable,
@@ -73,10 +75,12 @@ export async function captureEvidence(
     body: string;
     created_at: Date;
     image_key: string | null;
+    voice_key: string | null;
   }>(
-    `select m.id::text as id, m.sender_id, m.body, m.created_at, mi.storage_key as image_key
+    `select m.id::text as id, m.sender_id, m.body, m.created_at, mi.storage_key as image_key, mv.storage_key as voice_key
        from messages m
        left join message_images mi on mi.message_id = m.id
+       left join message_voice mv on mv.message_id = m.id
        join conversations c on c.id = m.conversation_id
        join matches mt on mt.id = c.match_id
       where mt.user_low = least($1::uuid, $2::uuid) and mt.user_high = greatest($1::uuid, $2::uuid)
@@ -89,6 +93,10 @@ export async function captureEvidence(
     if (m.image_key) {
       item.imageKey = `evidence/${reportId}/${randomUUID()}.jpg`;
       await deps.storage.copy(m.image_key, item.imageKey);
+    }
+    if (m.voice_key) {
+      item.audioKey = `evidence/${reportId}/${randomUUID()}.wav`;
+      await deps.storage.copy(m.voice_key, item.audioKey);
     }
     copied.push(item);
   }

@@ -65,6 +65,13 @@ export default function Privacy() {
           onChange={(v) => update({ showActiveStatus: v })}
           disabled={busy}
         />
+        <ToggleRow
+          label="Show me as a mutual connection"
+          description="Your connections can see that you know someone they might meet, and meet people through you. When this is off, you’re never named and nobody is introduced through you."
+          value={me.privacy.showAsMutual}
+          onChange={(v) => update({ showAsMutual: v })}
+          disabled={busy}
+        />
       </Section>
       <Section title="Messages">
         <ToggleRow

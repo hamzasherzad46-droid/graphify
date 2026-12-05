@@ -90,6 +90,8 @@ function AppNavigator() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="settings" />
+          <Stack.Screen name="connections" />
+          <Stack.Screen name="connect/[code]" />
           <Stack.Screen name="report" options={{ presentation: 'modal' }} />
           <Stack.Protected guard={isStaff}>
             <Stack.Screen name="moderation" />

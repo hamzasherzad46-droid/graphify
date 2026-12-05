@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
-import { INTERESTS, snapLocation } from '@undo/shared';
+import { formatConnectCode, INTERESTS, snapLocation } from '@undo/shared';
 import { ConfigError, loadConfig, type Config } from '../config';
 import { createPool, withTransaction } from '../db';
 import { loadDotEnv } from '../env';
@@ -8,6 +8,7 @@ import { hashPassword } from '../auth/passwords';
 import { processPhoto } from '../media/images';
 import { createStorage } from '../media/storage';
 import { migrate } from '../migrate';
+import { codeFor } from '../mutuals/routes';
 
 /**
  * Development seed data: demo accounts near a location so discovery, matching and messaging can
@@ -120,7 +121,7 @@ try {
         [
           id,
           displayName,
-          `Demo account created by the development seed script. Not a real person. To reply as them, sign in as ${email} (password ${password}).`,
+          `Demo account created by the development seed script. Not a real person. To reply as them, sign in as ${email} (password ${password}).`, // code added below
           gender,
           intent,
           intent === 'friendship' ? null : pick(GOALS, i),
@@ -164,6 +165,33 @@ try {
   if (moderatorId) {
     await pool.query(`insert into staff_members (user_id, role) values ($1, 'moderator') on conflict do nothing`, [moderatorId]);
     console.log(`Created moderator account ${moderatorEmail}.`);
+  }
+
+  // Mutuals: each demo account is connected to the next two (a ring), so connecting with one demo
+  // shows others in Mutuals. Codes go in the bios so a tester can connect. Safe to run repeatedly.
+  const demos = await pool.query<{ id: string; email: string }>(
+    `select id, email from users where email like 'demo%@undo.test'
+      order by (substring(email from '^demo([0-9]+)'))::int`,
+  );
+  const ring = demos.rows;
+  for (let i = 0; i < ring.length && ring.length > 2; i++) {
+    for (const step of [1, 2]) {
+      const a = ring[i]!.id;
+      const b = ring[(i + step) % ring.length]!.id;
+      await pool.query(
+        `insert into connections (user_low, user_high, requested_by, status, accepted_at)
+         values (least($1::uuid, $2::uuid), greatest($1::uuid, $2::uuid), $1, 'accepted', now())
+         on conflict do nothing`,
+        [a, b],
+      );
+    }
+  }
+  for (const d of ring) {
+    const code = formatConnectCode(await codeFor(pool, d.id));
+    await pool.query(`update profiles set bio = $2 where user_id = $1`, [
+      d.id,
+      `Demo account created by the development seed script. Not a real person. To reply as them, sign in as ${d.email} (password ${password}). Connect code: ${code}.`,
+    ]);
   }
 
   if (likeEmail) {

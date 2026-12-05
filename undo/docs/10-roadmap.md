@@ -37,7 +37,7 @@ The brief's five phases are kept, with four adjustments (each marked **Decision 
 | Milestone | Content | Status |
 | --- | --- | --- |
 | M6 | Discovery Wheel: server-chosen results (compatibility weighted by fit, random uniform), up to 8 real people per wheel shown by interest only, daily free spins reset at midnight UK time (setting), spins not counted when nobody fits, undecided result kept, physics animation with haptics, synthesised sounds with a remembered mute, reduced-motion mode, explanation sheet | **Built** (web build verified at phone size; native builds not yet run) |
-| M7 | Mutuals: connections inside UNDO, friends-of-friends discovery with mutual counts and privacy controls | In progress |
+| M7 | Mutuals: connections made inside UNDO with personal codes and share links (request, accept, decline, cancel, remove, new code), friends-of-friends discovery under the usual two-way filters with mutual counts and names, private likes into the normal match flow, "Show me as a mutual connection" privacy switch, blocks end connections, live request badge | **Built** (web build verified at phone size). Contact discovery needs verified phone numbers (SMS provider) |
 | M8 | Private discovery range and consented sensitive-attribute filters | Planned (go/no-go gates in §10.5) |
 | M9 | Image messages | Planned |
 | M10 | Stranger Chat | Needs a media relay (for example LiveKit) account, a liveness vendor and the §10.5 gate |

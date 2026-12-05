@@ -3,7 +3,10 @@ import { Pressable, View, type ColorValue } from 'react-native';
 import { router } from 'expo-router';
 import { Tabs } from 'expo-router/tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { MatchDto } from '@undo/shared';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ConnectionsDto, MatchDto } from '@undo/shared';
+import { get } from '../../lib/api';
+import { keys } from '../../lib/cache';
 import { wasMatchShown } from '../../lib/match-moments';
 import { useRealtimeEvent } from '../../lib/realtime';
 import { useSession } from '../../lib/session';
@@ -16,9 +19,19 @@ export default function TabsLayout() {
   const { capabilities } = useSession();
   const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<MatchDto | null>(null);
+  const qc = useQueryClient();
+  const mutualsOn = !!capabilities?.features.mutuals;
+  // Shared with the Connections screen; drives the badge for new connection requests.
+  const connections = useQuery({
+    queryKey: keys.connections,
+    queryFn: () => get<ConnectionsDto>('/v1/connections'),
+    enabled: mutualsOn,
+  });
+  const incoming = connections.data?.incoming.length ?? 0;
 
   // Someone liked you back while you were elsewhere in the app.
   useRealtimeEvent((event) => {
+    if (event.type === 'connections.changed') void qc.invalidateQueries({ queryKey: keys.connections });
     if (event.type === 'match.created') {
       const { match } = event;
       // Give the discovery screen a moment to claim a match made by this member's own like.
@@ -56,6 +69,16 @@ export default function TabsLayout() {
       >
         <Tabs.Screen name="discover" options={{ title: 'Discover', tabBarIcon: icon('compass'), href: capabilities?.features.discovery === false ? null : undefined }} />
         <Tabs.Screen name="wheel" options={{ title: 'Wheel', tabBarIcon: icon('wheel'), href: capabilities?.features.wheel ? undefined : null }} />
+        <Tabs.Screen
+          name="mutuals"
+          options={{
+            title: 'Mutuals',
+            tabBarIcon: icon('people'),
+            href: mutualsOn ? undefined : null,
+            tabBarBadge: incoming > 0 ? incoming : undefined,
+            tabBarBadgeStyle: { backgroundColor: c.accent, color: c.onAccent, fontFamily: fonts.textSemibold, fontSize: 11 },
+          }}
+        />
         <Tabs.Screen name="chats" options={{ title: 'Chats', tabBarIcon: icon('chat'), href: capabilities?.features.messaging === false ? null : undefined }} />
         <Tabs.Screen name="you" options={{ title: 'You', tabBarIcon: icon('user') }} />
       </Tabs>

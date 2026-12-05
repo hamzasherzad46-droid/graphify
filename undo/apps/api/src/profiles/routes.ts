@@ -92,9 +92,17 @@ export function registerProfileRoutes(app: FastifyInstance, deps: AppDeps, guard
          read_receipts = coalesce($3, read_receipts),
          typing_indicators = coalesce($4, typing_indicators),
          show_active_status = coalesce($5, show_active_status),
+         mutuals_visibility = coalesce($6, mutuals_visibility),
          updated_at = now()
        where user_id = $1`,
-      [auth.userId, p.showDistance ?? null, p.readReceipts ?? null, p.typingIndicators ?? null, p.showActiveStatus ?? null],
+      [
+        auth.userId,
+        p.showDistance ?? null,
+        p.readReceipts ?? null,
+        p.typingIndicators ?? null,
+        p.showActiveStatus ?? null,
+        p.showAsMutual === undefined ? null : p.showAsMutual ? 'connections' : 'off',
+      ],
     );
     return loadMe(pool, config, auth.userId);
   });

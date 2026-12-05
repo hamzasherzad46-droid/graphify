@@ -204,6 +204,7 @@ export const PrivacyInput = z
     readReceipts: z.boolean(),
     typingIndicators: z.boolean(),
     showActiveStatus: z.boolean(),
+    showAsMutual: z.boolean(),
   })
   .partial();
 export type PrivacyInput = z.infer<typeof PrivacyInput>;
@@ -224,6 +225,22 @@ export type DiscoveryMode = (typeof DISCOVERY_MODES)[number];
 export const DiscoveryQuery = z.object({
   mode: z.enum(DISCOVERY_MODES).default('compatibility'),
   limit: z.coerce.number().int().min(1).max(30).default(10),
+});
+
+/** Connect codes use letters and digits that cannot be confused (no 0/O or 1/I). */
+export const CONNECT_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{8}$/;
+export function normalizeConnectCode(raw: string): string {
+  return raw.toUpperCase().replace(/[\s-]/g, '');
+}
+export function formatConnectCode(code: string): string {
+  return `${code.slice(0, 4)}-${code.slice(4)}`;
+}
+export const ConnectInput = z.object({
+  code: z
+    .string()
+    .max(40)
+    .transform(normalizeConnectCode)
+    .pipe(z.string().regex(CONNECT_CODE_PATTERN, 'Enter the 8-character code, like ABCD-EF23')),
 });
 
 export const WheelSpinInput = z.object({ mode: z.enum(DISCOVERY_MODES) });

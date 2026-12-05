@@ -28,9 +28,11 @@ export function capabilities(deps: AppDeps): CapabilitiesDto {
       messaging: true,
       wheel: true,
       wheelDailySpins: deps.config.wheel.dailyFreeSpins,
+      mutuals: true,
+      // Needs verified phone numbers, which need an SMS provider (docs/05-partnerships.md).
+      contactDiscovery: false,
       // Later phases. Each needs work or contracts listed in docs/10-roadmap.md.
       strangerChat: false,
-      mutuals: false,
       aiBestFriend: false,
       planner: false,
       premium: false,

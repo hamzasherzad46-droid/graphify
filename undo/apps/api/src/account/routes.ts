@@ -35,6 +35,12 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guard
         `select created_at, last_used_at, expires_at, revoked_at, user_agent from sessions where user_id = $1 order by created_at`,
       ),
       swipes: await q(`select target_id, action, created_at from swipes where actor_id = $1 order by created_at`),
+      connectCode: await q(`select code, created_at from connect_codes where user_id = $1`),
+      connections: await q(
+        `select case when user_low = $1 then user_high else user_low end as other_user_id,
+                status, requested_by = $1 as you_asked, created_at, accepted_at
+           from connections where $1 in (user_low, user_high) order by created_at`,
+      ),
       wheelSpins: await q(
         `select mode, result_user_id, segments, reasons, created_at from wheel_spins where user_id = $1 order by created_at`,
       ),

@@ -52,6 +52,8 @@ export interface PrivacyDto {
   readReceipts: boolean;
   typingIndicators: boolean;
   showActiveStatus: boolean;
+  /** Whether your connections can see you as a shared connection (and meet people through you). */
+  showAsMutual: boolean;
 }
 
 export interface MeDto {
@@ -157,6 +159,46 @@ export interface WheelSpinResultDto {
   allowance: WheelAllowanceDto;
 }
 
+/** Someone you are connected with (or have a pending request with) in Mutuals. */
+export interface ConnectionPersonDto {
+  userId: string;
+  displayName: string;
+  city: string | null;
+  thumbUrl: string | null;
+  /** When the request was sent, or when it was accepted for connections. */
+  since: string;
+}
+
+export interface ConnectionsDto {
+  /** Your personal code, shown as XXXX-XXXX. */
+  code: string;
+  /** A link that opens the app on the "send a request" screen for your code. */
+  link: string;
+  connections: ConnectionPersonDto[];
+  /** Requests waiting for you to accept or decline. */
+  incoming: ConnectionPersonDto[];
+  /** Requests you sent that have not been answered. */
+  outgoing: ConnectionPersonDto[];
+}
+
+export interface ConnectResultDto {
+  status: 'requested' | 'connected';
+  person: ConnectionPersonDto;
+}
+
+export interface MutualCardDto extends DiscoveryCardDto {
+  /** How many of your connections are also connected to this person. */
+  mutualCount: number;
+  /** First names of up to three of those shared connections. */
+  mutualNames: string[];
+}
+
+export interface MutualsResponseDto {
+  explanation: string;
+  connectionCount: number;
+  cards: MutualCardDto[];
+}
+
 export interface SwipeResultDto {
   matched: boolean;
   match: MatchDto | null;
@@ -217,7 +259,7 @@ export interface CapabilitiesDto {
     highlyEffective: boolean;
   };
   media: { storage: 'local' | 'database' | 's3'; moderation: 'manual' | 'auto_approve_development' };
-  /** Development only: seeded demo accounts like back anyone who likes them. */
+  /** Development only: seeded demo accounts like back anyone who likes them and accept connection requests. */
   demoAccountsLikeBack: boolean;
   realtime: { websocketPath: string; pubsub: 'memory' | 'redis' };
   features: {
@@ -229,6 +271,8 @@ export interface CapabilitiesDto {
     wheelDailySpins: number;
     strangerChat: boolean;
     mutuals: boolean;
+    /** Finding connections from phone contacts (needs verified phone numbers). */
+    contactDiscovery: boolean;
     aiBestFriend: boolean;
     planner: boolean;
     premium: boolean;

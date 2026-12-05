@@ -87,7 +87,7 @@ export default function You() {
                 ? 'not connected; emails to you appear in the test inbox'
                 : 'printed in the server log'}
             . Photos: {capabilities.media.moderation === 'manual' ? 'reviewed by a moderator' : 'auto-approved for development'}.
-            {capabilities.demoAccountsLikeBack ? ' Demo accounts like you back, so you can try matching on your own.' : ''}
+            {capabilities.demoAccountsLikeBack ? ' Demo accounts like you back and accept connection requests, so you can try matching and Mutuals on your own.' : ''}
           </Text>
           {capabilities.email.testInbox ? (
             <Button

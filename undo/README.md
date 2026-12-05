@@ -48,6 +48,11 @@ Phase 1 of the backend is implemented and tested end to end against PostgreSQL a
   interest each. The server decides where it stops before it turns: weighted by fit in *For you*,
   equally likely in *Random*. Members get 5 free spins a day (a setting), reset at midnight UK time;
   a spin when nobody fits is not counted, and an undecided result is kept until you like or pass.
+- **Mutuals** (Phase 2): connections made by swapping personal codes or share links, which the
+  other person must accept. Mutuals then shows people connected to your connections but not to you,
+  under the usual two-way filters, with how many connections you share and their names. Anyone can
+  opt out of being named or used to introduce people. Blocking ends a connection. Finding friends
+  from phone contacts is not built: it needs verified phone numbers.
 - **Capabilities**: `GET /v1/capabilities` tells the app which features this deployment really
   supports, so it never shows a button for something that does not work.
 
@@ -59,6 +64,9 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
 - **Wheel**: the Discovery Wheel with a physics spin that eases to the server's result, a tick and a
   haptic as each slice passes, a soft chime on the reveal (sounds can be muted, and the choice is
   remembered), a reduced-motion mode with no spinning, and a "How the wheel works" sheet.
+- **Mutuals**: a deck of friends of friends with the shared connections named, a Connections screen
+  (your code, share, new code, add a code, requests with a live badge, remove), share links that open
+  a "send a request" screen, and a privacy switch.
 - **Discover**: *For you* and *Random* modes, a "How discovery works" sheet with the server's own
   explanation, the reasons each person is shown, pass and like, and an "It's mutual" moment.
 - **Chats**: new matches, conversations with unread counts, real-time messages, typing, read
@@ -97,7 +105,7 @@ need Xcode or Android Studio (or EAS) on a machine that has them.
 
 ### Not built yet
 
-Phone and Sign in with Apple/Google, push notifications, image and voice messages, Stranger Chat, Mutuals, private discovery ranges, sensitive-attribute preferences, AI Best
+Phone and Sign in with Apple/Google, push notifications, image and voice messages, Stranger Chat, contact discovery for Mutuals, private discovery ranges, sensitive-attribute preferences, AI Best
 Friend, Premium, the Planner and bookings, the business dashboard and sponsored placements, and a
 dedicated web moderation console with staff sign-in protection (staff use the app's Moderation
 screen for now). These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need
@@ -128,6 +136,9 @@ Using it:
   same address in a private tab and sign in with the email in their bio (password
   `demo-password-123`).
 - The **Wheel** tab has 5 spins a day. A like from the wheel works like any other like.
+- To try **Mutuals**, copy the connect code from a demo person's bio, then go to Mutuals →
+  Connections and enter it. Demo accounts accept straight away, and each knows two other demos, who
+  then appear in Mutuals.
 - To try moderation, sign in as `moderator@undo.test` with the same password, then go to
   You → Moderation.
 

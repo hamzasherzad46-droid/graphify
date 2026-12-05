@@ -20,7 +20,9 @@ export type IconName =
   | 'flag'
   | 'wheel'
   | 'sound'
-  | 'mute';
+  | 'mute'
+  | 'people'
+  | 'share';
 
 const PATHS: Record<IconName, string> = {
   compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm3.5 5.5-2 5-5 2 2-5 5-2Z',
@@ -43,6 +45,8 @@ const PATHS: Record<IconName, string> = {
   wheel: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9',
   sound: 'M4 9h4l5-4v14l-5-4H4V9Zm13-1a5 5 0 0 1 0 8m2.5-10.5a8.5 8.5 0 0 1 0 13',
   mute: 'M4 9h4l5-4v14l-5-4H4V9Zm12 1 5 5m0-5-5 5',
+  people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6 9a6 6 0 0 1 12 0m1-9a3 3 0 1 0 0-6m2 15h3a5 5 0 0 0-4-5',
+  share: 'M12 15V3m0 0L8 7m4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7',
 };
 
 export function Icon({

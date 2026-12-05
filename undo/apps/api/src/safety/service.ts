@@ -14,6 +14,11 @@ export async function blockUser(db: Queryable, blockerId: string, blockedId: str
     `insert into blocks (blocker_id, blocked_id) values ($1, $2) on conflict do nothing`,
     [blockerId, blockedId],
   );
+  // Blocking also ends any connection or pending connection request between them.
+  await db.query(
+    `delete from connections where user_low = least($1::uuid, $2::uuid) and user_high = greatest($1::uuid, $2::uuid)`,
+    [blockerId, blockedId],
+  );
   const removed = await removeMatchBetween(db, blockerId, blockedId);
   await audit(db, { actorKind: 'user', actorId: blockerId, action: 'user.blocked', targetKind: 'user', targetId: blockedId });
   return removed;

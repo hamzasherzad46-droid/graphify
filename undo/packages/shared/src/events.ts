@@ -18,7 +18,9 @@ export type ServerEvent =
   | { type: 'message.reaction'; conversationId: string; messageId: string; userId: string; emoji: Reaction | null }
   | { type: 'conversation.read'; conversationId: string; userId: string; upToMessageId: string }
   | { type: 'typing'; conversationId: string; userId: string }
-  | { type: 'session.revoked' };
+  | { type: 'session.revoked' }
+  /** A connection request arrived, was accepted, declined or removed: refetch connections. */
+  | { type: 'connections.changed' };
 
 export const REALTIME_PATH = '/v1/realtime';
 /** The server closes a socket that has not authenticated within this many milliseconds. */

@@ -89,6 +89,7 @@ export async function loadMe(db: Queryable, config: Config, userId: string): Pro
     readReceipts: (ps?.read_receipts as boolean | undefined) ?? true,
     typingIndicators: (ps?.typing_indicators as boolean | undefined) ?? true,
     showActiveStatus: (ps?.show_active_status as boolean | undefined) ?? true,
+    showAsMutual: ((ps?.mutuals_visibility as string | undefined) ?? 'connections') === 'connections',
   };
 
   const emailVerified = r.email_verified_at !== null;

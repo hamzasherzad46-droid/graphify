@@ -6,6 +6,8 @@ export const keys = {
   messages: (conversationId: string) => ['messages', conversationId] as const,
   discovery: (mode: string) => ['discovery', mode] as const,
   blocks: ['blocks'] as const,
+  connections: ['connections'] as const,
+  mutuals: ['mutuals'] as const,
 };
 
 type Pages = InfiniteData<MessagesPageDto, string | undefined>;

@@ -76,7 +76,7 @@ export const emails = {
   }),
   warning: (reason: string) => ({
     subject: 'A warning about your UNDO account',
-    text: `We reviewed a report about your account and found it broke our Community Guidelines.\n\nReason: ${reason}\n\nFurther breaches may lead to suspension or a permanent ban.${SIGN_OFF}`,
+    text: `Our safety team reviewed your account and found it broke our Community Guidelines.\n\nReason: ${reason}\n\nFurther breaches may lead to suspension or a permanent ban.${SIGN_OFF}`,
   }),
   suspended: (reason: string, until: Date) => ({
     subject: 'Your UNDO account has been suspended',

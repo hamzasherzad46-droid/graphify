@@ -15,14 +15,13 @@ import { emails } from '../mail';
 import { isUuid, parse } from '../lib/validate';
 import { audit } from '../audit';
 import { authOf, type Guards } from '../auth/guards';
-import { revokeAllSessions } from '../auth/sessions';
 import { emailIdentifierHash } from '../auth/routes';
 import { signMediaUrl } from '../media/signing';
-import { publishMatchRemoved, removeMatchBetween, type MatchRecord } from '../matching/routes';
+import { applyAccountAction, notifyAccountAction } from './actions';
 import { loadMessage, publishMessage } from '../messaging/routes';
 import type { EvidenceMessage, EvidenceSnapshot } from '../safety/service';
 
-interface ReportRow {
+export interface ReportRow {
   id: string;
   category: ReportCategory;
   priority: number;
@@ -37,14 +36,14 @@ interface ReportRow {
   user_status: string | null;
 }
 
-const REPORT_SELECT = `
+export const REPORT_SELECT = `
   select r.id, r.category, r.priority, r.status, r.context, r.details, r.created_at, r.reporter_id,
          r.reported_user_id, p.display_name, u.email, u.status as user_status
     from reports r
     left join users u on u.id = r.reported_user_id
     left join profiles p on p.user_id = r.reported_user_id`;
 
-function toSummary(r: ReportRow): ReportSummaryDto {
+export function toSummary(r: ReportRow): ReportSummaryDto {
   return {
     id: r.id,
     category: r.category,
@@ -60,7 +59,7 @@ function toSummary(r: ReportRow): ReportSummaryDto {
 }
 
 export function registerAdminRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
-  const { pool, config, mailer, pubsub } = deps;
+  const { pool, config, mailer } = deps;
   const sign = (key: string) => signMediaUrl(config.publicApiUrl, config.appSecret, key);
   const sendMail = async (to: string | null | undefined, m: { subject: string; text: string }) => {
     if (to) await mailer.send({ to, ...m }).catch(() => undefined);
@@ -167,37 +166,18 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AppDeps, guards:
           throw new HttpError(409, 'account_deleted', 'The reported account has been deleted; dismiss the report.');
         }
 
-        const removedMatches: MatchRecord[] = [];
-        let suspendedUntil: Date | null = null;
-        if (input.action === 'suspend' && target) {
-          const r = await db.query<{ until: Date }>(
-            `update users set status = 'suspended', suspended_until = now() + make_interval(days => $2), updated_at = now()
-              where id = $1 and status <> 'banned' returning suspended_until as until`,
-            [target, input.suspendDays],
-          );
-          suspendedUntil = r.rows[0]?.until ?? null;
-        }
-        if (input.action === 'ban' && target) {
-          await db.query(`update users set status = 'banned', suspended_until = null, updated_at = now() where id = $1`, [
-            target,
-          ]);
-          if (report.reported_email) {
-            await db.query(
-              `insert into banned_identifiers (kind, value_hash, reason) values ('email', $1, $2) on conflict do nothing`,
-              [emailIdentifierHash(config.appSecret, report.reported_email), `report ${req.params.id}`],
-            );
-          }
-          await revokeAllSessions(db, target);
-          const others = await db.query<{ other: string }>(
-            `select case when user_low = $1 then user_high else user_low end as other
-               from matches where $1 in (user_low, user_high)`,
-            [target],
-          );
-          for (const o of others.rows) {
-            const removed = await removeMatchBetween(db, target, o.other);
-            if (removed) removedMatches.push(removed);
-          }
-        }
+        const result =
+          input.action !== 'dismiss' && target
+            ? await applyAccountAction(db, deps, {
+                staffId: auth.userId,
+                targetId: target,
+                action: input.action,
+                reason: input.reason,
+                suspendDays: input.suspendDays,
+                banNote: `report ${req.params.id}`,
+              })
+            : null;
+        const suspendedUntil = result?.suspendedUntil ?? null;
 
         await db.query(
           `update reports set status = $2, resolved_at = now(), resolved_by = $3, resolution_action = $4,
@@ -225,19 +205,11 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AppDeps, guards:
           targetId: req.params.id,
           metadata: { targetUserId: target, suspendDays: input.suspendDays ?? null },
         });
-        return { report, removedMatches, suspendedUntil };
+        return { report, result };
       });
 
-      const { report, removedMatches, suspendedUntil } = outcome;
-      if (input.action === 'ban' && report.reported_user_id) {
-        await pubsub.publish(report.reported_user_id, { kind: 'revoke', sessionId: null });
-        for (const m of removedMatches) await publishMatchRemoved(deps, m);
-        await sendMail(report.reported_email, emails.banned(input.reason));
-      } else if (input.action === 'suspend' && suspendedUntil) {
-        await sendMail(report.reported_email, emails.suspended(input.reason, suspendedUntil));
-      } else if (input.action === 'warn') {
-        await sendMail(report.reported_email, emails.warning(input.reason));
-      }
+      const { report, result } = outcome;
+      if (result) await notifyAccountAction(deps, result);
       await sendMail(report.reporter_email, emails.reportReviewed(input.action !== 'dismiss'));
       return { status: input.action === 'dismiss' ? 'dismissed' : 'actioned' };
     },

@@ -47,6 +47,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     webAppDir: null,
     previewPassword: null,
     demoAccountsLikeBack: false,
+    // Off by default so other suites can use staff endpoints directly; test/console.test.ts turns it on.
+    staffTwoStep: false,
     wheel: { dailyFreeSpins: 3, timeZone: 'Europe/London' },
     discoveryRange: { enabled: false, minPopulation: 100, fairnessReview: null },
     sensitive: { enabled: false, indexKey: Buffer.alloc(32, 7), dedicatedKey: true, signoff: null },

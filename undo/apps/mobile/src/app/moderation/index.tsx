@@ -1,18 +1,23 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PendingChatPhotoDto, ReportSummaryDto } from '@undo/shared';
+import type { ModerationOverviewDto, PendingChatPhotoDto, ReportSummaryDto } from '@undo/shared';
 import { errorMessage, fieldErrors, get, post } from '../../lib/api';
 import { mediaUrl } from '../../lib/config';
-import { Button, Field, Header, Loading, Notice, Screen, Segmented, Text } from '../../ui/components';
+import { Button, Field, Loading, Notice, Segmented, Text } from '../../ui/components';
 import { Sheet } from '../../ui/Sheet';
-import { goBack } from '../../features/navigation';
 import { categoryLabel, formatDateTime, PRIORITY_LABELS } from '../../features/moderation';
+import { ConsoleFrame, type NavItem } from '../../features/console/ConsoleFrame';
+import { Overview } from '../../features/console/Overview';
+import { Members } from '../../features/console/Members';
+import { StaffAdmin } from '../../features/console/StaffAdmin';
+import { AuditLog } from '../../features/console/AuditLog';
 import { radii, spacing, useColors } from '../../ui/theme';
 
-type Tab = 'reports' | 'photos' | 'chat';
+const SECTIONS = ['overview', 'reports', 'photos', 'chat', 'members', 'staff', 'audit'] as const;
+type SectionKey = (typeof SECTIONS)[number];
 type Status = 'open' | 'actioned' | 'dismissed';
 
 interface PendingPhoto {
@@ -71,25 +76,65 @@ const CHAT_QUEUE: QueueConfig = {
 };
 
 export default function Moderation() {
-  const [tab, setTab] = useState<Tab>('reports');
+  const params = useLocalSearchParams<{ section?: string }>();
+  const section: SectionKey = (SECTIONS as readonly string[]).includes(params.section ?? '') ? (params.section as SectionKey) : 'overview';
+  const overview = useQuery({
+    queryKey: ['admin', 'overview'],
+    queryFn: () => get<ModerationOverviewDto>('/v1/admin/overview'),
+    refetchInterval: 60_000,
+  });
+  const o = overview.data;
+  const items: Array<NavItem<SectionKey>> = [
+    { value: 'overview', label: 'Overview' },
+    { value: 'reports', label: 'Reports', badge: o?.reports.waiting },
+    { value: 'photos', label: 'Photos', badge: o?.profilePhotos.waiting },
+    { value: 'chat', label: 'Chat photos', badge: o?.chatPhotos.waiting },
+    { value: 'members', label: 'Members' },
+    ...(o?.role === 'admin'
+      ? ([
+          { value: 'staff', label: 'Staff' },
+          { value: 'audit', label: 'Audit log' },
+        ] as Array<NavItem<SectionKey>>)
+      : []),
+  ];
+  const open = (s: SectionKey) => router.setParams({ section: s });
+
   return (
-    <Screen>
-      <Header title="Moderation" onBack={() => goBack()} />
-      <Text variant="caption" muted style={{ marginBottom: spacing.md }}>
-        Every report you open and every decision you make is recorded in the audit log.
-      </Text>
-      <Segmented
-        options={[
-          { value: 'reports', label: 'Reports' },
-          { value: 'photos', label: 'Photos' },
-          { value: 'chat', label: 'Chat photos' },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
-      <View style={{ height: spacing.lg }} />
-      {tab === 'reports' ? <Reports /> : <PhotoQueue key={tab} queue={tab === 'chat' ? CHAT_QUEUE : PROFILE_QUEUE} />}
-    </Screen>
+    <ConsoleFrame items={items} value={section} onChange={open}>
+      {section === 'overview' ? (
+        overview.isLoading ? (
+          <Loading />
+        ) : overview.error || !o ? (
+          <Notice tone="danger">{errorMessage(overview.error)}</Notice>
+        ) : (
+          <Overview data={o} onOpen={open} />
+        )
+      ) : section === 'reports' ? (
+        <>
+          <Heading title="Reports" />
+          <Reports />
+        </>
+      ) : section === 'photos' || section === 'chat' ? (
+        <>
+          <Heading title={section === 'chat' ? 'Chat photos' : 'Profile photos'} />
+          <PhotoQueue key={section} queue={section === 'chat' ? CHAT_QUEUE : PROFILE_QUEUE} />
+        </>
+      ) : section === 'members' ? (
+        <Members />
+      ) : section === 'staff' ? (
+        <StaffAdmin />
+      ) : (
+        <AuditLog />
+      )}
+    </ConsoleFrame>
+  );
+}
+
+function Heading({ title }: { title: string }) {
+  return (
+    <Text variant="displayS" style={{ marginBottom: spacing.md }}>
+      {title}
+    </Text>
   );
 }
 
@@ -177,6 +222,7 @@ function PhotoQueue({ queue }: { queue: QueueConfig }) {
       setRejecting(null);
       setReason('');
       await qc.invalidateQueries({ queryKey: queue.key });
+      void qc.invalidateQueries({ queryKey: ['admin', 'overview'] });
     } catch (err) {
       const f = fieldErrors(err);
       if (f.reason) setReasonError(f.reason);

@@ -5,6 +5,8 @@ import { lookupSession } from './sessions';
 import { formatUtc } from '../mail';
 
 const ACTIVE_TOUCH_MS = 5 * 60 * 1000;
+/** How long a passed staff second step lasts for a session. */
+export const STAFF_VERIFY_HOURS = 12;
 
 export function bearerToken(req: FastifyRequest): string | null {
   const header = req.headers.authorization;
@@ -77,16 +79,33 @@ export function createGuards(deps: AppDeps): Guards {
     if (!rows[0]?.ok) throw forbidden('onboarding_incomplete', 'Finish setting up your profile first.');
   }
 
-  async function staff(req: FastifyRequest): Promise<void> {
+  /** Staff membership plus, where required, a recent second step on this session. */
+  async function staffRole(req: FastifyRequest): Promise<'moderator' | 'admin'> {
     await auth(req);
-    const { rows } = await deps.pool.query(`select role from staff_members where user_id = $1`, [req.auth!.userId]);
-    if (!rows[0]) throw forbidden('staff_only', 'This area is for UNDO staff only.');
+    const { rows } = await deps.pool.query<{ role: 'moderator' | 'admin'; set_up: boolean; verified: boolean }>(
+      `select sm.role, coalesce(t.confirmed_at is not null, false) as set_up,
+              coalesce(s.staff_verified_at > now() - make_interval(hours => $3), false) as verified
+         from staff_members sm
+         left join staff_two_step t on t.user_id = sm.user_id
+         left join sessions s on s.id = $2
+        where sm.user_id = $1`,
+      [req.auth!.userId, req.auth!.sessionId, STAFF_VERIFY_HOURS],
+    );
+    const row = rows[0];
+    if (!row) throw forbidden('staff_only', 'This area is for UNDO staff only.');
+    if (deps.config.staffTwoStep) {
+      if (!row.set_up) throw forbidden('staff_two_step_setup', 'Set up two-step sign-in before using staff tools.');
+      if (!row.verified) throw forbidden('staff_two_step_required', 'Enter the code from your authenticator app to continue.');
+    }
+    return row.role;
+  }
+
+  async function staff(req: FastifyRequest): Promise<void> {
+    await staffRole(req);
   }
 
   async function admin(req: FastifyRequest): Promise<void> {
-    await auth(req);
-    const { rows } = await deps.pool.query(`select role from staff_members where user_id = $1`, [req.auth!.userId]);
-    if (rows[0]?.role !== 'admin') throw forbidden('admin_only', 'This area is for UNDO administrators only.');
+    if ((await staffRole(req)) !== 'admin') throw forbidden('admin_only', 'This area is for UNDO administrators only.');
   }
 
   return { auth, member, onboarded, staff, admin };

@@ -9,6 +9,7 @@
     "build": "tsup",
     "migrate": "tsx src/scripts/migrate.ts",
     "staff:create": "tsx src/scripts/create-staff.ts",
+    "staff:reset-two-step": "tsx src/scripts/reset-staff-two-step.ts",
     "seed:dev": "tsx src/scripts/seed-dev.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json"

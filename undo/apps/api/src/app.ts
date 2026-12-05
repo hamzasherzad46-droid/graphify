@@ -19,6 +19,8 @@ import { registerMatchingRoutes } from './matching/routes';
 import { registerMessagingRoutes } from './messaging/routes';
 import { registerSafetyRoutes } from './safety/routes';
 import { registerAdminRoutes } from './admin/routes';
+import { registerConsoleRoutes } from './admin/console';
+import { registerStaffTwoStepRoutes } from './staff/two-step';
 import { registerAccountRoutes } from './account/routes';
 import { registerRealtime } from './realtime/socket';
 import { capabilities } from './capabilities';
@@ -114,6 +116,8 @@ export async function buildApp(deps: AppDeps, options: BuildOptions = {}): Promi
   registerMessagingRoutes(app, deps, guards);
   registerSafetyRoutes(app, deps, guards);
   registerAdminRoutes(app, deps, guards);
+  registerConsoleRoutes(app, deps, guards);
+  registerStaffTwoStepRoutes(app, deps, guards);
   registerAccountRoutes(app, deps, guards);
   registerRealtime(app, deps);
   registerDevInbox(app, deps, guards);

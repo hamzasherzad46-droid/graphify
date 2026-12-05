@@ -391,3 +391,92 @@ export interface PendingChatPhotoDto {
   url: string;
   sentAt: string;
 }
+
+// ---- Moderation console (Phase 2) ----
+
+export interface StaffTwoStepDto {
+  role: 'moderator' | 'admin';
+  /** Whether this deployment requires the second step (production always does). */
+  required: boolean;
+  setUp: boolean;
+  /** Whether this session has passed the second step recently enough to use staff tools. */
+  verified: boolean;
+  verifiedUntil: string | null;
+  recoveryCodesLeft: number;
+}
+
+export interface StaffTwoStepSetupDto {
+  /** Base32 secret to type into an authenticator app. */
+  secret: string;
+  /** otpauth:// link: opens an authenticator app on this device, or is shown as a QR code. */
+  otpauthUrl: string;
+}
+
+export interface StaffRecoveryCodesDto {
+  recoveryCodes: string[];
+}
+
+export interface QueueStat {
+  waiting: number;
+  oldestAt: string | null;
+}
+
+export interface ModerationOverviewDto {
+  role: 'moderator' | 'admin';
+  reports: QueueStat & { byPriority: Record<string, number> };
+  profilePhotos: QueueStat;
+  chatPhotos: QueueStat;
+}
+
+export interface AdminUserSummaryDto {
+  userId: string;
+  email: string;
+  displayName: string | null;
+  status: 'active' | 'suspended' | 'banned';
+  createdAt: string;
+  staffRole: 'moderator' | 'admin' | null;
+}
+
+export interface AdminUserDetailDto extends AdminUserSummaryDto {
+  suspendedUntil: string | null;
+  emailVerified: boolean;
+  ageVerified: boolean;
+  lastActiveAt: string | null;
+  profile: {
+    displayName: string;
+    bio: string;
+    city: string;
+    photos: Array<{ url: string; status: 'pending' | 'approved' | 'rejected' }>;
+  } | null;
+  matchCount: number;
+  reportsAbout: ReportSummaryDto[];
+  reportsMade: number;
+  actions: Array<{ action: string; reason: string; createdAt: string; expiresAt: string | null; staffName: string | null }>;
+}
+
+export interface AuditEntryDto {
+  id: string;
+  actorKind: 'user' | 'staff' | 'system';
+  actorId: string | null;
+  actorEmail: string | null;
+  action: string;
+  targetKind: string | null;
+  targetId: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface AuditPageDto {
+  entries: AuditEntryDto[];
+  /** Pass as `before` for older entries; null when there are none. */
+  nextBefore: string | null;
+}
+
+export interface StaffMemberDto {
+  userId: string;
+  email: string;
+  displayName: string | null;
+  role: 'moderator' | 'admin';
+  twoStepSetUp: boolean;
+  since: string;
+}

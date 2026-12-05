@@ -337,3 +337,43 @@ export const PhotoDecisionInput = z
 export const UserActionInput = z.object({
   reason: z.string().trim().min(3).max(1000),
 });
+
+// ---- Moderation console (Phase 2) ----
+
+export const STAFF_ROLES = ['moderator', 'admin'] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
+/** Warn, suspend or ban an account directly (not through a report). */
+export const AccountActionInput = z
+  .object({
+    action: z.enum(['warn', 'suspend', 'ban']),
+    reason: z.string().trim().min(3, 'Give a reason').max(1000),
+    suspendDays: z.number().int().min(1).max(365).optional(),
+  })
+  .refine((v) => v.action !== 'suspend' || v.suspendDays !== undefined, {
+    path: ['suspendDays'],
+    message: 'Choose how many days to suspend for',
+  });
+
+export const StaffGrantInput = z.object({
+  email: z.string().trim().toLowerCase().email('Enter the email address of an existing account'),
+  role: z.enum(STAFF_ROLES),
+});
+
+export const StaffRoleInput = z.object({ role: z.enum(STAFF_ROLES) });
+
+export const StaffTwoStepSetupInput = z.object({ password: z.string().min(1, 'Enter your password').max(200) });
+
+export const StaffTwoStepCodeInput = z.object({
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app'),
+});
+
+export const StaffTwoStepVerifyInput = z
+  .object({
+    code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app').optional(),
+    recoveryCode: z.string().trim().min(10, 'Enter a recovery code').max(20).optional(),
+  })
+  .refine((v) => (v.code === undefined) !== (v.recoveryCode === undefined), {
+    path: ['code'],
+    message: 'Enter a code from your authenticator app, or a recovery code',
+  });

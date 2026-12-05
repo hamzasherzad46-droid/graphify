@@ -75,7 +75,7 @@ export default function You() {
       <Section title="Account">
         <ListRow icon="user" label="Account and data" detail={me.user.email} onPress={() => router.push('/settings/account')} />
         {me.user.isStaff ? (
-          <ListRow icon="flag" label="Moderation" detail="Reports, profile photos and chat photos (staff)" onPress={() => router.push('/moderation')} />
+          <ListRow icon="flag" label="Moderation" detail="Staff console: reports, photo queues, members" onPress={() => router.push('/moderation')} />
         ) : null}
       </Section>
 

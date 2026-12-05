@@ -22,6 +22,8 @@ export interface Config {
   previewPassword: string | null;
   /** Development only: seeded demo accounts like back anyone who likes them, so one person can try matching. */
   demoAccountsLikeBack: boolean;
+  /** Staff must pass a second step (an authenticator app code) before using staff tools. */
+  staffTwoStep: boolean;
   /** Discovery Wheel: free spins per day, reset at midnight in `timeZone`. */
   wheel: { dailyFreeSpins: number; timeZone: string };
   /**
@@ -85,6 +87,7 @@ const EnvSchema = z.object({
   PREVIEW_PASSWORD: z.string().min(8, 'PREVIEW_PASSWORD must be at least 8 characters').optional(),
   REQUIRE_PREVIEW_PASSWORD: booleanString.default(false),
   DEMO_ACCOUNTS_LIKE_BACK: booleanString.default(false),
+  STAFF_TWO_STEP: booleanString.default(true),
   WHEEL_DAILY_FREE_SPINS: z.coerce.number().int().min(1).max(100).default(5),
   WHEEL_TIME_ZONE: z
     .string()
@@ -136,6 +139,9 @@ export function productionProblems(config: Config): string[] {
   }
   if (config.demoAccountsLikeBack) {
     problems.push('DEMO_ACCOUNTS_LIKE_BACK=true makes seeded demo accounts like people back. Turn it off.');
+  }
+  if (!config.staffTwoStep) {
+    problems.push('STAFF_TWO_STEP=false lets staff use moderation tools with a password alone. Turn it on.');
   }
   if (config.photoModeration === 'auto_approve_development') {
     problems.push('PHOTO_MODERATION=auto_approve_development publishes photos without review.');
@@ -217,6 +223,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     webAppDir: e.WEB_APP_DIR ?? null,
     previewPassword: e.PREVIEW_PASSWORD ?? null,
     demoAccountsLikeBack: e.DEMO_ACCOUNTS_LIKE_BACK,
+    staffTwoStep: e.STAFF_TWO_STEP,
     wheel: { dailyFreeSpins: e.WHEEL_DAILY_FREE_SPINS, timeZone: e.WHEEL_TIME_ZONE },
     discoveryRange: {
       enabled: e.DISCOVERY_RANGE,

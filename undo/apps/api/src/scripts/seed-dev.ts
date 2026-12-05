@@ -166,6 +166,14 @@ try {
     await pool.query(`insert into staff_members (user_id, role) values ($1, 'moderator') on conflict do nothing`, [moderatorId]);
     console.log(`Created moderator account ${moderatorEmail}.`);
   }
+  // An admin, for trying staff management and the audit log. Both staff accounts set up two-step
+  // sign-in (an authenticator app) the first time they open the console.
+  const adminEmail = 'admin@undo.test';
+  const adminId = await createDemo(count + 1, adminEmail, 'Demo Admin', false);
+  if (adminId) {
+    await pool.query(`insert into staff_members (user_id, role) values ($1, 'admin') on conflict do nothing`, [adminId]);
+    console.log(`Created admin account ${adminEmail}.`);
+  }
 
   // Mutuals: each demo account is connected to the next two (a ring), so connecting with one demo
   // shows others in Mutuals. Codes go in the bios so a tester can connect. Safe to run repeatedly.

@@ -103,9 +103,17 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   with unblock, a safety page with UK emergency numbers, and privacy controls.
 - **Account**: edit profile, photos and preferences, download your data, sign out everywhere, and
   delete the account (password confirmed).
-- **Staff**: accounts given moderator access see a Moderation screen with the report queue (sorted by
-  priority), the copied evidence (including copies of chat photos), warn, suspend and ban with a
-  reason, appeals (restore), and review queues for profile photos and chat photos.
+- **Staff console** (You → Moderation; a sidebar on a computer, a row of sections on a phone): staff
+  must set up two-step sign-in with an authenticator app (time-based codes, with 10 single-use
+  recovery codes) before any staff tool loads, and enter a fresh code on each new session and every
+  12 hours. Codes can't be reused, and production refuses to start with this switched off. Inside:
+  an overview of what is waiting, the report queue (sorted by priority) with the copied evidence
+  (including copies of chat photos), member search with each account's reports and history, warn,
+  suspend and ban with a reason (from a report or directly), appeals (restore), and review queues for
+  profile photos and chat photos. Admins also manage staff (give access, change role, remove, reset
+  a lost authenticator) and read the audit log. Staff accounts can't be actioned until an admin
+  removes their access, and nobody can change their own. Searches and account views are recorded in
+  the audit log. Messages are never shown, only the evidence copied into a report.
 
 The web build has been run end to end in a headless browser against a local API and database: sign-up
 to a match and a real-time chat between two signed-in accounts (typing, read receipts, reactions,
@@ -133,9 +141,9 @@ need Xcode or Android Studio (or EAS) on a machine that has them.
 ### Not built yet
 
 Phone and Sign in with Apple/Google, push notifications, voice messages, automated image scanning and hash matching, Stranger Chat, contact discovery for Mutuals, Premium widening of the discovery range, AI Best
-Friend, Premium, the Planner and bookings, the business dashboard and sponsored placements, and a
-dedicated web moderation console with staff sign-in protection (staff use the app's Moderation
-screen for now). These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need
+Friend, Premium, the Planner and bookings, the business dashboard and sponsored placements, and
+company single sign-on for staff (it needs an identity provider such as Google Workspace or
+Microsoft Entra; staff use their UNDO account plus an authenticator app for now). These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need
 commercial agreements listed in [docs/05-partnerships.md](docs/05-partnerships.md). The capabilities
 endpoint reports all of them as `false`.
 
@@ -171,8 +179,14 @@ Using it:
   everyone stays in the middle band, so the range changes nothing yet. Demo accounts haven't shared
   an ethnicity or skin tone, so the filters never hide them: try them with two accounts of your own,
   and use made-up choices.
-- To try moderation, sign in as `moderator@undo.test` with the same password, then go to
-  You → Moderation.
+- To try the staff console, sign in as `moderator@undo.test` or `admin@undo.test` (the admin can
+  also manage staff and read the audit log) with the same password, then go to You → Moderation.
+  The first visit sets up two-step sign-in: you need an authenticator app on your phone (Google
+  Authenticator, Microsoft Authenticator or 1Password, for example). Whoever sets it up first holds
+  that account's codes, so on a shared test copy agree who does. The admin can reset the
+  moderator's two-step in Staff; if the admin loses both the app and the recovery codes, run
+  `npm run staff:reset-two-step -w @undo/api -- admin@undo.test` with `DATABASE_URL` set to the
+  database's external connection string.
 
 Limits:
 
@@ -198,7 +212,8 @@ npm run api:dev                              # http://localhost:4000
 ```
 
 Optional demo data (24 clearly labelled demo accounts with abstract artwork, near central London, plus
-a hidden demo moderator, `moderator@undo.test`; every demo password is `demo-password-123`):
+a hidden demo moderator, `moderator@undo.test`, and a hidden demo admin, `admin@undo.test`; every
+demo password is `demo-password-123`):
 
 ```bash
 npm run seed:dev -w @undo/api
@@ -229,8 +244,18 @@ fine for development but should become an `HttpOnly` cookie before a public web 
 Give an account moderator access (it must already exist and have a verified email):
 
 ```bash
-npm run staff:create -w @undo/api -- you@example.com moderator
+npm run staff:create -w @undo/api -- you@example.com moderator   # or admin
 ```
+
+After that, an admin can give and remove staff access in the console (Staff). If someone loses the
+phone with their authenticator app and their recovery codes, another admin can reset it there, or:
+
+```bash
+npm run staff:reset-two-step -w @undo/api -- you@example.com
+```
+
+`STAFF_TWO_STEP=false` turns the two-step check off for local development only; the server refuses
+to start in production with it off.
 
 ### Tests
 

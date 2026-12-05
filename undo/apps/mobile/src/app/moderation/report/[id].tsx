@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReportDetailDto } from '@undo/shared';
@@ -103,6 +103,14 @@ export default function ReportDetail() {
               {r.reportedUser.email ?? 'Account deleted'}
               {r.reportedUser.status ? ` · ${r.reportedUser.status}` : ''}
             </Text>
+            {r.reportedUserId ? (
+              <Button
+                label="Open account and history"
+                kind="ghost"
+                onPress={() => router.push(`/moderation/user/${r.reportedUserId}`)}
+                style={{ alignSelf: 'flex-start', marginTop: spacing.xs }}
+              />
+            ) : null}
           </Section>
 
           <Section title="Profile at the time of the report">

@@ -51,7 +51,8 @@ erDiagram
 | `blocks` | Blocks in one direction, enforced in both | Blocking removes any match and conversation |
 | `reports` | User reports | Evidence (recent messages, profile snapshot) is **copied into the report** before any unmatch or block cascade deletes the conversation |
 | `moderation_actions` | Staff decisions | Warn, suspend, ban, unban, photo approval/rejection, report dismissal; reason required |
-| `staff_members` | Staff roles | `moderator`, `admin`; staff accounts are created by a CLI command, never through the app |
+| `staff_members` | Staff roles | `moderator`, `admin`; the first admin is created by a CLI command, after which admins grant and remove access in the console (audited) |
+| `staff_two_step`, `staff_recovery_codes` | Staff authenticator sign-in (migration 0007) | TOTP secret encrypted with AES-256-GCM, `last_used_step` stops a code being used twice; recovery codes stored only as keyed hashes, each usable once. `sessions.staff_verified_at` records when a session last passed the check (valid 12 hours) |
 | `banned_identifiers` | Prevent ban evasion | Keyed hash of normalised email (and phone, when phone sign-up exists) |
 | `audit_log` | Append-only record of security and staff events | A trigger rejects `UPDATE` and `DELETE` |
 | `schema_migrations` | Applied migrations | Managed by the migration runner |

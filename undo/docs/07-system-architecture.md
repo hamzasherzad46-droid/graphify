@@ -195,8 +195,11 @@ their order. Impressions and clicks are counted in Redis and rolled up hourly to
 
 This table is the target design for public launch. What the Phase 1 code already does is listed in
 the repository README under "What is real today"; in particular, staff currently sign in with
-ordinary accounts promoted by a command-line script (no SSO or MFA yet), and device attestation,
-disposable-email blocking and KMS-backed encryption are not built.
+ordinary accounts given a role (by a command-line script or an admin in the console) plus a
+time-based authenticator code (RFC 6238, secrets encrypted with a key derived from `APP_SECRET`,
+single-use recovery codes, re-checked every 12 hours and on each new session), not SSO; there are
+two roles (`moderator`, `admin`), not the six below; and device attestation, disposable-email
+blocking and KMS-backed encryption are not built.
 
 | Control | Implementation |
 | --- | --- |

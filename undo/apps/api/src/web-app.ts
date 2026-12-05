@@ -21,6 +21,9 @@ const TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
 };
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.ttf', '.otf', '.txt', '.webmanifest']);
 
@@ -63,6 +66,29 @@ export async function loadWebApp(dir: string): Promise<Map<string, WebFile>> {
 }
 
 /**
+ * A single `bytes=start-end` range (Safari will not play audio without range support).
+ * Returns null for anything else, which is then answered with the whole file.
+ */
+export function parseRange(header: string | undefined, size: number): { start: number; end: number } | 'unsatisfiable' | null {
+  const m = header ? /^bytes=(\d*)-(\d*)$/.exec(header.trim()) : null;
+  if (!m || (m[1] === '' && m[2] === '')) return null;
+  let start: number;
+  let end: number;
+  if (m[1] === '') {
+    // Suffix range: the last N bytes.
+    const n = Number(m[2]);
+    if (n === 0) return 'unsatisfiable';
+    start = Math.max(0, size - n);
+    end = size - 1;
+  } else {
+    start = Number(m[1]);
+    end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  }
+  if (start >= size || start > end) return 'unsatisfiable';
+  return { start, end };
+}
+
+/**
  * Serves the exported web app from the API's own address, so one service hosts both and the app
  * needs no separate API address. Unknown paths without a file extension get index.html, because
  * the app does its own routing; API paths keep their JSON 404s.
@@ -85,6 +111,19 @@ export async function registerWebApp(app: FastifyInstance, dir: string): Promise
       .header('cache-control', file.immutable ? 'public, max-age=31536000, immutable' : 'no-cache')
       .header('vary', 'accept-encoding');
     if (file.type.startsWith('text/html')) reply.header('x-frame-options', 'DENY');
+    if (hit && !file.gzip) {
+      reply.header('accept-ranges', 'bytes');
+      const range = parseRange(req.headers.range, file.body.length);
+      if (range === 'unsatisfiable') {
+        return reply.code(416).header('content-range', `bytes */${file.body.length}`).send();
+      }
+      if (range) {
+        return reply
+          .code(206)
+          .header('content-range', `bytes ${range.start}-${range.end}/${file.body.length}`)
+          .send(file.body.subarray(range.start, range.end + 1));
+      }
+    }
     const acceptsGzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
     if (file.gzip && acceptsGzip) return reply.header('content-encoding', 'gzip').send(file.gzip);
     return reply.send(file.body);

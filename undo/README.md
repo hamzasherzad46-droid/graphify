@@ -44,6 +44,10 @@ Phase 1 of the backend is implemented and tested end to end against PostgreSQL a
   moderator API for reports and photos, warn, suspend, ban and unban, re-registration blocked for
   banned emails, append-only audit log.
 - **Your data**: full JSON export, and immediate account deletion with photo files removed.
+- **Discovery Wheel** (Phase 2): a spin puts up to 8 real people on the wheel, shown only by an
+  interest each. The server decides where it stops before it turns: weighted by fit in *For you*,
+  equally likely in *Random*. Members get 5 free spins a day (a setting), reset at midnight UK time;
+  a spin when nobody fits is not counted, and an undecided result is kept until you like or pass.
 - **Capabilities**: `GET /v1/capabilities` tells the app which features this deployment really
   supports, so it never shows a button for something that does not work.
 
@@ -52,6 +56,9 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
 - **Onboarding**: sign up with date of birth (under-18s refused), email code, age check, profile,
   photos, discovery preferences and optional location, in that order. The app resumes at the next
   unfinished step, and the member screens stay locked until every step is done.
+- **Wheel**: the Discovery Wheel with a physics spin that eases to the server's result, a tick and a
+  haptic as each slice passes, a soft chime on the reveal (sounds can be muted, and the choice is
+  remembered), a reduced-motion mode with no spinning, and a "How the wheel works" sheet.
 - **Discover**: *For you* and *Random* modes, a "How discovery works" sheet with the server's own
   explanation, the reasons each person is shown, pass and like, and an "It's mutual" moment.
 - **Chats**: new matches, conversations with unread counts, real-time messages, typing, read
@@ -90,8 +97,7 @@ need Xcode or Android Studio (or EAS) on a machine that has them.
 
 ### Not built yet
 
-Phone and Sign in with Apple/Google, push notifications, image and voice messages, the Discovery
-Wheel, Stranger Chat, Mutuals, private discovery ranges, sensitive-attribute preferences, AI Best
+Phone and Sign in with Apple/Google, push notifications, image and voice messages, Stranger Chat, Mutuals, private discovery ranges, sensitive-attribute preferences, AI Best
 Friend, Premium, the Planner and bookings, the business dashboard and sponsored placements, and a
 dedicated web moderation console with staff sign-in protection (staff use the app's Moderation
 screen for now). These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need
@@ -121,6 +127,7 @@ Using it:
 - Demo accounts like you back, so a like is an instant match. To reply as that person, open the
   same address in a private tab and sign in with the email in their bio (password
   `demo-password-123`).
+- The **Wheel** tab has 5 spins a day. A like from the wheel works like any other like.
 - To try moderation, sign in as `moderator@undo.test` with the same password, then go to
   You → Moderation.
 

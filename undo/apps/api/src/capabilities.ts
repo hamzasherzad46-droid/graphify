@@ -26,8 +26,9 @@ export function capabilities(deps: AppDeps): CapabilitiesDto {
       discovery: true,
       matching: true,
       messaging: true,
+      wheel: true,
+      wheelDailySpins: deps.config.wheel.dailyFreeSpins,
       // Later phases. Each needs work or contracts listed in docs/10-roadmap.md.
-      wheel: false,
       strangerChat: false,
       mutuals: false,
       aiBestFriend: false,

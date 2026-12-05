@@ -32,6 +32,16 @@ The brief's five phases are kept, with four adjustments (each marked **Decision 
 | M4 | Age assurance vendor integration (replace development provider), SMS one-time codes, Sign in with Apple/Google, S3 media storage, automated image moderation, push notifications | Needs credentials and contracts |
 | M5 | Store builds (EAS), TestFlight / Play internal testing, closed beta operations | Needs Apple/Google accounts |
 
+## 10.2a Phase 2 milestones
+
+| Milestone | Content | Status |
+| --- | --- | --- |
+| M6 | Discovery Wheel: server-chosen results (compatibility weighted by fit, random uniform), up to 8 real people per wheel shown by interest only, daily free spins reset at midnight UK time (setting), spins not counted when nobody fits, undecided result kept, physics animation with haptics, synthesised sounds with a remembered mute, reduced-motion mode, explanation sheet | **Built** (web build verified at phone size; native builds not yet run) |
+| M7 | Mutuals: connections inside UNDO, friends-of-friends discovery with mutual counts and privacy controls | In progress |
+| M8 | Private discovery range and consented sensitive-attribute filters | Planned (go/no-go gates in §10.5) |
+| M9 | Image messages | Planned |
+| M10 | Stranger Chat | Needs a media relay (for example LiveKit) account, a liveness vendor and the §10.5 gate |
+
 ## 10.3 Team and cost estimate
 
 Assumptions: UK employees; salary ranges are typical London market estimates (*Estimate* — validate

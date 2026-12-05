@@ -12,6 +12,7 @@ import { registerAgeRoutes } from './age/routes';
 import { registerProfileRoutes } from './profiles/routes';
 import { registerMediaRoutes } from './media/routes';
 import { registerDiscoveryRoutes } from './discovery/routes';
+import { registerWheelRoutes } from './wheel/routes';
 import { registerMatchingRoutes } from './matching/routes';
 import { registerMessagingRoutes } from './messaging/routes';
 import { registerSafetyRoutes } from './safety/routes';
@@ -104,6 +105,7 @@ export async function buildApp(deps: AppDeps, options: BuildOptions = {}): Promi
   registerProfileRoutes(app, deps, guards);
   registerMediaRoutes(app, deps, guards);
   registerDiscoveryRoutes(app, deps, guards);
+  registerWheelRoutes(app, deps, guards);
   registerMatchingRoutes(app, deps, guards);
   registerMessagingRoutes(app, deps, guards);
   registerSafetyRoutes(app, deps, guards);

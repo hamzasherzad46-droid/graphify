@@ -21,6 +21,8 @@ export interface Config {
   previewPassword: string | null;
   /** Development only: seeded demo accounts like back anyone who likes them, so one person can try matching. */
   demoAccountsLikeBack: boolean;
+  /** Discovery Wheel: free spins per day, reset at midnight in `timeZone`. */
+  wheel: { dailyFreeSpins: number; timeZone: string };
   termsVersion: string;
   privacyVersion: string;
   trustProxy: boolean;
@@ -32,6 +34,15 @@ export interface Config {
 const booleanString = z
   .enum(['true', 'false', '1', '0'])
   .transform((v) => v === 'true' || v === '1');
+
+function isTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -55,6 +66,11 @@ const EnvSchema = z.object({
   PREVIEW_PASSWORD: z.string().min(8, 'PREVIEW_PASSWORD must be at least 8 characters').optional(),
   REQUIRE_PREVIEW_PASSWORD: booleanString.default(false),
   DEMO_ACCOUNTS_LIKE_BACK: booleanString.default(false),
+  WHEEL_DAILY_FREE_SPINS: z.coerce.number().int().min(1).max(100).default(5),
+  WHEEL_TIME_ZONE: z
+    .string()
+    .default('Europe/London')
+    .refine(isTimeZone, 'WHEEL_TIME_ZONE must be an IANA time zone such as Europe/London'),
   TERMS_VERSION: z.string().default('2026-12-01'),
   PRIVACY_VERSION: z.string().default('2026-12-01'),
   TRUST_PROXY: booleanString.default(false),
@@ -116,6 +132,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     // On Render, the service's own https address is provided as RENDER_EXTERNAL_URL.
     PUBLIC_API_URL: present(env.PUBLIC_API_URL) ?? present(env.RENDER_EXTERNAL_URL),
     WEB_APP_DIR: present(env.WEB_APP_DIR),
+    WHEEL_DAILY_FREE_SPINS: present(env.WHEEL_DAILY_FREE_SPINS),
+    WHEEL_TIME_ZONE: present(env.WHEEL_TIME_ZONE),
     PREVIEW_PASSWORD: present(env.PREVIEW_PASSWORD),
   });
   if (!parsed.success) {
@@ -146,6 +164,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     webAppDir: e.WEB_APP_DIR ?? null,
     previewPassword: e.PREVIEW_PASSWORD ?? null,
     demoAccountsLikeBack: e.DEMO_ACCOUNTS_LIKE_BACK,
+    wheel: { dailyFreeSpins: e.WHEEL_DAILY_FREE_SPINS, timeZone: e.WHEEL_TIME_ZONE },
     termsVersion: e.TERMS_VERSION,
     privacyVersion: e.PRIVACY_VERSION,
     trustProxy: e.TRUST_PROXY,

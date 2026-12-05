@@ -48,6 +48,7 @@ export function Text({
   numberOfLines?: number;
   accessibilityRole?: 'header' | 'text' | 'link' | 'alert';
   selectable?: boolean;
+  testID?: string;
 }) {
   const c = useColors();
   return (

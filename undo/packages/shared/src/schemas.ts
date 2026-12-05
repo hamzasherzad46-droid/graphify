@@ -226,6 +226,8 @@ export const DiscoveryQuery = z.object({
   limit: z.coerce.number().int().min(1).max(30).default(10),
 });
 
+export const WheelSpinInput = z.object({ mode: z.enum(DISCOVERY_MODES) });
+
 export const SwipeInput = z.object({
   targetId: uuid,
   action: z.enum(['like', 'pass']),

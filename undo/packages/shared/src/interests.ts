@@ -117,3 +117,8 @@ const LABELS = new Map(INTERESTS.map((i) => [i.slug, i.label]));
 export function interestLabel(slug: string): string {
   return LABELS.get(slug) ?? slug;
 }
+
+const CATEGORIES = new Map(INTERESTS.map((i) => [i.slug, i.category]));
+export function interestCategory(slug: string): InterestCategory | null {
+  return CATEGORIES.get(slug) ?? null;
+}

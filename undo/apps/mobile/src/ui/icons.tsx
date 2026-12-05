@@ -17,7 +17,10 @@ export type IconName =
   | 'trash'
   | 'shuffle'
   | 'spark'
-  | 'flag';
+  | 'flag'
+  | 'wheel'
+  | 'sound'
+  | 'mute';
 
 const PATHS: Record<IconName, string> = {
   compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm3.5 5.5-2 5-5 2 2-5 5-2Z',
@@ -37,6 +40,9 @@ const PATHS: Record<IconName, string> = {
   shuffle: 'M4 7h3c4 0 6 10 10 10h3m-3-3 3 3-3 3M4 17h3c1.5 0 2.7-1.4 3.7-3M14 10c1-1.7 2-3 3-3h3m-3-3 3 3-3 3',
   spark: 'M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18',
   flag: 'M5 21V4m0 0h11l-2 4 2 4H5',
+  wheel: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9',
+  sound: 'M4 9h4l5-4v14l-5-4H4V9Zm13-1a5 5 0 0 1 0 8m2.5-10.5a8.5 8.5 0 0 1 0 13',
+  mute: 'M4 9h4l5-4v14l-5-4H4V9Zm12 1 5 5m0-5-5 5',
 };
 
 export function Icon({

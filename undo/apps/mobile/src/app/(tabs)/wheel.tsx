@@ -1,0 +1,365 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Platform, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import type {
+  DiscoveryMode,
+  MatchDto,
+  SwipeResultDto,
+  WheelAllowanceDto,
+  WheelSegmentDto,
+  WheelSpinDto,
+  WheelSpinResultDto,
+  WheelStateDto,
+} from '@undo/shared';
+import { ApiError, errorMessage, get, post } from '../../lib/api';
+import { onPersonHidden } from '../../lib/hidden-people';
+import { markMatchShown } from '../../lib/match-moments';
+import { Button, IconButton, Loading, Notice, Segmented, Text } from '../../ui/components';
+import { Sheet } from '../../ui/Sheet';
+import { PersonCard } from '../../features/PersonCard';
+import { MatchMoment } from '../../features/MatchMoment';
+import { Wheel, type WheelHandle } from '../../features/wheel/Wheel';
+import { useWheelSounds } from '../../features/wheel/sounds';
+import { spacing, useColors } from '../../ui/theme';
+
+const MODES: Array<{ value: DiscoveryMode; label: string }> = [
+  { value: 'compatibility', label: 'For you' },
+  { value: 'random', label: 'Random' },
+];
+
+type Phase = 'idle' | 'spinning' | 'revealed' | 'empty';
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function untilText(iso: string, now: number): string {
+  const mins = Math.max(1, Math.round((new Date(iso).getTime() - now) / 60_000));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h > 0 ? `${h} h ${m} min` : `${m} min`;
+}
+
+function zoneName(timeZone: string): string {
+  return timeZone === 'Europe/London' ? 'UK time' : timeZone.replace(/_/g, ' ');
+}
+
+function clock(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+export default function WheelScreen() {
+  const c = useColors();
+  const { width, height } = useWindowDimensions();
+  const reduceMotion = useReducedMotion();
+  const sounds = useWheelSounds();
+  const wheel = useRef<WheelHandle>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const revealY = useRef(0);
+  const lastHaptic = useRef(0);
+
+  const [mode, setMode] = useState<DiscoveryMode>('compatibility');
+  const [state, setState] = useState<WheelStateDto | null>(null);
+  const [allowance, setAllowance] = useState<WheelAllowanceDto | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [segments, setSegments] = useState<WheelSegmentDto[]>([]);
+  const [winner, setWinner] = useState<number | null>(null);
+  const [result, setResult] = useState<WheelSpinDto | null>(null);
+  const [acting, setActing] = useState(false);
+  const [match, setMatch] = useState<MatchDto | null>(null);
+  const [showHow, setShowHow] = useState(false);
+  const [now, setNow] = useState(Date.now());
+
+  const size = Math.max(220, Math.min(width - spacing.xl * 2, 360, height * 0.46));
+
+  const showResult = useCallback((spin: WheelSpinDto, animate: boolean) => {
+    setSegments(spin.segments);
+    setWinner(spin.resultIndex);
+    setResult(spin);
+    setPhase('revealed');
+    if (!animate) wheel.current?.restAt(spin.resultIndex, spin.segments.length);
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const s = await get<WheelStateDto>('/v1/wheel');
+      setState(s);
+      setAllowance(s.allowance);
+      if (s.pending) showResult(s.pending, false);
+    } catch (err) {
+      setLoadError(errorMessage(err));
+    }
+  }, [showResult]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // The allowance resets at midnight: refresh the countdown, and the allowance itself once it passes.
+  useFocusEffect(
+    useCallback(() => {
+      const t = setInterval(() => setNow(Date.now()), 30_000);
+      return () => clearInterval(t);
+    }, []),
+  );
+  useEffect(() => {
+    if (allowance && phase !== 'spinning' && new Date(allowance.resetsAt).getTime() <= now) void load();
+  }, [allowance, now, phase, load]);
+
+  // Someone reported or blocked from the reveal leaves it straight away.
+  useEffect(
+    () =>
+      onPersonHidden((userId) => {
+        setResult((r) => {
+          if (r?.person.userId !== userId) return r;
+          setWinner(null);
+          setPhase('idle');
+          return null;
+        });
+      }),
+    [],
+  );
+
+  const onTick = useCallback(() => {
+    sounds.tick();
+    if (Platform.OS === 'web') return;
+    const t = Date.now();
+    if (t - lastHaptic.current < 40) return;
+    lastHaptic.current = t;
+    void Haptics.selectionAsync().catch(() => undefined);
+  }, [sounds]);
+
+  async function spin() {
+    if (phase === 'spinning' || !allowance || allowance.left <= 0) return;
+    setError(null);
+    setWinner(null);
+    setResult(null);
+    setPhase('spinning');
+    sounds.prepare();
+    wheel.current?.start();
+    try {
+      // A short minimum spin so the wheel reaches full speed before it starts slowing down.
+      const [res] = await Promise.all([
+        post<WheelSpinResultDto>('/v1/wheel/spins', { mode }),
+        wait(reduceMotion ? 0 : 700),
+      ]);
+      setAllowance(res.allowance);
+      if (!res.spin) {
+        await wheel.current?.stop();
+        setPhase('empty');
+        return;
+      }
+      const spun = res.spin;
+      setSegments(spun.segments);
+      await wheel.current?.land(spun.resultIndex, spun.segments.length);
+      showResult(spun, true);
+      sounds.chime();
+      if (Platform.OS !== 'web') {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      }
+      AccessibilityInfo.announceForAccessibility(
+        `The wheel stopped on ${spun.segments[spun.resultIndex]?.label ?? 'someone'}: ${spun.person.displayName}, ${spun.person.age}.`,
+      );
+      setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, revealY.current - spacing.md), animated: !reduceMotion }), 250);
+    } catch (err) {
+      await wheel.current?.stop();
+      setPhase('idle');
+      setError(errorMessage(err));
+      if (err instanceof ApiError && err.code === 'no_spins_left') void load();
+    }
+  }
+
+  async function decide(action: 'like' | 'pass') {
+    if (!result || acting) return;
+    setActing(true);
+    setError(null);
+    try {
+      const res = await post<SwipeResultDto>('/v1/swipes', { targetId: result.person.userId, action });
+      if (Platform.OS !== 'web') {
+        void (res.matched
+          ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+          : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+        ).catch(() => undefined);
+      }
+      if (res.matched && res.match) {
+        markMatchShown(res.match.matchId);
+        setMatch(res.match);
+      }
+      setResult(null);
+      setWinner(null);
+      setPhase('idle');
+      scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        setResult(null);
+        setWinner(null);
+        setPhase('idle');
+        setError(`${result.person.displayName} is no longer available. Spin again.`);
+      } else {
+        setError(errorMessage(err));
+      }
+    } finally {
+      setActing(false);
+    }
+  }
+
+  if (!state || !allowance) {
+    return (
+      <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.background }}>
+        {loadError ? (
+          <View style={{ flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg }}>
+            <Text variant="displayS">The wheel didn’t load</Text>
+            <Text muted>{loadError}</Text>
+            <Button label="Try again" kind="secondary" onPress={load} />
+          </View>
+        ) : (
+          <Loading />
+        )}
+      </SafeAreaView>
+    );
+  }
+
+  const spinning = phase === 'spinning';
+  const outOfSpins = allowance.left <= 0;
+  const spinLabel = spinning ? 'Spinning…' : outOfSpins ? 'No spins left today' : phase === 'revealed' ? 'Spin again' : 'Spin';
+
+  return (
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.background }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+        <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: spacing.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <Text variant="displayS" accessibilityRole="header" style={{ flex: 1 }}>
+              Discovery Wheel
+            </Text>
+            <IconButton
+              icon={sounds.muted ? 'mute' : 'sound'}
+              label={sounds.muted ? 'Turn wheel sounds on' : 'Turn wheel sounds off'}
+              onPress={() => sounds.setMuted(!sounds.muted)}
+              size={40}
+            />
+            <IconButton icon="info" label="How the wheel works" onPress={() => setShowHow(true)} size={40} />
+          </View>
+          <Segmented options={MODES} value={mode} onChange={(m) => !spinning && setMode(m)} />
+        </View>
+
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={{ padding: spacing.xl, paddingBottom: result ? 120 : spacing.xxl, alignItems: 'center', gap: spacing.lg }}
+        >
+          <Text muted style={{ alignSelf: 'stretch', textAlign: 'center' }} testID="spins-left">
+            {outOfSpins
+              ? `You’ve used today’s ${allowance.daily} spins.`
+              : `${allowance.left} of ${allowance.daily} spins left today`}
+          </Text>
+
+          <Wheel ref={wheel} size={size} segments={segments} winner={winner} onTick={onTick} />
+
+          <Button
+            label={spinLabel}
+            icon={outOfSpins ? undefined : 'wheel'}
+            onPress={spin}
+            disabled={spinning || outOfSpins}
+            style={{ alignSelf: 'stretch' }}
+            testID="spin"
+          />
+
+          {outOfSpins ? (
+            <Text muted style={{ textAlign: 'center' }} testID="spins-reset">
+              They come back at {clock(allowance.resetsAt)} (in {untilText(allowance.resetsAt, now)}).
+            </Text>
+          ) : null}
+          {error ? (
+            <View style={{ alignSelf: 'stretch' }}>
+              <Notice tone="danger">{error}</Notice>
+            </View>
+          ) : null}
+
+          {phase === 'empty' ? (
+            <Animated.View entering={FadeIn} style={{ alignSelf: 'stretch', gap: spacing.md }}>
+              <Text variant="displayS">Nobody to spin for right now</Text>
+              <Text muted>
+                {mode === 'compatibility'
+                  ? 'You’ve seen everyone who fits your preferences. That spin wasn’t counted.'
+                  : 'Nobody else fits both your preferences and theirs right now. That spin wasn’t counted.'}
+              </Text>
+              <Button label="Widen your preferences" kind="secondary" onPress={() => router.push('/settings/preferences')} />
+            </Animated.View>
+          ) : null}
+
+          {result ? (
+            <Animated.View
+              key={result.spinId}
+              entering={reduceMotion ? FadeIn : FadeInDown.springify().damping(16)}
+              onLayout={(e) => {
+                revealY.current = e.nativeEvent.layout.y;
+              }}
+              style={{ alignSelf: 'stretch', gap: spacing.md }}
+              testID="wheel-reveal"
+            >
+              <View style={{ gap: spacing.xxs }}>
+                <Text variant="displayS">It stopped on {result.person.displayName}</Text>
+                <Text muted>
+                  {result.mode === 'random' ? 'Random spin' : 'For you'} · landed on “{result.segments[result.resultIndex]?.label}”
+                </Text>
+              </View>
+              <PersonCard person={result.person} />
+              <Button
+                label={`Report ${result.person.displayName}`}
+                kind="ghost"
+                icon="flag"
+                onPress={() =>
+                  router.push({
+                    pathname: '/report',
+                    params: { userId: result.person.userId, name: result.person.displayName, context: 'profile' },
+                  })
+                }
+                style={{ alignSelf: 'flex-start' }}
+              />
+            </Animated.View>
+          ) : null}
+        </ScrollView>
+
+        {result ? (
+          <View
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              flexDirection: 'row',
+              gap: spacing.md,
+              paddingHorizontal: spacing.xl,
+              paddingVertical: spacing.md,
+              backgroundColor: c.background,
+              borderTopWidth: 1,
+              borderTopColor: c.border,
+            }}
+          >
+            <Button label="Pass" kind="secondary" icon="close" onPress={() => decide('pass')} disabled={acting} style={{ flex: 1 }} testID="wheel-pass" />
+            <Button label="Like" icon="heart" onPress={() => decide('like')} disabled={acting} style={{ flex: 1 }} testID="wheel-like" />
+          </View>
+        ) : null}
+      </View>
+
+      <Sheet visible={showHow} onClose={() => setShowHow(false)} title="How the wheel works">
+        <Text style={{ marginBottom: spacing.md }}>{state.explanations[mode]}</Text>
+        <Text muted style={{ marginBottom: spacing.md }}>
+          Who the wheel stops on is decided by our server when you tap Spin; the animation then turns to that result. You get{' '}
+          {allowance.daily} free spins a day, and they come back at midnight, {zoneName(allowance.timeZone)}. Spins can’t be bought. A spin when
+          nobody fits isn’t counted.
+        </Text>
+        <Text muted style={{ marginBottom: spacing.md }}>
+          Everyone on the wheel has passed an age check and has a photo approved by our team, and fits your filters while you
+          fit theirs. Liking someone from the wheel works the same as in Discover: if they like you too, it’s a match.
+        </Text>
+        <Button label="Got it" onPress={() => setShowHow(false)} />
+      </Sheet>
+
+      {match ? <MatchMoment match={match} onClose={() => setMatch(null)} /> : null}
+    </SafeAreaView>
+  );
+}

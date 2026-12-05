@@ -55,6 +55,7 @@ export default function TabsLayout() {
         }}
       >
         <Tabs.Screen name="discover" options={{ title: 'Discover', tabBarIcon: icon('compass'), href: capabilities?.features.discovery === false ? null : undefined }} />
+        <Tabs.Screen name="wheel" options={{ title: 'Wheel', tabBarIcon: icon('wheel'), href: capabilities?.features.wheel ? undefined : null }} />
         <Tabs.Screen name="chats" options={{ title: 'Chats', tabBarIcon: icon('chat'), href: capabilities?.features.messaging === false ? null : undefined }} />
         <Tabs.Screen name="you" options={{ title: 'You', tabBarIcon: icon('user') }} />
       </Tabs>

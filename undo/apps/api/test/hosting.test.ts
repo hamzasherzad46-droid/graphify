@@ -104,11 +104,14 @@ describe('serving the web app', () => {
   let t: TestContext;
   let dir: string;
   const bundle = `console.log(${JSON.stringify('x'.repeat(5000))});`;
+  const sound = Buffer.from(Array.from({ length: 100 }, (_, i) => i));
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'undo-web-'));
     await mkdir(join(dir, '_expo/static/js/web'), { recursive: true });
     await writeFile(join(dir, 'index.html'), '<!DOCTYPE html><title>UNDO</title><div id="root"></div>');
     await writeFile(join(dir, '_expo/static/js/web/entry-abc123.js'), bundle);
+    await mkdir(join(dir, 'assets/sounds'), { recursive: true });
+    await writeFile(join(dir, 'assets/sounds/tick.wav'), sound);
     t = await createTestContext({ webAppDir: dir });
   });
   afterAll(async () => {
@@ -136,6 +139,38 @@ describe('serving the web app', () => {
     const plain = await t.app.inject({ method: 'GET', url });
     expect(plain.headers['content-encoding']).toBeUndefined();
     expect(plain.body).toBe(bundle);
+  });
+
+  it('serves sounds as audio with byte ranges, which Safari needs before it will play them', async () => {
+    const url = '/assets/sounds/tick.wav';
+    const whole = await t.app.inject({ method: 'GET', url });
+    expect(whole.statusCode).toBe(200);
+    expect(whole.headers['content-type']).toBe('audio/wav');
+    expect(whole.headers['accept-ranges']).toBe('bytes');
+    expect(whole.rawPayload.equals(sound)).toBe(true);
+
+    const part = await t.app.inject({ method: 'GET', url, headers: { range: 'bytes=10-19' } });
+    expect(part.statusCode).toBe(206);
+    expect(part.headers['content-range']).toBe('bytes 10-19/100');
+    expect([...part.rawPayload]).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+
+    const probe = await t.app.inject({ method: 'GET', url, headers: { range: 'bytes=0-1' } });
+    expect(probe.statusCode).toBe(206);
+    expect(probe.rawPayload.length).toBe(2);
+
+    const tail = await t.app.inject({ method: 'GET', url, headers: { range: 'bytes=-5' } });
+    expect(tail.headers['content-range']).toBe('bytes 95-99/100');
+
+    const open = await t.app.inject({ method: 'GET', url, headers: { range: 'bytes=90-' } });
+    expect(open.headers['content-range']).toBe('bytes 90-99/100');
+
+    const beyond = await t.app.inject({ method: 'GET', url, headers: { range: 'bytes=500-' } });
+    expect(beyond.statusCode).toBe(416);
+    expect(beyond.headers['content-range']).toBe('bytes */100');
+
+    // Several ranges at once are answered with the whole file.
+    const multi = await t.app.inject({ method: 'GET', url, headers: { range: 'bytes=0-1,5-6' } });
+    expect(multi.statusCode).toBe(200);
   });
 
   it('keeps JSON 404s for the API and missing files, and serves nothing outside the folder', async () => {

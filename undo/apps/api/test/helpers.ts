@@ -47,6 +47,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     webAppDir: null,
     previewPassword: null,
     demoAccountsLikeBack: false,
+    wheel: { dailyFreeSpins: 3, timeZone: 'Europe/London' },
     termsVersion: 'test',
     privacyVersion: 'test',
     trustProxy: false,

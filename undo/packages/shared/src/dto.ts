@@ -1,3 +1,4 @@
+import type { InterestCategory } from './interests';
 import type { DiscoveryMode, Gender, Intent, Reaction, RelationshipGoal, ReportCategory } from './schemas';
 
 // Response shapes returned by the API. Kept as plain TypeScript types: the server builds them,
@@ -116,6 +117,46 @@ export interface DiscoveryResponseDto {
   cards: DiscoveryCardDto[];
 }
 
+/** One slice of the Discovery Wheel: a hint about one real person, never their photo or name. */
+export interface WheelSegmentDto {
+  label: string;
+  category: InterestCategory | null;
+}
+
+export interface WheelSpinDto {
+  spinId: string;
+  mode: DiscoveryMode;
+  /** The people on the wheel for this spin, in clockwise order from the pointer. */
+  segments: WheelSegmentDto[];
+  /** Where the wheel stops. The server chose it before the wheel started turning. */
+  resultIndex: number;
+  person: DiscoveryCardDto;
+  createdAt: string;
+}
+
+export interface WheelAllowanceDto {
+  daily: number;
+  used: number;
+  left: number;
+  /** When today's spins come back (midnight in `timeZone`). */
+  resetsAt: string;
+  timeZone: string;
+}
+
+export interface WheelStateDto {
+  allowance: WheelAllowanceDto;
+  /** How each mode fills the wheel and picks where it stops, shown in "How the wheel works". */
+  explanations: Record<DiscoveryMode, string>;
+  /** Today's latest spin if you have not liked or passed on that person yet. */
+  pending: WheelSpinDto | null;
+}
+
+export interface WheelSpinResultDto {
+  /** Null when nobody fits right now; the spin is then not counted. */
+  spin: WheelSpinDto | null;
+  allowance: WheelAllowanceDto;
+}
+
 export interface SwipeResultDto {
   matched: boolean;
   match: MatchDto | null;
@@ -184,6 +225,8 @@ export interface CapabilitiesDto {
     matching: boolean;
     messaging: boolean;
     wheel: boolean;
+    /** Free spins per day on the Discovery Wheel (0 when the wheel is off). */
+    wheelDailySpins: number;
     strangerChat: boolean;
     mutuals: boolean;
     aiBestFriend: boolean;

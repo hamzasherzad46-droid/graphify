@@ -47,9 +47,8 @@ describe('capabilities', () => {
     const caps = json<CapabilitiesDto>(await t.app.inject({ method: 'GET', url: '/v1/capabilities' }));
     expect(caps.ageAssurance).toEqual({ provider: 'development', highlyEffective: false });
     expect(caps.email.deliversRealEmail).toBe(false);
-    expect(caps.features).toMatchObject({ discovery: true, matching: true, messaging: true });
+    expect(caps.features).toMatchObject({ discovery: true, matching: true, messaging: true, wheel: true, wheelDailySpins: 3 });
     expect(caps.features).toMatchObject({
-      wheel: false,
       strangerChat: false,
       mutuals: false,
       aiBestFriend: false,

@@ -66,6 +66,10 @@ export default function You() {
         />
       </Section>
 
+      <Section title="Plans">
+        <ListRow icon="calendar" label="Your plans" detail="Things you’re planning with your matches" onPress={() => router.push('/plans')} />
+      </Section>
+
       <Section title="Privacy and safety">
         <ListRow icon="shield" label="Privacy" detail="Visibility, distance, read receipts, typing, activity" onPress={() => router.push('/settings/privacy')} />
         <ListRow icon="close" label="Blocked people" onPress={() => router.push('/settings/blocked')} />

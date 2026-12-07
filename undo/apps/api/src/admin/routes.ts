@@ -123,6 +123,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AppDeps, guards:
           createdAt: m.createdAt,
           imageUrl: m.imageKey ? sign(m.imageKey) : null,
           audioUrl: m.audioKey ? sign(m.audioKey) : null,
+          ...(m.plan ? { plan: true } : {}),
         })),
         priorActions: prior.rows.map((a) => ({ action: a.action, reason: a.reason, createdAt: a.created_at.toISOString() })),
         resolution:

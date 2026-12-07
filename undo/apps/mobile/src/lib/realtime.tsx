@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { REALTIME_PATH, type ServerEvent } from '@undo/shared';
 import { API_URL } from './config';
-import { keys, replaceMessage, setOtherLastRead, setReaction, upsertMessage } from './cache';
+import { applyPlan, keys, replaceMessage, setOtherLastRead, setReaction, upsertMessage } from './cache';
 import { useSession } from './session';
 
 type Listener = (event: ServerEvent) => void;
@@ -60,7 +60,13 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           break;
         case 'match.removed':
           qc.removeQueries({ queryKey: keys.messages(event.conversationId) });
+          qc.removeQueries({ queryKey: keys.chatPlan(event.conversationId) });
           void qc.invalidateQueries({ queryKey: keys.conversations });
+          void qc.invalidateQueries({ queryKey: keys.plans });
+          void qc.invalidateQueries({ queryKey: ['plan'] });
+          break;
+        case 'plan.updated':
+          applyPlan(qc, event.plan);
           break;
         case 'session.revoked':
           stopped = true;
@@ -90,6 +96,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           // Catch up on anything missed while disconnected.
           void qc.invalidateQueries({ queryKey: keys.conversations });
           void qc.invalidateQueries({ queryKey: ['messages'] });
+          void qc.invalidateQueries({ queryKey: ['chat-plan'] });
+          void qc.invalidateQueries({ queryKey: ['plan'] });
+          void qc.invalidateQueries({ queryKey: keys.plans });
           return;
         }
         handle(event);

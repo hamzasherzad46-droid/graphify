@@ -136,7 +136,7 @@ export default function ReportDetail() {
             {r.snapshot.bio ? <Text style={{ marginTop: spacing.xs }}>{r.snapshot.bio}</Text> : null}
           </Section>
 
-          <Section title={`Messages (${r.messages.length})`}>
+          <Section title={r.messages.some((m) => m.plan) ? `Messages and plans (${r.messages.length})` : `Messages (${r.messages.length})`}>
             {r.messages.length ? (
               r.messages.map((m) => (
                 <View
@@ -153,7 +153,7 @@ export default function ReportDetail() {
                   }}
                 >
                   <Text variant="caption" muted>
-                    {m.fromReporter ? 'Reporter' : 'Reported account'} · {formatDateTime(m.createdAt)}
+                    {m.fromReporter ? 'Reporter' : 'Reported account'} · {m.plan ? 'Plan · ' : ''}{formatDateTime(m.createdAt)}
                   </Text>
                   {m.imageUrl ? (
                     <Image

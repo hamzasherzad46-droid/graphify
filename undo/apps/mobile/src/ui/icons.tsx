@@ -26,7 +26,9 @@ export type IconName =
   | 'image'
   | 'mic'
   | 'play'
-  | 'pause';
+  | 'pause'
+  | 'calendar'
+  | 'map';
 
 const PATHS: Record<IconName, string> = {
   compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm3.5 5.5-2 5-5 2 2-5 5-2Z',
@@ -55,6 +57,8 @@ const PATHS: Record<IconName, string> = {
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-6 9a6 6 0 0 0 12 0m-6 6v3',
   play: 'M8 5.5v13l10-6.5-10-6.5Z',
   pause: 'M8 5v14m8-14v14',
+  calendar: 'M5 6h14v14H5V6Zm0 4h14M9 3v5m6-5v5',
+  map: 'M9 4 4 6v14l5-2 6 2 5-2V4l-5 2-6-2Zm0 0v14m6-12v14',
 };
 
 export function Icon({

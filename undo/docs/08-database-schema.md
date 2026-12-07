@@ -274,6 +274,16 @@ create table notification_preferences (
 
 ## 8.4 Phase 4 — Planner, commerce and advertising
 
+**Built so far (migration 0009, Planner Lite):** a smaller version of `outings`, `outing_options`
+and `outing_votes` for plans between the two people in a match. `outings` has `match_id`
+(references `matches`, on delete cascade, so a plan ends with the match), `creator_id`, `title`,
+`status` (`planning`, `confirmed`, `cancelled`; "past" is worked out from the chosen idea's time),
+`chosen_option_id`, `confirmed_at`, `cancelled_at` and `updated_at`. `outing_options` holds each
+idea as free text (`title`, optional `place`) with `starts_at` and `proposed_by`; there are no
+listings or slots yet. `outing_votes.value` is `-1` or `1` (no vote is no row). There is no
+`outing_members` table while plans are only for a matched pair: the match says who is in it. The
+tables below are the Phase 4 plan, which will add members, listings and bookings.
+
 ```sql
 create table businesses (
   id                 uuid primary key default gen_random_uuid(),

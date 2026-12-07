@@ -27,6 +27,8 @@ export function capabilities(deps: AppDeps): CapabilitiesDto {
       matching: true,
       messaging: true,
       voiceMessages: true,
+      // Planner Lite: plans with a match (ideas, votes, calendar file). Nothing is booked or paid for.
+      planner: true,
       wheel: true,
       wheelDailySpins: deps.config.wheel.dailyFreeSpins,
       mutuals: true,
@@ -39,7 +41,6 @@ export function capabilities(deps: AppDeps): CapabilitiesDto {
       // Later phases. Each needs work or contracts listed in docs/10-roadmap.md.
       strangerChat: false,
       aiBestFriend: false,
-      planner: false,
       premium: false,
     },
   };

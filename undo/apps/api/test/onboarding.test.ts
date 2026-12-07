@@ -55,9 +55,9 @@ describe('capabilities', () => {
       sensitiveFilters: false,
       strangerChat: false,
       aiBestFriend: false,
-      planner: false,
       premium: false,
     });
+    expect(caps.features.planner).toBe(true);
   });
 });
 

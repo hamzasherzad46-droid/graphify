@@ -138,6 +138,13 @@ pending moderation (not shown to others).
 
 ## J13. Plan and book an outing (Phase 4)
 
+**Built so far, Planner Lite (plan only):** in a chat, the menu → **Plan something** → name the
+plan → suggest ideas (what, optionally where, and a day and time) → both vote yes or no →
+either person confirms an idea you both said yes to. The plan shows at the top of the chat for
+both of you; once confirmed it offers **Add to calendar**, **Open in Maps**, **Share with a
+friend**, **Change plans** and **Cancel**. **You → Your plans** lists them. Nothing is booked or
+sold, and there are no listings yet: the steps below are the Phase 4 version.
+
 1. From a conversation or the Planner tab: **Plan something** → choose a category (cinema, bowling,
    comedy…) → browse listings with filters (area, price, date).
 2. Add 1–3 options to an outing and invite the match or a group. Members vote; the organiser

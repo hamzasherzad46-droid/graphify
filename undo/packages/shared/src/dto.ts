@@ -314,9 +314,40 @@ export interface CapabilitiesDto {
     /** Consented ethnicity and skin-tone filters. Off until the gate in docs/10-roadmap.md §10.5 is met. */
     sensitiveFilters: boolean;
     aiBestFriend: boolean;
+    /** Planner Lite: plan something with a match (ideas, votes, calendar file). No booking or payment. */
     planner: boolean;
     premium: boolean;
   };
+}
+
+export type PlanVote = 'yes' | 'no';
+
+export interface PlanIdeaDto {
+  id: string;
+  title: string;
+  place: string | null;
+  startsAt: string;
+  proposedByMe: boolean;
+  myVote: PlanVote | null;
+  theirVote: PlanVote | null;
+}
+
+/** A plan between two matched people, as one of them sees it. */
+export interface PlanDto {
+  id: string;
+  matchId: string;
+  conversationId: string;
+  title: string;
+  /** 'past' is a confirmed plan whose time has gone (6 hours after the start). */
+  status: 'planning' | 'confirmed' | 'cancelled' | 'past';
+  startedByMe: boolean;
+  other: { userId: string; displayName: string | null };
+  ideas: PlanIdeaDto[];
+  chosenIdeaId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** Signed link to an iCalendar file for the confirmed plan (valid for an hour or two). */
+  calendarUrl: string | null;
 }
 
 /** Development only: emails that would have been sent to the signed-in member. */
@@ -345,6 +376,8 @@ export interface ReportEvidenceMessage {
   imageUrl: string | null;
   /** A copy of a voice message sent in the chat, kept with the report. */
   audioUrl: string | null;
+  /** True for a plan they started or an idea they suggested (shown in the message list in time order). */
+  plan?: boolean;
   createdAt: string;
 }
 

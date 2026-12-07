@@ -1,5 +1,5 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
-import type { MessageDto, MessagesPageDto, Reaction } from '@undo/shared';
+import type { MessageDto, MessagesPageDto, PlanDto, Reaction } from '@undo/shared';
 
 export const keys = {
   conversations: ['conversations'] as const,
@@ -8,7 +8,21 @@ export const keys = {
   blocks: ['blocks'] as const,
   connections: ['connections'] as const,
   mutuals: ['mutuals'] as const,
+  plans: ['plans'] as const,
+  plan: (planId: string) => ['plan', planId] as const,
+  /** The plan shown at the top of a chat: one being planned, or confirmed and still to come. */
+  chatPlan: (conversationId: string) => ['chat-plan', conversationId] as const,
 };
+
+/** Puts a plan the server sent (in a response or a live update) everywhere it's shown. */
+export function applyPlan(qc: QueryClient, plan: PlanDto): void {
+  qc.setQueryData(keys.plan(plan.id), plan);
+  const current = plan.status === 'planning' || plan.status === 'confirmed';
+  qc.setQueryData<{ plan: PlanDto | null }>(keys.chatPlan(plan.conversationId), (old) =>
+    current ? { plan } : old?.plan && old.plan.id !== plan.id ? old : { plan: null },
+  );
+  void qc.invalidateQueries({ queryKey: keys.plans });
+}
 
 type Pages = InfiniteData<MessagesPageDto, string | undefined>;
 

@@ -92,6 +92,19 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guard
             : m,
       ),
       reactions: await q(`select message_id::text, emoji, created_at from message_reactions where user_id = $1`),
+      // Planner Lite: plans you started, ideas you suggested and how you voted.
+      plansStarted: await q(
+        `select o.id, o.match_id, o.title, o.status, o.created_at, o.confirmed_at, o.cancelled_at
+           from outings o where o.creator_id = $1 order by o.created_at`,
+      ),
+      planIdeas: await q(
+        `select op.outing_id as plan_id, op.title, op.place, op.starts_at, op.created_at
+           from outing_options op where op.proposed_by = $1 order by op.created_at`,
+      ),
+      planVotes: await q(
+        `select op.outing_id as plan_id, op.title as idea, case when v.value = 1 then 'yes' else 'no' end as vote, v.updated_at
+           from outing_votes v join outing_options op on op.id = v.option_id where v.user_id = $1 order by v.updated_at`,
+      ),
       blocks: await q(`select blocked_id, created_at from blocks where blocker_id = $1`),
       reportsMade: await q(
         `select id, category, context, details, status, created_at from reports where reporter_id = $1`,

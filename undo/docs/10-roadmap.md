@@ -7,6 +7,8 @@ The brief's five phases are kept, with four adjustments (each marked **Decision 
 2. **Planner Lite** (outings, voting, shared itinerary, calendar file, "plan only" and partner
    redirects) can move into Phase 2 or 3: it needs no partnerships, costs little, and is the clearest
    expression of "Meet Differently". Full booking and the business dashboard stay in Phase 4.
+   **Done**: the "plan only" part is built as M13 in Phase 3 (below). Partner redirects wait for
+   partner agreements ([05](05-partnerships.md)).
 3. **Discovery bands** ship in Phase 2 only after the fairness review in
    [03-legal-and-regulatory.md](03-legal-and-regulatory.md) §3.6.
 4. **Launch one city first** (London), then other UK cities, before any international expansion.
@@ -48,9 +50,10 @@ The brief's five phases are kept, with four adjustments (each marked **Decision 
 | Milestone | Content | Status |
 | --- | --- | --- |
 | M12 | Voice messages: tap to record, up to a minute (stops itself at the limit), delete or send; sendable once the other person has replied; recipients can turn them off in Privacy; the server rewrites each recording as 16 kHz mono 16-bit WAV from its samples alone (no other chunk or metadata kept), refuses unreadable, silent, too short and too long ones, and draws a 48-slice waveform; served with byte ranges; delivered straight away; copied into report evidence; deleted when the match ends; in the data export | **Built** (web build verified at phone size with a test microphone; the iOS and Android recorder is written against expo-audio's WAV stream but not yet run on a device). **Decision needed**: delivered like text, not held for review (see the note below). No transcripts yet |
-| M13 | AI Best Friend | Needs an Anthropic API key, the crisis protocol and the §10.5 gate |
-| M14 | Premium (stores and web) | Needs App Store, Google Play and Stripe accounts |
-| M15 | Learned compatibility | Needs real usage data from the beta |
+| M13 | Planner Lite ("plan only"): either person starts one plan per match from the chat menu (one at a time); ideas of what, optionally where, and when (up to five upcoming, in the next six months, no links); yes/no votes, suggesting counts as your yes; either person confirms an idea you both said yes to; the plan shows at the top of the chat for both, live; confirmed plans have a calendar file (signed link for one person, valid one to two hours), an Open in Maps search of the place text, Share with a friend (who, what, when, where) and safety advice; Change plans (back to voting, ideas kept) and Cancel; Your plans list under You; a confirmed plan counts as past six hours after it starts; plans end with the match; plans and ideas copied into report evidence with the messages; in the data export | **Built** (web build verified at phone size). Nothing is booked, sold or checked: the place is free text and Maps only searches it. No reminders yet (needs push notifications, M4). Group outings, venue listings and booking are Phase 4 |
+| M14 | AI Best Friend | Needs an Anthropic API key, the crisis protocol and the §10.5 gate |
+| M15 | Premium (stores and web) | Needs App Store, Google Play and Stripe accounts |
+| M16 | Learned compatibility | Needs real usage data from the beta |
 
 **Decision needed, voice messages (record in the illegal content risk assessment).**
 [01](01-product-analysis.md) planned to send voice through the same pipeline as photos. As built,

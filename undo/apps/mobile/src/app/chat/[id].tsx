@@ -5,14 +5,14 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { REACTIONS, type ConversationSummaryDto, type MessageDto, type MessagesPageDto, type Reaction } from '@undo/shared';
+import { REACTIONS, type ConversationSummaryDto, type MessageDto, type MessagesPageDto, type PlanDto, type Reaction } from '@undo/shared';
 import { ApiError, del, errorMessage, get, post, put } from '../../lib/api';
-import { keys, removeMessage, setReaction, upsertMessage } from '../../lib/cache';
+import { applyPlan, keys, removeMessage, setReaction, upsertMessage } from '../../lib/cache';
 import { mediaUrl } from '../../lib/config';
 import { useRealtime, useRealtimeEvent } from '../../lib/realtime';
 import { useMe, useSession } from '../../lib/session';
 import { uuidv4 } from '../../lib/uuid';
-import { Button, IconButton, ListRow, Loading, Notice, Text } from '../../ui/components';
+import { Button, Chip, Field, IconButton, ListRow, Loading, Notice, Text } from '../../ui/components';
 import { Icon } from '../../ui/icons';
 import { ConfirmSheet, Sheet } from '../../ui/Sheet';
 import { PersonCard } from '../../features/PersonCard';
@@ -20,6 +20,7 @@ import { goBack } from '../../features/navigation';
 import { useVoiceRecorder } from '../../features/voice/recorder';
 import { VoicePlayer } from '../../features/voice/VoicePlayer';
 import { clock, MIN_VOICE_MS, RecorderError, spokenLength } from '../../features/voice/shared';
+import { chosenIdea, formatWhen } from '../../features/planner/format';
 import { fonts, radii, spacing, typeScale, useColors } from '../../ui/theme';
 
 const TYPING_SEND_INTERVAL = 2500;
@@ -52,6 +53,18 @@ export default function Chat() {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => (last.hasMore ? last.messages[0]?.id : undefined),
   });
+
+  const planner = !!capabilities?.features.planner;
+  const planQuery = useQuery({
+    queryKey: keys.chatPlan(id),
+    queryFn: () => get<{ plan: PlanDto | null }>(`/v1/conversations/${id}/plan`),
+    enabled: planner && !ended,
+  });
+  const plan = planQuery.data?.plan ?? null;
+  const [planSheet, setPlanSheet] = useState(false);
+  const [planTitle, setPlanTitle] = useState('');
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [startingPlan, setStartingPlan] = useState(false);
 
   const [draft, setDraft] = useState('');
   const [failed, setFailed] = useState<Set<string>>(new Set());
@@ -276,6 +289,28 @@ export default function Chat() {
     }
   }
 
+  function openPlan(planId: string) {
+    router.push({ pathname: '/plan/[id]', params: { id: planId } });
+  }
+
+  async function startPlan() {
+    setStartingPlan(true);
+    setPlanError(null);
+    try {
+      const created = await post<PlanDto>(`/v1/conversations/${id}/plans`, { title: planTitle.trim() });
+      applyPlan(qc, created);
+      setPlanSheet(false);
+      setPlanTitle('');
+      openPlan(created.id);
+    } catch (err) {
+      setPlanError(errorMessage(err));
+      // They may have started one at the same moment: show it.
+      if (err instanceof ApiError && err.status === 409) void planQuery.refetch();
+    } finally {
+      setStartingPlan(false);
+    }
+  }
+
   async function runAction(kind: 'unmatch' | 'block') {
     if (!summary) return;
     setBusy(true);
@@ -340,6 +375,8 @@ export default function Chat() {
             </Pressable>
             <IconButton icon="more" label="Conversation options" tone="plain" onPress={() => setMenu(true)} />
           </View>
+
+          {!gone && summary && plan ? <PlanBanner plan={plan} onPress={() => openPlan(plan.id)} /> : null}
 
           {gone ? (
             <View style={{ padding: spacing.xl, gap: spacing.md }}>
@@ -515,6 +552,18 @@ export default function Chat() {
 
       <Sheet visible={menu} onClose={() => setMenu(false)} title={other?.displayName}>
         <ListRow icon="user" label="View profile" onPress={() => { setMenu(false); setProfileOpen(true); }} />
+        {planner && !gone ? (
+          plan ? (
+            <ListRow icon="calendar" label="Open your plan" detail={plan.title} onPress={() => { setMenu(false); openPlan(plan.id); }} />
+          ) : (
+            <ListRow
+              icon="calendar"
+              label="Plan something"
+              detail="Suggest what, where and when, and decide together"
+              onPress={() => { setMenu(false); setPlanError(null); setPlanSheet(true); }}
+            />
+          )
+        ) : null}
         <ListRow icon="close" label="Unmatch" detail="Ends the conversation for both of you" onPress={() => { setMenu(false); setConfirm('unmatch'); }} />
         <ListRow icon="shield" label="Block" detail="They won’t be told, and you won’t see each other again" onPress={() => { setMenu(false); setConfirm('block'); }} />
         <ListRow
@@ -527,6 +576,27 @@ export default function Chat() {
             if (other) router.push({ pathname: '/report', params: { userId: other.userId, name: other.displayName, context: 'conversation' } });
           }}
         />
+      </Sheet>
+
+      <Sheet visible={planSheet} onClose={() => setPlanSheet(false)} title={`Plan something with ${other?.displayName ?? 'them'}`}>
+        <Text muted style={{ marginBottom: spacing.md }}>
+          Give the plan a name. Next, either of you can suggest ideas and vote on them.
+        </Text>
+        <Field
+          label="Name"
+          value={planTitle}
+          onChangeText={setPlanTitle}
+          placeholder="This weekend"
+          maxLength={80}
+          error={planError ?? undefined}
+          testID="plan-title"
+        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.lg }}>
+          {['This weekend', 'First date', 'Coffee', 'Dinner', 'Something outdoors'].map((s) => (
+            <Chip key={s} label={s} selected={planTitle === s} onPress={() => setPlanTitle(s)} />
+          ))}
+        </View>
+        <Button label="Start planning" onPress={() => void startPlan()} loading={startingPlan} disabled={!planTitle.trim()} testID="start-plan" />
       </Sheet>
 
       <Sheet visible={profileOpen} onClose={() => setProfileOpen(false)}>
@@ -582,6 +652,53 @@ export default function Chat() {
         </View>
       </Sheet>
     </SafeAreaView>
+  );
+}
+
+/** The plan at the top of the chat: what's being decided, or what's been agreed. */
+function PlanBanner({ plan, onPress }: { plan: PlanDto; onPress: () => void }) {
+  const c = useColors();
+  const chosen = chosenIdea(plan);
+  const confirmed = plan.status === 'confirmed' && chosen;
+  const waiting = plan.ideas.filter((i) => !i.myVote && new Date(i.startsAt).getTime() > Date.now()).length;
+  const line = confirmed
+    ? [formatWhen(chosen.startsAt), chosen.place].filter(Boolean).join(' · ')
+    : plan.ideas.length === 0
+      ? 'No ideas yet. Suggest one.'
+      : waiting
+        ? `${waiting} ${waiting === 1 ? 'idea needs' : 'ideas need'} your vote`
+        : `${plan.ideas.length} ${plan.ideas.length === 1 ? 'idea' : 'ideas'} · waiting to confirm`;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${confirmed ? `Plan confirmed: ${chosen.title}` : `Planning: ${plan.title}`}. ${line}`}
+      onPress={onPress}
+      testID="plan-banner"
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.sm,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        backgroundColor: confirmed ? c.primary : c.surface,
+        borderBottomWidth: 1,
+        borderBottomColor: c.border,
+        opacity: pressed ? 0.85 : 1,
+      })}
+    >
+      <Icon name="calendar" size={20} color={confirmed ? c.onPrimary : c.primaryText} />
+      <View style={{ flex: 1 }}>
+        <Text variant="caption" color={confirmed ? c.onPrimary : c.textSecondary} numberOfLines={1}>
+          {confirmed ? 'It’s a plan' : `Planning: ${plan.title}`}
+        </Text>
+        <Text variant="secondary" color={confirmed ? c.onPrimary : c.text} numberOfLines={1}>
+          {confirmed ? `${chosen.title} · ${line}` : line}
+        </Text>
+      </View>
+      <View style={{ transform: [{ rotate: '180deg' }] }}>
+        <Icon name="back" size={16} color={confirmed ? c.onPrimary : c.textSecondary} />
+      </View>
+    </Pressable>
   );
 }
 

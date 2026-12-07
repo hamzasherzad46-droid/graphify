@@ -106,6 +106,14 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   with byte ranges for Safari. Voice messages are delivered straight away like text (not held for
   review); a report keeps a copy for the moderator, and they're deleted when the match ends.
   There are no transcripts yet (that needs a speech-to-text provider).
+- **Plans (Planner Lite)**: in a chat, the menu → **Plan something** starts a plan with that
+  match. Either of you suggests ideas (what, optionally where, and a day and time; links aren't
+  allowed) and votes yes or no; once you've both said yes to one, either of you can confirm it.
+  The plan sits at the top of the chat for both of you and updates live. A confirmed plan has
+  **Add to calendar** (a calendar file), **Open in Maps** (a search for the place you wrote),
+  **Share with a friend** (who, what, when and where, for safety), **Change plans** and **Cancel**.
+  **You → Your plans** lists them. Nothing is booked or paid for, and the place isn't checked.
+  Plans end with the match, are kept with the messages in a report, and are in the data export.
 - **Safety**: reporting from a profile or a conversation (with block on by default), a blocked list
   with unblock, a safety page with UK emergency numbers, and privacy controls.
 - **Account**: edit profile, photos and preferences, download your data, sign out everywhere, and
@@ -148,11 +156,11 @@ need Xcode or Android Studio (or EAS) on a machine that has them.
 ### Not built yet
 
 Phone and Sign in with Apple/Google, push notifications, voice message transcripts, automated image scanning and hash matching, Stranger Chat, contact discovery for Mutuals, Premium widening of the discovery range, AI Best
-Friend, Premium, the Planner and bookings, the business dashboard and sponsored placements, and
+Friend, Premium, plan reminders, group outings, venue listings and bookings (Planner Lite is built: plans only), the business dashboard and sponsored placements, and
 company single sign-on for staff (it needs an identity provider such as Google Workspace or
 Microsoft Entra; staff use their UNDO account plus an authenticator app for now). These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need
 commercial agreements listed in [docs/05-partnerships.md](docs/05-partnerships.md). The capabilities
-endpoint reports all of them as `false`.
+endpoint reports all of them as `false` (its `planner` flag is `true`, for Planner Lite).
 
 ## Try it on your phone
 

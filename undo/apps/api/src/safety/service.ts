@@ -41,12 +41,15 @@ export interface EvidenceMessage {
   imageKey?: string;
   /** For a voice message: a copy of the recording under evidence/<reportId>/. */
   audioKey?: string;
+  /** A plan one of them started, or an idea one of them suggested (Planner Lite), written out as text. */
+  plan?: boolean;
 }
 
 /**
  * Copies what a moderator needs to review a report, before any block, unmatch or account
- * deletion removes the originals: the reported profile, their photos, and the last 200
- * messages between the two people (with copies of any photos and voice messages sent in them).
+ * deletion removes the originals: the reported profile, their photos, the last 200
+ * messages between the two people (with copies of any photos and voice messages sent in them),
+ * and the plans they made together, in time order.
  */
 export async function captureEvidence(
   db: Queryable,
@@ -100,6 +103,25 @@ export async function captureEvidence(
     }
     copied.push(item);
   }
+  // Plans hold free text too (plan names, ideas and places), so they're kept with the messages.
+  const plans = await db.query<{ id: string; sender_id: string | null; body: string; created_at: Date }>(
+    `select 'plan-' || o.id as id, o.creator_id as sender_id, 'Started a plan: ' || o.title as body, o.created_at
+       from outings o join matches mt on mt.id = o.match_id
+      where mt.user_low = least($1::uuid, $2::uuid) and mt.user_high = greatest($1::uuid, $2::uuid)
+     union all
+     select 'idea-' || op.id, op.proposed_by,
+            'Suggested: ' || op.title || coalesce(' · ' || op.place, '') || ' · ' ||
+              to_char(op.starts_at at time zone 'UTC', 'Dy DD Mon YYYY HH24:MI') || ' UTC',
+            op.created_at
+       from outing_options op join outings o on o.id = op.outing_id join matches mt on mt.id = o.match_id
+      where mt.user_low = least($1::uuid, $2::uuid) and mt.user_high = greatest($1::uuid, $2::uuid)
+      order by 4 desc limit 100`,
+    [reporterId, reportedId],
+  );
+  for (const pl of plans.rows) {
+    copied.push({ id: pl.id, senderId: pl.sender_id, body: pl.body, createdAt: pl.created_at.toISOString(), plan: true });
+  }
+  copied.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const p = profile.rows[0];
   return {
     snapshot: {

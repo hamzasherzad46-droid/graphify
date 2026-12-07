@@ -298,6 +298,34 @@ export const MessagesQuery = z.object({
 
 export const ReactionInput = z.object({ emoji: z.enum(REACTIONS).nullable() });
 
+// ---------------------------------------------------------------------------
+// Planner Lite: plans between two matched people
+// ---------------------------------------------------------------------------
+
+/** Ideas a plan can hold, and how far ahead one can be. */
+export const MAX_PLAN_IDEAS = 5;
+export const MAX_PLAN_DAYS_AHEAD = 180;
+
+export const PlanCreateInput = z.object({
+  title: z.string().trim().min(1, 'Give the plan a name').max(80, 'Keep it under 80 characters'),
+});
+
+export const PlanIdeaInput = z.object({
+  title: z.string().trim().min(1, 'Say what you’d do').max(80, 'Keep it under 80 characters'),
+  place: z
+    .string()
+    .trim()
+    .max(120, 'Keep the place under 120 characters')
+    .transform((v) => v || null)
+    .nullable()
+    .optional(),
+  startsAt: z.iso.datetime({ offset: true, message: 'Choose a day and time' }),
+});
+export type PlanIdeaInput = z.infer<typeof PlanIdeaInput>;
+
+export const PlanVoteInput = z.object({ vote: z.enum(['yes', 'no']).nullable() });
+export const PlanConfirmInput = z.object({ ideaId: uuid });
+
 export const ReadInput = z.object({ upToMessageId: z.string().regex(/^\d+$/) });
 
 export const BlockInput = z.object({ userId: uuid });

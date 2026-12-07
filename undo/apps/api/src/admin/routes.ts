@@ -19,6 +19,7 @@ import { emailIdentifierHash } from '../auth/routes';
 import { signMediaUrl } from '../media/signing';
 import { applyAccountAction, notifyAccountAction } from './actions';
 import { loadMessage, publishMessage } from '../messaging/routes';
+import { notifyMessage } from '../push/notify';
 import type { EvidenceMessage, EvidenceSnapshot } from '../safety/service';
 
 export interface ReportRow {
@@ -346,6 +347,9 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AppDeps, guards:
       );
       const row = await loadMessage(pool, req.params.messageId);
       if (row) await publishMessage(deps, 'message.updated', row, members.rows.map((m) => m.user_id));
+      // The photo reaches the recipient now, so this is when they hear about it.
+      const recipient = members.rows.find((m) => m.user_id !== decided.sender_id);
+      if (row && status === 'approved' && recipient) notifyMessage(deps, req.log, recipient.user_id, row);
       return { status };
     },
   );

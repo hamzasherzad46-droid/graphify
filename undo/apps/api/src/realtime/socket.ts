@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { REALTIME_AUTH_TIMEOUT_MS, REALTIME_PATH, type ClientEvent, type ServerEvent } from '@undo/shared';
@@ -29,6 +30,23 @@ export function registerRealtime(app: FastifyInstance, deps: AppDeps): void {
     let alive = true;
     let closed = false;
     const lastTyping = new Map<string, number>();
+    // Whether this window is on screen (the app says so); pushes aren't sent while one is.
+    const connectionId = randomUUID();
+    let visible = false;
+    let presenceWrittenAt = 0;
+    const writePresence = async (force: boolean) => {
+      if (!userId) return;
+      const now = Date.now();
+      if (!force && now - presenceWrittenAt < 20_000) return;
+      presenceWrittenAt = now;
+      await pool
+        .query(
+          `insert into realtime_presence (connection_id, user_id, visible, seen_at) values ($1, $2, $3, now())
+           on conflict (connection_id) do update set visible = excluded.visible, seen_at = now()`,
+          [connectionId, userId, visible],
+        )
+        .catch(() => undefined);
+    };
 
     const send = (event: ServerEvent) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(event));
@@ -51,6 +69,7 @@ export function registerRealtime(app: FastifyInstance, deps: AppDeps): void {
     }, HEARTBEAT_MS);
     socket.on('pong', () => {
       alive = true;
+      if (visible) void writePresence(false);
     });
 
     socket.on('close', () => {
@@ -58,6 +77,7 @@ export function registerRealtime(app: FastifyInstance, deps: AppDeps): void {
       clearTimeout(authTimer);
       clearInterval(heartbeat);
       if (unsubscribe) void unsubscribe();
+      if (userId) void pool.query(`delete from realtime_presence where connection_id = $1`, [connectionId]).catch(() => undefined);
     });
 
     limiter.hit('ws-connect', req.ip, 60, 60).catch(() => close(CLOSE_FORBIDDEN, 'rate limited'));
@@ -110,6 +130,14 @@ export function registerRealtime(app: FastifyInstance, deps: AppDeps): void {
 
       if (msg.type === 'ping') {
         send({ type: 'pong' });
+        return;
+      }
+      if (msg.type === 'presence' && typeof msg.visible === 'boolean') {
+        const changed = msg.visible !== visible;
+        visible = msg.visible;
+        await writePresence(changed);
+        // The window may have closed while the row was being written.
+        if (closed) await pool.query(`delete from realtime_presence where connection_id = $1`, [connectionId]).catch(() => undefined);
         return;
       }
       if (msg.type === 'typing' && typeof msg.conversationId === 'string') {

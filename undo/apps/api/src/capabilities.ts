@@ -22,6 +22,7 @@ export function capabilities(deps: AppDeps): CapabilitiesDto {
     media: { storage: deps.storage.kind, moderation: deps.config.photoModeration },
     demoAccountsLikeBack: deps.config.demoAccountsLikeBack,
     realtime: { websocketPath: REALTIME_PATH, pubsub: deps.pubsub.kind },
+    push: { web: true, vapidPublicKey: deps.config.push.keys.publicKey },
     features: {
       discovery: true,
       matching: true,

@@ -5,6 +5,8 @@ import { loadDotEnv } from './env';
 import { migrate } from './migrate';
 import { startDiscoveryRangeJob } from './discovery/range';
 import { startMediaPurgeJob } from './media/purge';
+import { startPlanReminderJob } from './planner/reminders';
+import { notificationsSettled } from './push/notify';
 
 async function main(): Promise<void> {
   loadDotEnv();
@@ -27,12 +29,16 @@ async function main(): Promise<void> {
   const app = await buildApp(deps);
   const stopRangeJob = startDiscoveryRangeJob(deps.pool, config, app.log);
   const stopPurgeJob = startMediaPurgeJob(deps.pool, deps.storage, app.log);
+  const stopReminderJob = startPlanReminderJob(deps, app.log);
 
   const shutdown = async (signal: string) => {
     app.log.info(`${signal} received, shutting down`);
     stopRangeJob();
     stopPurgeJob();
+    stopReminderJob();
     await app.close();
+    // Let notifications already on their way finish before the database pool closes.
+    await notificationsSettled();
     await deps.close();
     process.exit(0);
   };

@@ -71,6 +71,7 @@ export default function You() {
       </Section>
 
       <Section title="Privacy and safety">
+        <ListRow icon="bell" label="Notifications" detail="Messages, matches, plans and reminders" onPress={() => router.push('/settings/notifications')} />
         <ListRow icon="shield" label="Privacy" detail="Visibility, distance, read receipts, typing, activity" onPress={() => router.push('/settings/privacy')} />
         <ListRow icon="close" label="Blocked people" onPress={() => router.push('/settings/blocked')} />
         <ListRow icon="info" label="Safety and help" detail="Reporting, meeting safely, urgent help" onPress={() => router.push('/settings/safety')} />

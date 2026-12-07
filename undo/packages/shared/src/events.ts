@@ -5,6 +5,8 @@ import type { Reaction } from './schemas';
 export type ClientEvent =
   | { type: 'auth'; token: string }
   | { type: 'typing'; conversationId: string }
+  /** Whether this app window is on screen, so the server doesn't notify about what's being looked at. */
+  | { type: 'presence'; visible: boolean }
   | { type: 'ping' };
 
 /** Messages the server sends over the realtime WebSocket. */

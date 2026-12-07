@@ -21,6 +21,7 @@ import { loadPersonCards } from '../people';
 import { MAX_UPLOAD_BYTES, blurredPreview, processPhoto } from '../media/images';
 import { MAX_VOICE_UPLOAD_BYTES, processVoice } from '../media/audio';
 import { signMediaUrl } from '../media/signing';
+import { notifyMessage } from '../push/notify';
 
 export interface MessageRow {
   id: string;
@@ -274,6 +275,8 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
         return toMessageDto(existing.rows[0]!, auth.userId, sign);
       }
       await publishMessage(deps, 'message.created', row, [membership.otherId, auth.userId]);
+      // A photo waiting for review isn't delivered yet: its notification is sent on approval.
+      if (row.kind !== 'image' || row.image?.status === 'approved') notifyMessage(deps, req.log, membership.otherId, row);
       reply.code(201);
       return toMessageDto(row, auth.userId, sign);
     },
@@ -372,6 +375,8 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
         return toMessageDto(first.rows[0]!, auth.userId, sign);
       }
       await publishMessage(deps, 'message.created', row, [membership.otherId, auth.userId]);
+      // A photo waiting for review isn't delivered yet: its notification is sent on approval.
+      if (row.kind !== 'image' || row.image?.status === 'approved') notifyMessage(deps, req.log, membership.otherId, row);
       reply.code(201);
       return toMessageDto(row, auth.userId, sign);
     },
@@ -462,6 +467,8 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
         return toMessageDto((await byClientId())!, auth.userId, sign);
       }
       await publishMessage(deps, 'message.created', row, [membership.otherId, auth.userId]);
+      // A photo waiting for review isn't delivered yet: its notification is sent on approval.
+      if (row.kind !== 'image' || row.image?.status === 'approved') notifyMessage(deps, req.log, membership.otherId, row);
       reply.code(201);
       return toMessageDto(row, auth.userId, sign);
     },

@@ -6,6 +6,22 @@ import { HttpError } from './errors';
 const COOKIE = 'undo_preview';
 const THIRTY_DAYS = 30 * 24 * 60 * 60;
 
+/**
+ * Public files a browser fetches on its own, often without the cookie: the Home Screen manifest and
+ * icons, the notification icons and the service worker. They hold nothing private.
+ */
+const OPEN_PATHS = new Set([
+  '/health',
+  '/_preview',
+  '/manifest.webmanifest',
+  '/sw.js',
+  '/favicon.ico',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/apple-touch-icon.png',
+  '/badge-96.png',
+]);
+
 function digest(value: string): Buffer {
   return createHash('sha256').update(value).digest();
 }
@@ -90,7 +106,7 @@ export function registerPreviewGate(app: FastifyInstance, deps: AppDeps): void {
   app.addHook('onRequest', async (req, reply) => {
     reply.header('x-robots-tag', 'noindex, nofollow');
     const path = req.url.split('?')[0]!;
-    if (path === '/health' || path === '/_preview' || hasAccess(req)) return;
+    if (OPEN_PATHS.has(path) || hasAccess(req)) return;
     if (path.startsWith('/v1/')) {
       return reply.code(403).send({
         error: { code: 'preview_locked', message: 'This test copy needs its password. Reload the page to enter it.' },

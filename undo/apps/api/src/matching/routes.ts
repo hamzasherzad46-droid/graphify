@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { SwipeInput, type MatchDto, type SwipeResultDto } from '@undo/shared';
 import type { AppDeps } from '../context';
+import { displayNameOf, inBackground, matchNotice, notify } from '../push/notify';
 import { withTransaction, type Queryable } from '../db';
 import { HttpError, notFound } from '../errors';
 import { isUuid, parse } from '../lib/validate';
@@ -169,6 +170,13 @@ export function registerMatchingRoutes(app: FastifyInstance, deps: AppDeps, guar
     const theirs = await matchDtoFor(pool, deps, targetId, created.match);
     if (theirs) await pubsub.publish(targetId, { kind: 'event', event: { type: 'match.created', match: theirs } });
     if (mine) await pubsub.publish(auth.userId, { kind: 'event', event: { type: 'match.created', match: mine } });
+    // The person who liked first may not be in the app: tell them on their devices.
+    const conversationId = created.match.conversationId;
+    inBackground(
+      async () => notify(deps, targetId, matchNotice(conversationId, await displayNameOf(deps, auth.userId))),
+      req.log,
+      'Match notification failed',
+    );
     return { matched: true, match: mine };
   });
 

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { REALTIME_PATH, type ServerEvent } from '@undo/shared';
 import { API_URL } from './config';
@@ -7,6 +7,12 @@ import { applyPlan, keys, replaceMessage, setOtherLastRead, setReaction, upsertM
 import { useSession } from './session';
 
 type Listener = (event: ServerEvent) => void;
+
+/** Whether UNDO is on screen right now (the server holds back notifications while it is). */
+function onScreen(): boolean {
+  if (Platform.OS === 'web') return globalThis.document?.visibilityState !== 'hidden';
+  return AppState.currentState === 'active';
+}
 
 interface RealtimeApi {
   connected: boolean;
@@ -37,6 +43,12 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     let stopped = false;
     let retry = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    // Only after `ready`: until then the server takes nothing but the auth message.
+    let ready = false;
+    const sendPresence = () => {
+      const ws = socketRef.current;
+      if (ready && ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'presence', visible: onScreen() }));
+    };
 
     const handle = (event: ServerEvent) => {
       switch (event.type) {
@@ -82,6 +94,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       if (stopped) return;
       const ws = new WebSocket(`${API_URL.replace(/^http/, 'ws')}${REALTIME_PATH}`);
       socketRef.current = ws;
+      ready = false;
       ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', token }));
       ws.onmessage = (msg) => {
         let event: ServerEvent;
@@ -92,7 +105,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         }
         if (event.type === 'ready') {
           retry = 0;
+          ready = true;
           setConnected(true);
+          sendPresence();
           // Catch up on anything missed while disconnected.
           void qc.invalidateQueries({ queryKey: keys.conversations });
           void qc.invalidateQueries({ queryKey: ['messages'] });
@@ -105,7 +120,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       };
       ws.onclose = (e) => {
         setConnected(false);
-        if (socketRef.current === ws) socketRef.current = null;
+        if (socketRef.current === ws) {
+          socketRef.current = null;
+          ready = false;
+        }
         if (stopped || e.code === 4401 || e.code === 4403) return;
         const delay = Math.min(30_000, 1000 * 2 ** retry);
         retry += 1;
@@ -120,12 +138,17 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         retry = 0;
         connect();
       }
+      sendPresence();
     });
+    // In a browser, switching tabs or locking the phone hides the page without changing AppState everywhere.
+    const doc = Platform.OS === 'web' ? globalThis.document : undefined;
+    doc?.addEventListener('visibilitychange', sendPresence);
 
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
       sub.remove();
+      doc?.removeEventListener('visibilitychange', sendPresence);
       socketRef.current?.close();
       socketRef.current = null;
       setConnected(false);

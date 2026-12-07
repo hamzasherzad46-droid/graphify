@@ -1,5 +1,6 @@
 import { hkdfSync } from 'node:crypto';
 import { z } from 'zod';
+import { deriveVapidPrivateKey, isValidPrivateScalar, vapidKeysFrom, type VapidKeys } from './push/webpush';
 
 export type Environment = 'development' | 'test' | 'production';
 
@@ -37,6 +38,13 @@ export interface Config {
    * needs a dedicated blind-index key and the reference of counsel's review and the DPIA update.
    */
   sensitive: { enabled: boolean; indexKey: Buffer; dedicatedKey: boolean; signoff: string | null };
+  /**
+   * Web Push. The VAPID key is WEB_PUSH_VAPID_PRIVATE_KEY, or derived from APP_SECRET when unset.
+   * After a key change, old subscriptions are refused by the push services and dropped, and each
+   * browser subscribes again with the new key the next time UNDO is opened there.
+   * `allowLocalEndpoints` lets a local test stand in for a push service; production refuses it.
+   */
+  push: { keys: VapidKeys; subject: string; dedicatedKey: boolean; allowLocalEndpoints: boolean };
   termsVersion: string;
   privacyVersion: string;
   trustProxy: boolean;
@@ -102,6 +110,18 @@ const EnvSchema = z.object({
     .optional()
     .refine((v) => v === undefined || decodeKey(v) !== null, 'SENSITIVE_INDEX_KEY must be at least 32 random bytes, as hex or base64'),
   SENSITIVE_FILTERS_SIGNOFF: z.string().min(3).optional(),
+  WEB_PUSH_VAPID_PRIVATE_KEY: z
+    .string()
+    .optional()
+    .refine(
+      (v) => v === undefined || isValidPrivateScalar(Buffer.from(v.trim(), 'base64url')),
+      'WEB_PUSH_VAPID_PRIVATE_KEY must be a P-256 private key: 32 bytes, base64url',
+    ),
+  WEB_PUSH_SUBJECT: z
+    .string()
+    .optional()
+    .refine((v) => v === undefined || /^(mailto:\S+@\S+|https:\/\/\S+)$/.test(v), 'WEB_PUSH_SUBJECT must be a mailto: or https: address'),
+  WEB_PUSH_ALLOW_LOCAL_ENDPOINTS: booleanString.default(false),
   TERMS_VERSION: z.string().default('2026-12-01'),
   PRIVACY_VERSION: z.string().default('2026-12-01'),
   TRUST_PROXY: booleanString.default(false),
@@ -165,6 +185,9 @@ export function productionProblems(config: Config): string[] {
   if (!config.publicApiUrl.startsWith('https://')) {
     problems.push('PUBLIC_API_URL must use https in production.');
   }
+  if (config.push.allowLocalEndpoints) {
+    problems.push('WEB_PUSH_ALLOW_LOCAL_ENDPOINTS=true lets the server send to local addresses. It is for local testing only.');
+  }
   return problems;
 }
 
@@ -194,6 +217,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     DISCOVERY_RANGE_FAIRNESS_REVIEW: present(env.DISCOVERY_RANGE_FAIRNESS_REVIEW),
     SENSITIVE_INDEX_KEY: present(env.SENSITIVE_INDEX_KEY),
     SENSITIVE_FILTERS_SIGNOFF: present(env.SENSITIVE_FILTERS_SIGNOFF),
+    WEB_PUSH_VAPID_PRIVATE_KEY: present(env.WEB_PUSH_VAPID_PRIVATE_KEY),
+    WEB_PUSH_SUBJECT: present(env.WEB_PUSH_SUBJECT),
   });
   if (!parsed.success) {
     throw new ConfigError(parsed.error.issues.map((i) => `${i.path.join('.') || 'env'}: ${i.message}`));
@@ -235,6 +260,15 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       indexKey: e.SENSITIVE_INDEX_KEY ? decodeKey(e.SENSITIVE_INDEX_KEY)! : developmentIndexKey(e.APP_SECRET),
       dedicatedKey: e.SENSITIVE_INDEX_KEY !== undefined,
       signoff: e.SENSITIVE_FILTERS_SIGNOFF ?? null,
+    },
+    push: {
+      keys: vapidKeysFrom(
+        e.WEB_PUSH_VAPID_PRIVATE_KEY ? Buffer.from(e.WEB_PUSH_VAPID_PRIVATE_KEY.trim(), 'base64url') : deriveVapidPrivateKey(e.APP_SECRET),
+      ),
+      // Push services may use this to reach the operator. The service's own https address works.
+      subject: e.WEB_PUSH_SUBJECT ?? (e.PUBLIC_API_URL.startsWith('https://') ? e.PUBLIC_API_URL.replace(/\/+$/, '') : 'mailto:push@localhost'),
+      dedicatedKey: e.WEB_PUSH_VAPID_PRIVATE_KEY !== undefined,
+      allowLocalEndpoints: e.WEB_PUSH_ALLOW_LOCAL_ENDPOINTS,
     },
     termsVersion: e.TERMS_VERSION,
     privacyVersion: e.PRIVACY_VERSION,

@@ -255,7 +255,11 @@ create table companion_usage (
   primary key (user_id, day)
 );
 
--- Push and in-app notifications
+-- Push and in-app notifications.
+-- Built so far (migration 0010, web push): push_subscriptions (the browser's push service address
+-- and keys, tied to the signed-in session, so signing out stops it), notification_settings (one row:
+-- messages, matches, plans, previews) and realtime_presence (which app windows are on screen, so
+-- nothing is sent while one is). Native push tokens and per-kind email wait for the store builds.
 create table push_tokens (
   token        text primary key,
   user_id      uuid not null references users(id) on delete cascade,

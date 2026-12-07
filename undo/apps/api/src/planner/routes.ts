@@ -15,6 +15,7 @@ import { badRequest, conflict, forbidden, HttpError, notFound } from '../errors'
 import { containsLink, isUuid, parse } from '../lib/validate';
 import { authOf, type Guards } from '../auth/guards';
 import { buildIcs, signCalendarUrl, verifyCalendarSignature } from './calendar';
+import { notifyLater, planNotice, type PlanChange } from '../push/notify';
 
 /** A confirmed plan counts as current until six hours after it starts. */
 const PAST_AFTER_MS = 6 * 3600 * 1000;
@@ -116,6 +117,19 @@ export function registerPlannerRoutes(app: FastifyInstance, deps: AppDeps, guard
     return r;
   }
 
+  /** Tells the other person about a change on their devices (if they want plan notifications). */
+  function notifyOther(
+    r: PlanRow,
+    actorId: string,
+    change: PlanChange,
+    log: { error: (obj: unknown, msg: string) => void },
+    ideaTitle?: string,
+  ): void {
+    const otherId = r.user_low === actorId ? r.user_high : r.user_low;
+    const actorName = r.user_low === actorId ? r.low_name : r.high_name;
+    notifyLater(deps, log, otherId, planNotice(r.id, change, actorName, r.title, ideaTitle));
+  }
+
   /** Both people get their own view of the plan as it is now. */
   async function publish(planId: string): Promise<PlanRow> {
     const r = (await loadPlan(pool, planId))!;
@@ -186,6 +200,7 @@ export function registerPlannerRoutes(app: FastifyInstance, deps: AppDeps, guard
       return ins.rows[0]!.id;
     });
     const r = await publish(planId);
+    notifyOther(r, auth.userId, 'started', req.log);
     reply.code(201);
     return toDto(r, auth.userId, deps);
   });
@@ -239,6 +254,7 @@ export function registerPlannerRoutes(app: FastifyInstance, deps: AppDeps, guard
       await db.query(`update outings set updated_at = now() where id = $1`, [req.params.id]);
     });
     const r = await publish(req.params.id);
+    notifyOther(r, auth.userId, 'idea', req.log, input.title);
     reply.code(201);
     return toDto(r, auth.userId, deps);
   });
@@ -303,11 +319,15 @@ export function registerPlannerRoutes(app: FastifyInstance, deps: AppDeps, guard
       if (idea.yes < 2) throw conflict('needs_both_yes', 'You both need to say yes to this idea first.');
       if (idea.starts_at.getTime() <= Date.now()) throw conflict('idea_past', 'That time has passed. Suggest a new one.');
       await db.query(
-        `update outings set status = 'confirmed', chosen_option_id = $2, confirmed_at = now(), updated_at = now() where id = $1`,
+        `update outings set status = 'confirmed', chosen_option_id = $2, confirmed_at = now(), updated_at = now(),
+                reminder_sent_at = null
+          where id = $1`,
         [req.params.id, ideaId],
       );
     });
-    return toDto(await publish(req.params.id), auth.userId, deps);
+    const r = await publish(req.params.id);
+    notifyOther(r, auth.userId, 'confirmed', req.log, r.ideas.find((i) => i.id === ideaId)?.title);
+    return toDto(r, auth.userId, deps);
   });
 
   // Back to planning: the ideas and votes stay, nothing is chosen.
@@ -316,12 +336,15 @@ export function registerPlannerRoutes(app: FastifyInstance, deps: AppDeps, guard
     const r = await requirePlan(pool, req.params.id, auth.userId);
     requireOtherActive(r, auth.userId);
     const { rowCount } = await pool.query(
-      `update outings o set status = 'planning', chosen_option_id = null, confirmed_at = null, updated_at = now()
+      `update outings o set status = 'planning', chosen_option_id = null, confirmed_at = null, updated_at = now(),
+              reminder_sent_at = null
         where o.id = $1 and o.status = 'confirmed' and ${CURRENT}`,
       [r.id],
     );
     if (!rowCount) throw conflict('plan_not_confirmed', 'Only a confirmed plan that hasn’t happened yet can be changed.');
-    return toDto(await publish(r.id), auth.userId, deps);
+    const updated = await publish(r.id);
+    notifyOther(updated, auth.userId, 'reopened', req.log);
+    return toDto(updated, auth.userId, deps);
   });
 
   app.post<{ Params: { id: string } }>('/v1/plans/:id/cancel', { preHandler: guards.member }, async (req) => {
@@ -332,7 +355,9 @@ export function registerPlannerRoutes(app: FastifyInstance, deps: AppDeps, guard
       [r.id],
     );
     if (!rowCount) throw conflict('plan_not_current', 'This plan has already ended.');
-    return toDto(await publish(r.id), auth.userId, deps);
+    const updated = await publish(r.id);
+    notifyOther(updated, auth.userId, 'cancelled', req.log);
+    return toDto(updated, auth.userId, deps);
   });
 
   // The calendar file for a confirmed plan. Opened from a signed link, without the app's sign-in.

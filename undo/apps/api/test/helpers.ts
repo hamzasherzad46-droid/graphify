@@ -16,6 +16,8 @@ import { ConsoleMailer, MemoryMailer } from '../src/mail';
 import { DatabaseStorage, LocalDiskStorage } from '../src/media/storage';
 import { migrate } from '../src/migrate';
 import { MemoryPubSub } from '../src/realtime/pubsub';
+import { MemoryPushSender } from '../src/push/sender';
+import { deriveVapidPrivateKey, vapidKeysFrom } from '../src/push/webpush';
 import { MemoryRateLimiter } from '../src/rate-limit';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres@127.0.0.1:5432/postgres';
@@ -25,6 +27,7 @@ export interface TestContext {
   deps: AppDeps;
   mailer: MemoryMailer;
   pubsub: MemoryPubSub;
+  push: MemoryPushSender;
   pool: pg.Pool;
   baseUrl: string;
   close(): Promise<void>;
@@ -52,6 +55,12 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     wheel: { dailyFreeSpins: 3, timeZone: 'Europe/London' },
     discoveryRange: { enabled: false, minPopulation: 100, fairnessReview: null },
     sensitive: { enabled: false, indexKey: Buffer.alloc(32, 7), dedicatedKey: true, signoff: null },
+    push: {
+      keys: vapidKeysFrom(deriveVapidPrivateKey('test-secret-that-is-definitely-longer-than-32-chars')),
+      subject: 'mailto:push@example.com',
+      dedicatedKey: false,
+      allowLocalEndpoints: false,
+    },
     termsVersion: 'test',
     privacyVersion: 'test',
     trustProxy: false,
@@ -86,7 +95,8 @@ export async function createTestContext(overrides: Partial<Config> = {}, options
   const limiter = new MemoryRateLimiter(config.rateLimitScale);
   const storage = config.media.storage === 'database' ? new DatabaseStorage(pool) : new LocalDiskStorage(mediaDir);
   const appMailer = options.consoleMail ? new ConsoleMailer(() => undefined) : mailer;
-  const deps: AppDeps = { config, pool, mailer: appMailer, pubsub, limiter, storage };
+  const push = new MemoryPushSender();
+  const deps: AppDeps = { config, pool, mailer: appMailer, pubsub, limiter, storage, push };
   const app = await buildApp(deps, { logger: false });
   await app.listen({ host: '127.0.0.1', port: 0 });
   const port = (app.server.address() as AddressInfo).port;
@@ -96,6 +106,7 @@ export async function createTestContext(overrides: Partial<Config> = {}, options
     deps,
     mailer,
     pubsub,
+    push,
     pool,
     baseUrl: `http://127.0.0.1:${port}`,
     async close() {

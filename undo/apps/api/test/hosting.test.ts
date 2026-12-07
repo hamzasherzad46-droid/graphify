@@ -60,6 +60,17 @@ describe('preview password', () => {
     expect(api.json()).toMatchObject({ error: { code: 'preview_locked' } });
 
     expect((await t.app.inject({ method: 'GET', url: '/health' })).statusCode).toBe(200);
+
+    // Browsers fetch the Home Screen manifest, icons and service worker without the cookie; they
+    // stay reachable (404 here only because this test serves no web app). Nothing else does.
+    for (const url of ['/manifest.webmanifest', '/sw.js', '/icon-192.png', '/apple-touch-icon.png', '/badge-96.png']) {
+      const res = await t.app.inject({ method: 'GET', url });
+      expect(res.statusCode, url).toBe(404);
+      expect(res.body).not.toContain('name="password"');
+    }
+    for (const url of ['/sw.js/x', '/icon-192.png.map', '/assets/icon.png']) {
+      expect((await t.app.inject({ method: 'GET', url })).statusCode, url).toBe(403);
+    }
   });
 
   it('refuses a wrong password and lets the right one in with a cookie', async () => {
@@ -112,6 +123,8 @@ describe('serving the web app', () => {
     await writeFile(join(dir, '_expo/static/js/web/entry-abc123.js'), bundle);
     await mkdir(join(dir, 'assets/sounds'), { recursive: true });
     await writeFile(join(dir, 'assets/sounds/tick.wav'), sound);
+    await writeFile(join(dir, 'sw.js'), "self.addEventListener('push', () => {});");
+    await writeFile(join(dir, 'manifest.webmanifest'), '{"name":"UNDO","display":"standalone"}');
     t = await createTestContext({ webAppDir: dir });
   });
   afterAll(async () => {
@@ -127,6 +140,17 @@ describe('serving the web app', () => {
       expect(res.headers['cache-control']).toBe('no-cache');
       expect(res.body).toContain('<div id="root">');
     }
+  });
+
+  it('serves the service worker uncached, so a new copy is picked up, and the manifest with its own type', async () => {
+    const sw = await t.app.inject({ method: 'GET', url: '/sw.js' });
+    expect(sw.statusCode).toBe(200);
+    expect(sw.headers['content-type']).toMatch(/^text\/javascript/);
+    expect(sw.headers['cache-control']).toBe('no-cache');
+    const manifest = await t.app.inject({ method: 'GET', url: '/manifest.webmanifest' });
+    expect(manifest.statusCode).toBe(200);
+    expect(manifest.headers['content-type']).toMatch(/^application\/manifest\+json/);
+    expect(manifest.headers['cache-control']).toBe('no-cache');
   });
 
   it('serves hashed bundles compressed and cached for good', async () => {

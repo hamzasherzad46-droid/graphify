@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
@@ -10,6 +10,7 @@ import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from '@ex
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 import { SessionProvider, useSession } from '../lib/session';
 import { RealtimeProvider } from '../lib/realtime';
+import { onNotificationOpen, registerServiceWorker, syncPush } from '../lib/push';
 import { Button, Text } from '../ui/components';
 import { Symbol } from '../ui/icons';
 import { spacing, useColors } from '../ui/theme';
@@ -54,6 +55,17 @@ function AppNavigator() {
   useEffect(() => {
     if (session.status !== 'loading' || session.startupError) void SplashScreen.hideAsync().catch(() => undefined);
   }, [session.status, session.startupError]);
+
+  // Web: the service worker shows notifications; tapping one while UNDO is open moves to its screen.
+  useEffect(() => {
+    void registerServiceWorker()?.catch(() => undefined);
+    return onNotificationOpen((path) => router.push(path));
+  }, []);
+  const pushUserId = session.status === 'signed_in' && session.me?.nextStep === 'done' ? session.me.user.id : null;
+  const vapidKey = session.capabilities?.push?.web ? session.capabilities.push.vapidPublicKey : null;
+  useEffect(() => {
+    if (pushUserId && vapidKey) void syncPush(vapidKey, pushUserId).catch(() => undefined);
+  }, [pushUserId, vapidKey]);
 
   if (session.startupError) {
     return (

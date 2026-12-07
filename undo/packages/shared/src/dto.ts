@@ -296,6 +296,8 @@ export interface CapabilitiesDto {
   /** Development only: seeded demo accounts like back anyone who likes them and accept connection requests. */
   demoAccountsLikeBack: boolean;
   realtime: { websocketPath: string; pubsub: 'memory' | 'redis' };
+  /** Web Push: the key a browser subscribes with (the server's VAPID public key). */
+  push: { web: boolean; vapidPublicKey: string };
   features: {
     discovery: boolean;
     matching: boolean;
@@ -529,4 +531,20 @@ export interface StaffMemberDto {
   role: 'moderator' | 'admin';
   twoStepSetUp: boolean;
   since: string;
+}
+
+/** What a person is notified about. `devices` counts their signed-in devices with notifications on. */
+export interface NotificationSettingsDto {
+  messages: boolean;
+  matches: boolean;
+  plans: boolean;
+  /** Show who it's from and what it says (off by default). */
+  previews: boolean;
+  devices: number;
+}
+
+/** What the push services said to a test notification. */
+export interface PushTestResultDto {
+  sent: number;
+  failed: number;
 }

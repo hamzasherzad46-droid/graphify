@@ -114,6 +114,18 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   **Share with a friend** (who, what, when and where, for safety), **Change plans** and **Cancel**.
   **You → Your plans** lists them. Nothing is booked or paid for, and the place isn't checked.
   Plans end with the match, are kept with the messages in a report, and are in the data export.
+  With notifications on, both of you get a reminder 2 hours before a confirmed plan.
+- **Notifications** (web app): **You → Notifications** turns them on for the device you're on and
+  sends a test. They cover new messages, matches (sent to the person who liked first; the other
+  sees the match on screen) and plans (started, a new idea, confirmed, changed or cancelled), plus
+  the plan reminder. Each kind can be switched off. They're discreet by default ("You have a new
+  message"); **Show names and messages** adds who and what. Nothing is sent while UNDO is open on
+  one of your screens, except plan reminders, and signing out of a device turns its notifications
+  off. They work in Chrome (including on Android), Edge, Firefox and Safari on a Mac, and on iPhone
+  and iPad (iOS 16.4 or later) once UNDO is added to the Home Screen from Safari's Share menu. The
+  iPhone and Android apps will need their store versions for notifications. The server only sends
+  to the browsers' own push services (Google, Mozilla, Apple, Microsoft), encrypted so that they
+  can't read what's inside.
 - **Safety**: reporting from a profile or a conversation (with block on by default), a blocked list
   with unblock, a safety page with UK emergency numbers, and privacy controls.
 - **Account**: edit profile, photos and preferences, download your data, sign out everywhere, and
@@ -155,12 +167,13 @@ need Xcode or Android Studio (or EAS) on a machine that has them.
 
 ### Not built yet
 
-Phone and Sign in with Apple/Google, push notifications, voice message transcripts, automated image scanning and hash matching, Stranger Chat, contact discovery for Mutuals, Premium widening of the discovery range, AI Best
-Friend, Premium, plan reminders, group outings, venue listings and bookings (Planner Lite is built: plans only), the business dashboard and sponsored placements, and
+Phone and Sign in with Apple/Google, notifications in the iPhone and Android apps (web notifications are built), voice message transcripts, automated image scanning and hash matching, Stranger Chat, contact discovery for Mutuals, Premium widening of the discovery range, AI Best
+Friend, Premium, group outings, venue listings and bookings (Planner Lite is built: plans only), the business dashboard and sponsored placements, and
 company single sign-on for staff (it needs an identity provider such as Google Workspace or
 Microsoft Entra; staff use their UNDO account plus an authenticator app for now). These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need
 commercial agreements listed in [docs/05-partnerships.md](docs/05-partnerships.md). The capabilities
-endpoint reports all of them as `false` (its `planner` flag is `true`, for Planner Lite).
+endpoint reports all of them as `false` (its `planner` flag is `true`, for Planner Lite, and
+`push.web` is `true`, with the key browsers subscribe with).
 
 ## Try it on your phone
 

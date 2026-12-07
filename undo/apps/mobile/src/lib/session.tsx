@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { CapabilitiesDto, MeDto, SessionDto } from '@undo/shared';
 import { get, post, setApiToken, setUnauthorizedHandler } from './api';
 import { tokenStore } from './token-store';
+import { forgetPushOnThisDevice } from './push';
 
 interface SessionState {
   status: 'loading' | 'signed_out' | 'signed_in';
@@ -35,6 +36,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
 
   const clearLocal = useCallback(async () => {
+    // Signed out (here or by the server): this browser stops getting this account's notifications.
+    await forgetPushOnThisDevice({ server: false }).catch(() => undefined);
     setApiToken(null);
     await tokenStore.clear();
     queryClient.clear();
@@ -92,6 +95,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       async signOut(options) {
         if (!options?.skipServer) {
+          await forgetPushOnThisDevice({ server: true }).catch(() => undefined);
           await post(options?.everywhere ? '/v1/auth/logout-all' : '/v1/auth/logout').catch(() => undefined);
         }
         await clearLocal();

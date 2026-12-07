@@ -92,6 +92,15 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guard
             : m,
       ),
       reactions: await q(`select message_id::text, emoji, created_at from message_reactions where user_id = $1`),
+      // Notifications: your choices, and which push service each device uses (its address and
+      // keys are left out: they only work for sending to that device).
+      notificationSettings: (
+        await q(`select messages, matches, plans, previews, updated_at from notification_settings where user_id = $1`)
+      )[0] ?? { messages: true, matches: true, plans: true, previews: false, note: 'Defaults: never changed.' },
+      notificationDevices: await q(
+        `select split_part(split_part(endpoint, '://', 2), '/', 1) as push_service, user_agent, created_at, last_success_at
+           from push_subscriptions where user_id = $1 order by created_at`,
+      ),
       // Planner Lite: plans you started, ideas you suggested and how you voted.
       plansStarted: await q(
         `select o.id, o.match_id, o.title, o.status, o.created_at, o.confirmed_at, o.cancelled_at

@@ -1,5 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { createECDH, randomBytes, randomUUID } from 'node:crypto';
 import sharp from 'sharp';
+import { decryptPayload } from '../src/push/webpush';
+import { notificationsSettled } from '../src/push/notify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type {
   ApiErrorBody,
@@ -327,5 +329,38 @@ describe('chat photo moderation', () => {
   it('rejects malformed message IDs', async () => {
     expect((await decide('abc', { decision: 'approve' })).statusCode).toBe(404);
     expect((await decide('999999999', { decision: 'approve' })).statusCode).toBe(404);
+  });
+
+  it('notifies the recipient only once the photo is approved', async () => {
+    const { a, b, conversationId } = await matchedPair(manual);
+    await say(manual, b, conversationId, 'hi');
+    const ua = createECDH('prime256v1');
+    ua.generateKeys();
+    const secret = randomBytes(16);
+    const endpoint = `https://fcm.googleapis.com/fcm/send/${randomUUID()}`;
+    const sub = await manual.app.inject({
+      method: 'POST',
+      url: '/v1/push/subscriptions',
+      headers: auth(b.token),
+      payload: { endpoint, keys: { p256dh: ua.getPublicKey().toString('base64url'), auth: secret.toString('base64url') } },
+    });
+    expect(sub.statusCode).toBe(204);
+    const toBen = () => manual.push.sent.filter((r) => r.endpoint === endpoint);
+
+    const sent = json<MessageDto>(await sendPhoto(manual, a, conversationId));
+    await notificationsSettled();
+    expect(toBen()).toHaveLength(0);
+    expect((await decide(sent.id, { decision: 'approve' })).statusCode).toBe(200);
+    await expect.poll(() => toBen().length).toBe(1);
+    expect(JSON.parse(decryptPayload(toBen()[0]!.body, ua.getPrivateKey(), secret).toString())).toMatchObject({
+      body: 'You have a new message',
+      url: `/chat/${conversationId}`,
+    });
+
+    // A rejected photo never reaches them, so they aren't told about it.
+    const second = json<MessageDto>(await sendPhoto(manual, a, conversationId));
+    await decide(second.id, { decision: 'reject', reason: 'nudity' });
+    await notificationsSettled();
+    expect(toBen()).toHaveLength(1);
   });
 });

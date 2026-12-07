@@ -12,6 +12,7 @@ export const keys = {
   plan: (planId: string) => ['plan', planId] as const,
   /** The plan shown at the top of a chat: one being planned, or confirmed and still to come. */
   chatPlan: (conversationId: string) => ['chat-plan', conversationId] as const,
+  notificationSettings: ['notification-settings'] as const,
 };
 
 /** Puts a plan the server sent (in a response or a live update) everywhere it's shown. */

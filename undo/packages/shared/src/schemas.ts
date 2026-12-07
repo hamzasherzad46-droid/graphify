@@ -326,6 +326,25 @@ export type PlanIdeaInput = z.infer<typeof PlanIdeaInput>;
 export const PlanVoteInput = z.object({ vote: z.enum(['yes', 'no']).nullable() });
 export const PlanConfirmInput = z.object({ ideaId: uuid });
 
+/** A browser's PushSubscription, as PushSubscription.toJSON() gives it. */
+export const PushSubscriptionInput = z.object({
+  endpoint: z.string().min(10).max(1024),
+  keys: z.object({
+    p256dh: z.string().min(80).max(100),
+    auth: z.string().min(16).max(32),
+  }),
+});
+export const PushUnsubscribeInput = z.object({ endpoint: z.string().min(10).max(1024) });
+
+export const NotificationSettingsInput = z
+  .object({
+    messages: z.boolean().optional(),
+    matches: z.boolean().optional(),
+    plans: z.boolean().optional(),
+    previews: z.boolean().optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), 'Nothing to change');
+
 export const ReadInput = z.object({ upToMessageId: z.string().regex(/^\d+$/) });
 
 export const BlockInput = z.object({ userId: uuid });

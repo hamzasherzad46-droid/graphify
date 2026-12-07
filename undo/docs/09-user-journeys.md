@@ -65,6 +65,10 @@ pending moderation (not shown to others).
 2. Conversation: messages appear in real time; typing indicator and read receipts if both users have
    them on; long-press to react; message failed → tap to retry (idempotent).
 3. Menu: view profile, unmatch, block, report.
+4. Notifications (built for the web app): **You → Notifications → Turn on notifications** → the
+   browser asks → **Send a test notification**. New messages then arrive as "You have a new
+   message" (or the name and text, if **Show names and messages** is on) while UNDO isn't on screen;
+   tapping one opens the chat.
 
 ## J6. Block, report, unmatch (P1)
 

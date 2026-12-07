@@ -6,6 +6,7 @@ import { ConsoleMailer, SmtpMailer } from './mail';
 import { createStorage } from './media/storage';
 import { MemoryPubSub, RedisPubSub } from './realtime/pubsub';
 import { MemoryRateLimiter, RedisRateLimiter } from './rate-limit';
+import { HttpPushSender } from './push/sender';
 
 export interface RuntimeDeps extends AppDeps {
   close(): Promise<void>;
@@ -19,6 +20,7 @@ export function createDeps(config: Config): RuntimeDeps {
       ? new SmtpMailer(config.mail.smtpUrl, config.mail.from)
       : new ConsoleMailer();
   const storage = createStorage(config, pool);
+  const push = new HttpPushSender();
 
   if (config.redisUrl) {
     const publisher = new Redis(config.redisUrl, { lazyConnect: false, maxRetriesPerRequest: 3 });
@@ -32,6 +34,7 @@ export function createDeps(config: Config): RuntimeDeps {
       storage,
       pubsub,
       limiter,
+      push,
       async close() {
         await pubsub.close();
         subscriber.disconnect();
@@ -50,6 +53,7 @@ export function createDeps(config: Config): RuntimeDeps {
     storage,
     pubsub,
     limiter,
+    push,
     async close() {
       await pubsub.close();
       await limiter.close();

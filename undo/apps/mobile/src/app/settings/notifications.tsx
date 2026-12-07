@@ -89,14 +89,21 @@ export default function Notifications() {
         await syncPush(vapidKey, me.user.id, true);
         res = await post<PushTestResultDto>('/v1/push/test');
       }
-      setResult(
-        res.sent > 0
-          ? { tone: 'success', text: 'Sent. It should appear in a few seconds. If it doesn’t, check that your phone allows notifications from your browser.' }
-          : {
-              tone: 'warning',
-              text: 'Your browser’s notification service didn’t accept it. Turn notifications off and on again, then send another test.',
-            },
-      );
+      if (res.sent > 0) {
+        setResult({
+          tone: 'success',
+          text: 'Sent. It should appear in a few seconds. If it doesn’t, check that your phone allows notifications from your browser.',
+        });
+      } else {
+        // The address is no good (the server may already have dropped it): start again from off, so
+        // turning on gets a fresh one from the browser.
+        await turnOffPush();
+        void qc.invalidateQueries({ queryKey: keys.notificationSettings });
+        setResult({
+          tone: 'warning',
+          text: 'Your browser’s notification service didn’t accept it, so notifications are off on this device for now. Turn them on again, then send another test.',
+        });
+      }
     } catch (err) {
       setError(errorMessage(err));
     } finally {

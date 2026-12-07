@@ -220,6 +220,11 @@ create table webhook_events (
 );
 
 -- AI Best Friend (content encrypted at application level with per-user data keys)
+-- As built (migration 0011): message ids are uuids with a separate `seq` for order; replies have a
+-- status (pending while written, failed if they couldn't be); `flags` are 'crisis',
+-- 'break_reminder' and 'refused'; `client_id` makes a repeated send safe; memories record whether
+-- the AI noted them or the person added them; settings record when the person confirmed it is an
+-- AI (`disclosed_at`) and have no defaults (the app sends every choice).
 create table companion_settings (
   user_id         uuid primary key references users(id) on delete cascade,
   nickname        text not null default 'Best Friend',

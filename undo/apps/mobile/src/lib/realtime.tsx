@@ -3,7 +3,7 @@ import { AppState, Platform } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { REALTIME_PATH, type ServerEvent } from '@undo/shared';
 import { API_URL } from './config';
-import { applyPlan, keys, replaceMessage, setOtherLastRead, setReaction, upsertMessage } from './cache';
+import { applyPlan, hasCompanionMessage, keys, replaceMessage, setOtherLastRead, setReaction, upsertCompanionMessages, upsertMessage } from './cache';
 import { useSession } from './session';
 
 type Listener = (event: ServerEvent) => void;
@@ -80,6 +80,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         case 'plan.updated':
           applyPlan(qc, event.plan);
           break;
+        case 'companion.reply':
+          if (hasCompanionMessage(qc, event.message.id)) upsertCompanionMessages(qc, [event.message]);
+          else void qc.invalidateQueries({ queryKey: keys.companionMessages });
+          break;
         case 'session.revoked':
           stopped = true;
           void signOutRef.current({ skipServer: true });
@@ -114,6 +118,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           void qc.invalidateQueries({ queryKey: ['chat-plan'] });
           void qc.invalidateQueries({ queryKey: ['plan'] });
           void qc.invalidateQueries({ queryKey: keys.plans });
+          void qc.invalidateQueries({ queryKey: keys.companionMessages });
           return;
         }
         handle(event);

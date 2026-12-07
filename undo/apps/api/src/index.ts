@@ -7,6 +7,7 @@ import { startDiscoveryRangeJob } from './discovery/range';
 import { startMediaPurgeJob } from './media/purge';
 import { startPlanReminderJob } from './planner/reminders';
 import { notificationsSettled } from './push/notify';
+import { abortCompanionReplies } from './companion/service';
 
 async function main(): Promise<void> {
   loadDotEnv();
@@ -37,6 +38,8 @@ async function main(): Promise<void> {
     stopPurgeJob();
     stopReminderJob();
     await app.close();
+    // AI Best Friend replies still being written are saved as failed (the person can try again).
+    abortCompanionReplies();
     // Let notifications already on their way finish before the database pool closes.
     await notificationsSettled();
     await deps.close();

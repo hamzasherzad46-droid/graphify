@@ -345,6 +345,53 @@ export const NotificationSettingsInput = z
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'Nothing to change');
 
+// ---------------------------------------------------------------------------
+// AI Best Friend
+// ---------------------------------------------------------------------------
+
+export const COMPANION_TONES = ['playful', 'balanced', 'calm', 'direct'] as const;
+export type CompanionTone = (typeof COMPANION_TONES)[number];
+export const COMPANION_TONE_LABELS: Record<CompanionTone, string> = {
+  playful: 'Playful',
+  balanced: 'Balanced',
+  calm: 'Calm',
+  direct: 'Direct',
+};
+export const COMPANION_TONE_DESCRIPTIONS: Record<CompanionTone, string> = {
+  playful: 'Light, teasing and upbeat.',
+  balanced: 'Warm, easy-going and honest.',
+  calm: 'Gentle, patient and steady.',
+  direct: 'Straight to the point, with honest opinions.',
+};
+/** Things AI Best Friend can remember about a person, at most. */
+export const MAX_COMPANION_MEMORIES = 40;
+
+export const CompanionSettingsInput = z.object({
+  nickname: z.string().trim().min(1, 'Give it a name').max(30, 'Keep the name under 30 characters'),
+  tone: z.enum(COMPANION_TONES),
+  /** 0 is serious, 5 is as funny as it gets. */
+  humour: z.number().int().min(0).max(5),
+  memoryEnabled: z.boolean(),
+  /** Required the first time: the person confirms they understand it is an AI, not a person. */
+  understood: z.literal(true).optional(),
+});
+export type CompanionSettingsInput = z.infer<typeof CompanionSettingsInput>;
+
+export const CompanionMessageInput = z.object({
+  clientId: uuid,
+  body: z.string().trim().min(1, 'Write a message').max(2000, 'Keep messages under 2,000 characters'),
+});
+
+export const CompanionMessagesQuery = z.object({
+  /** A message id: the page holds messages older than this one. */
+  before: uuid.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const CompanionMemoryInput = z.object({
+  text: z.string().trim().min(1, 'Write something to remember').max(200, 'Keep it under 200 characters'),
+});
+
 export const ReadInput = z.object({ upToMessageId: z.string().regex(/^\d+$/) });
 
 export const BlockInput = z.object({ userId: uuid });

@@ -5,6 +5,7 @@ import type { MediaStorage } from './media/storage';
 import type { PubSub } from './realtime/pubsub';
 import type { PushSender } from './push/sender';
 import type { RateLimiter } from './rate-limit';
+import type { CompanionModel } from './companion/model';
 
 /** Everything the app needs from the outside world. Tests substitute in-memory versions. */
 export interface AppDeps {
@@ -15,6 +16,8 @@ export interface AppDeps {
   storage: MediaStorage;
   limiter: RateLimiter;
   push: PushSender;
+  /** The AI behind AI Best Friend; null when this server has none. */
+  companion: CompanionModel | null;
 }
 
 export interface AuthContext {

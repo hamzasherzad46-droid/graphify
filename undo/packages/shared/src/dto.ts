@@ -1,5 +1,5 @@
 import type { InterestCategory } from './interests';
-import type { DiscoveryMode, Gender, Intent, Reaction, RelationshipGoal, ReportCategory } from './schemas';
+import type { CompanionTone, DiscoveryMode, Gender, Intent, Reaction, RelationshipGoal, ReportCategory } from './schemas';
 import type { EthnicGroup, SkinTone } from './sensitive';
 
 // Response shapes returned by the API. Kept as plain TypeScript types: the server builds them,
@@ -547,4 +547,76 @@ export interface NotificationSettingsDto {
 export interface PushTestResultDto {
   sent: number;
   failed: number;
+}
+
+/** A support service shown when someone may be in crisis. */
+export interface CrisisResourceDto {
+  name: string;
+  detail: string;
+  /** A phone number to call (digits only). */
+  call?: string;
+  /** A number to text, with an optional message to start with. */
+  text?: { to: string; body?: string };
+  url?: string;
+}
+
+export interface CompanionSettingsDto {
+  nickname: string;
+  tone: CompanionTone;
+  humour: number;
+  memoryEnabled: boolean;
+  createdAt: string;
+}
+
+export type CompanionFlag = 'crisis' | 'break_reminder' | 'refused';
+
+export interface CompanionMessageDto {
+  id: string;
+  role: 'user' | 'assistant';
+  /** Empty while a reply is being written or if it failed. */
+  body: string;
+  status: 'pending' | 'complete' | 'failed';
+  flags: CompanionFlag[];
+  createdAt: string;
+}
+
+export interface CompanionUsageDto {
+  used: number;
+  limit: number;
+  left: number;
+  /** When the daily allowance starts again. */
+  resetsAt: string;
+}
+
+export interface CompanionStateDto {
+  /** Null until the person has set it up (and confirmed it is an AI). */
+  settings: CompanionSettingsDto | null;
+  usage: CompanionUsageDto;
+  /** Support services for the person's country, shown with replies flagged 'crisis' and in the chat menu. */
+  resources: CrisisResourceDto[];
+  /** Who runs the AI, for the disclosure. */
+  provider: string;
+}
+
+export interface CompanionMessagesPageDto {
+  messages: CompanionMessageDto[];
+  hasMore: boolean;
+}
+
+export interface CompanionSendResultDto {
+  message: CompanionMessageDto;
+  /**
+   * The reply being written; it arrives over the realtime connection (or by refetching). Null only
+   * for a repeated send whose reply has since been cleared.
+   */
+  reply: CompanionMessageDto | null;
+  usage: CompanionUsageDto;
+}
+
+export interface CompanionMemoryDto {
+  id: string;
+  text: string;
+  source: 'ai' | 'you';
+  createdAt: string;
+  updatedAt: string;
 }

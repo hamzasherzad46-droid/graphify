@@ -3,12 +3,14 @@ import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { ConversationSummaryDto } from '@undo/shared';
+import type { CompanionStateDto, ConversationSummaryDto } from '@undo/shared';
 import { errorMessage, get } from '../../lib/api';
 import { keys } from '../../lib/cache';
 import { mediaUrl } from '../../lib/config';
-import { useMe } from '../../lib/session';
+import { useMe, useSession } from '../../lib/session';
+import { CompanionAvatar } from '../../features/companion/CompanionAvatar';
 import { Button, Loading, Notice, Text } from '../../ui/components';
+import { Icon } from '../../ui/icons';
 import { radii, spacing, useColors } from '../../ui/theme';
 
 function timeLabel(iso: string): string {
@@ -32,6 +34,7 @@ export default function Chats() {
         <Text variant="displayM" accessibilityRole="header" style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.sm }}>
           Chats
         </Text>
+        <CompanionRow />
         {q.isLoading ? (
           <Loading />
         ) : q.error ? (
@@ -135,5 +138,49 @@ export default function Chats() {
         )}
       </View>
     </SafeAreaView>
+  );
+}
+
+/** AI Best Friend, pinned above conversations when this copy of UNDO has it. */
+function CompanionRow() {
+  const c = useColors();
+  const { capabilities } = useSession();
+  const on = !!capabilities?.features.aiBestFriend;
+  const state = useQuery({ queryKey: keys.companion, queryFn: () => get<CompanionStateDto>('/v1/companion'), enabled: on });
+  if (!on) return null;
+  const name = state.data?.settings?.nickname;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name ? `${name}, your AI Best Friend. An AI, not a person.` : 'AI Best Friend. An AI to talk things through. Set it up.'}
+      onPress={() => router.push('/companion')}
+      testID="companion-row"
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.md,
+        marginHorizontal: spacing.md,
+        marginBottom: spacing.sm,
+        paddingHorizontal: spacing.sm,
+        paddingVertical: spacing.sm,
+        borderRadius: radii.card,
+        borderWidth: 1,
+        borderColor: c.border,
+        backgroundColor: pressed ? c.surface : 'transparent',
+      })}
+    >
+      <CompanionAvatar size={48} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text variant="title" numberOfLines={1}>
+          {name ?? 'AI Best Friend'}
+        </Text>
+        <Text variant="secondary" muted numberOfLines={1}>
+          {name ? 'Your AI Best Friend · not a person' : 'Advice, date ideas and help with replies'}
+        </Text>
+      </View>
+      <View style={{ transform: [{ rotate: '180deg' }] }}>
+        <Icon name="back" size={16} color={c.textSecondary} />
+      </View>
+    </Pressable>
   );
 }

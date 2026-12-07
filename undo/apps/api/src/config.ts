@@ -45,6 +45,22 @@ export interface Config {
    * `allowLocalEndpoints` lets a local test stand in for a push service; production refuses it.
    */
   push: { keys: VapidKeys; subject: string; dedicatedKey: boolean; allowLocalEndpoints: boolean };
+  /**
+   * AI Best Friend. On when ANTHROPIC_API_KEY is set (unless COMPANION=false). Production also needs
+   * a dedicated encryption key and the reference of the §10.5 sign-off (crisis protocol tested,
+   * disclosures in place, red-team results reviewed). Daily limits reset at midnight in `timeZone`.
+   */
+  companion: {
+    enabled: boolean;
+    apiKey: string | null;
+    model: string;
+    utilityModel: string;
+    dailyMessages: number;
+    timeZone: string;
+    encryptionKey: Buffer;
+    dedicatedKey: boolean;
+    signoff: string | null;
+  };
   termsVersion: string;
   privacyVersion: string;
   trustProxy: boolean;
@@ -122,6 +138,16 @@ const EnvSchema = z.object({
     .optional()
     .refine((v) => v === undefined || /^(mailto:\S+@\S+|https:\/\/\S+)$/.test(v), 'WEB_PUSH_SUBJECT must be a mailto: or https: address'),
   WEB_PUSH_ALLOW_LOCAL_ENDPOINTS: booleanString.default(false),
+  ANTHROPIC_API_KEY: z.string().min(10).optional(),
+  COMPANION: booleanString.default(true),
+  COMPANION_MODEL: z.string().min(3).default('claude-opus-5-5'),
+  COMPANION_UTILITY_MODEL: z.string().min(3).default('claude-haiku-5-5'),
+  COMPANION_DAILY_MESSAGES: z.coerce.number().int().min(1).max(1000).default(40),
+  COMPANION_ENCRYPTION_KEY: z
+    .string()
+    .optional()
+    .refine((v) => v === undefined || decodeKey(v) !== null, 'COMPANION_ENCRYPTION_KEY must be at least 32 random bytes, as hex or base64'),
+  COMPANION_SIGNOFF: z.string().min(3).optional(),
   TERMS_VERSION: z.string().default('2026-12-01'),
   PRIVACY_VERSION: z.string().default('2026-12-01'),
   TRUST_PROXY: booleanString.default(false),
@@ -188,6 +214,14 @@ export function productionProblems(config: Config): string[] {
   if (config.push.allowLocalEndpoints) {
     problems.push('WEB_PUSH_ALLOW_LOCAL_ENDPOINTS=true lets the server send to local addresses. It is for local testing only.');
   }
+  if (config.companion.enabled && !config.companion.dedicatedKey) {
+    problems.push('AI Best Friend needs COMPANION_ENCRYPTION_KEY, a dedicated key held outside the database.');
+  }
+  if (config.companion.enabled && !config.companion.signoff) {
+    problems.push(
+      'AI Best Friend needs COMPANION_SIGNOFF, the reference of the sign-off that the crisis protocol was tested, disclosures are in place and red-team results were reviewed (docs/10-roadmap.md §10.5). Set COMPANION=false to run without it.',
+    );
+  }
   return problems;
 }
 
@@ -197,6 +231,11 @@ export function productionProblems(config: Config): string[] {
  */
 function developmentIndexKey(appSecret: string): Buffer {
   return Buffer.from(hkdfSync('sha256', appSecret, 'undo', 'sensitive blind index v1', 32));
+}
+
+/** The same, for AI Best Friend's encryption (production refuses it). */
+function developmentCompanionKey(appSecret: string): Buffer {
+  return Buffer.from(hkdfSync('sha256', appSecret, 'undo', 'companion master key v1', 32));
 }
 
 /** Treats empty values as unset, so a blank variable in a hosting dashboard falls back to the default. */
@@ -219,6 +258,13 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     SENSITIVE_FILTERS_SIGNOFF: present(env.SENSITIVE_FILTERS_SIGNOFF),
     WEB_PUSH_VAPID_PRIVATE_KEY: present(env.WEB_PUSH_VAPID_PRIVATE_KEY),
     WEB_PUSH_SUBJECT: present(env.WEB_PUSH_SUBJECT),
+    ANTHROPIC_API_KEY: present(env.ANTHROPIC_API_KEY)?.trim(),
+    COMPANION: present(env.COMPANION),
+    COMPANION_MODEL: present(env.COMPANION_MODEL),
+    COMPANION_UTILITY_MODEL: present(env.COMPANION_UTILITY_MODEL),
+    COMPANION_DAILY_MESSAGES: present(env.COMPANION_DAILY_MESSAGES),
+    COMPANION_ENCRYPTION_KEY: present(env.COMPANION_ENCRYPTION_KEY),
+    COMPANION_SIGNOFF: present(env.COMPANION_SIGNOFF),
   });
   if (!parsed.success) {
     throw new ConfigError(parsed.error.issues.map((i) => `${i.path.join('.') || 'env'}: ${i.message}`));
@@ -269,6 +315,17 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       subject: e.WEB_PUSH_SUBJECT ?? (e.PUBLIC_API_URL.startsWith('https://') ? e.PUBLIC_API_URL.replace(/\/+$/, '') : 'mailto:push@localhost'),
       dedicatedKey: e.WEB_PUSH_VAPID_PRIVATE_KEY !== undefined,
       allowLocalEndpoints: e.WEB_PUSH_ALLOW_LOCAL_ENDPOINTS,
+    },
+    companion: {
+      enabled: e.COMPANION && e.ANTHROPIC_API_KEY !== undefined,
+      apiKey: e.ANTHROPIC_API_KEY ?? null,
+      model: e.COMPANION_MODEL,
+      utilityModel: e.COMPANION_UTILITY_MODEL,
+      dailyMessages: e.COMPANION_DAILY_MESSAGES,
+      timeZone: e.WHEEL_TIME_ZONE,
+      encryptionKey: e.COMPANION_ENCRYPTION_KEY ? decodeKey(e.COMPANION_ENCRYPTION_KEY)! : developmentCompanionKey(e.APP_SECRET),
+      dedicatedKey: e.COMPANION_ENCRYPTION_KEY !== undefined,
+      signoff: e.COMPANION_SIGNOFF ?? null,
     },
     termsVersion: e.TERMS_VERSION,
     privacyVersion: e.PRIVACY_VERSION,

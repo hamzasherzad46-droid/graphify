@@ -1,5 +1,5 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
-import type { MessageDto, MessagesPageDto, PlanDto, Reaction } from '@undo/shared';
+import type { CompanionMessageDto, CompanionMessagesPageDto, MessageDto, MessagesPageDto, PlanDto, Reaction } from '@undo/shared';
 
 export const keys = {
   conversations: ['conversations'] as const,
@@ -13,6 +13,9 @@ export const keys = {
   /** The plan shown at the top of a chat: one being planned, or confirmed and still to come. */
   chatPlan: (conversationId: string) => ['chat-plan', conversationId] as const,
   notificationSettings: ['notification-settings'] as const,
+  companion: ['companion'] as const,
+  companionMessages: ['companion-messages'] as const,
+  companionMemories: ['companion-memories'] as const,
 };
 
 /** Puts a plan the server sent (in a response or a live update) everywhere it's shown. */
@@ -98,4 +101,53 @@ export function setOtherLastRead(qc: QueryClient, conversationId: string, upTo: 
     const [first, ...rest] = data.pages;
     return { ...data, pages: [{ ...first, otherLastReadMessageId: upTo }, ...rest] };
   });
+}
+
+type CompanionPages = InfiniteData<CompanionMessagesPageDto, string | undefined>;
+
+/** Messages the app is still sending have ids like "local-<clientId>" and sort last. */
+function companionOrder(a: CompanionMessageDto, b: CompanionMessageDto): number {
+  const la = a.id.startsWith('local-');
+  const lb = b.id.startsWith('local-');
+  if (la !== lb) return la ? 1 : -1;
+  const t = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+  if (t) return t;
+  // A message and the reply started for it share a timestamp.
+  return a.role === b.role ? 0 : a.role === 'user' ? -1 : 1;
+}
+
+/**
+ * Adds or replaces AI Best Friend messages. With `keepSettled`, a finished reply already in the
+ * cache isn't put back to "writing" by an older copy (a send's response arriving after the reply).
+ */
+export function upsertCompanionMessages(qc: QueryClient, messages: CompanionMessageDto[], opts: { keepSettled?: boolean } = {}): void {
+  qc.setQueryData<CompanionPages>(keys.companionMessages, (data) => {
+    if (!data || !data.pages[0]) return data;
+    const pages = data.pages.map((p) => ({ ...p, messages: [...p.messages] }));
+    for (const message of messages) {
+      let found = false;
+      for (const page of pages) {
+        const i = page.messages.findIndex((m) => m.id === message.id);
+        if (i < 0) continue;
+        found = true;
+        if (!(opts.keepSettled && message.status === 'pending' && page.messages[i]!.status !== 'pending')) page.messages[i] = message;
+        break;
+      }
+      if (!found) pages[0]!.messages.push(message);
+    }
+    pages[0]!.messages.sort(companionOrder);
+    return { ...data, pages };
+  });
+}
+
+/** Whether a message is in the cache (a live reply for one that isn't means the cache is behind). */
+export function hasCompanionMessage(qc: QueryClient, id: string): boolean {
+  const data = qc.getQueryData<CompanionPages>(keys.companionMessages);
+  return !!data?.pages.some((p) => p.messages.some((m) => m.id === id));
+}
+
+export function removeCompanionMessage(qc: QueryClient, id: string): void {
+  qc.setQueryData<CompanionPages>(keys.companionMessages, (data) =>
+    data ? { ...data, pages: data.pages.map((p) => ({ ...p, messages: p.messages.filter((m) => m.id !== id) })) } : data,
+  );
 }

@@ -1,4 +1,4 @@
-import type { MatchDto, MessageDto, PlanDto } from './dto';
+import type { CompanionMessageDto, MatchDto, MessageDto, PlanDto } from './dto';
 import type { Reaction } from './schemas';
 
 /** Messages the client sends over the realtime WebSocket. */
@@ -26,7 +26,11 @@ export type ServerEvent =
   /** A connection request arrived, was accepted, declined or removed: refetch connections. */
   | { type: 'connections.changed' }
   /** A plan was started, changed, confirmed or cancelled (each person gets their own view). */
-  | { type: 'plan.updated'; plan: PlanDto };
+  | { type: 'plan.updated'; plan: PlanDto }
+  /** AI Best Friend is writing a reply: the text so far. */
+  | { type: 'companion.delta'; replyId: string; text: string }
+  /** A reply finished (complete) or couldn't be written (failed). */
+  | { type: 'companion.reply'; message: CompanionMessageDto };
 
 export const REALTIME_PATH = '/v1/realtime';
 /** The server closes a socket that has not authenticated within this many milliseconds. */

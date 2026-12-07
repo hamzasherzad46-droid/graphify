@@ -103,6 +103,7 @@ function AppNavigator() {
           <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="plan/[id]" />
           <Stack.Screen name="plans" />
+          <Stack.Screen name="companion" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="connections" />
           <Stack.Screen name="connect/[code]" />

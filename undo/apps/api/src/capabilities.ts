@@ -39,9 +39,11 @@ export function capabilities(deps: AppDeps): CapabilitiesDto {
       // refuses to start with them on without the sign-off references).
       discoveryRange: deps.config.discoveryRange.enabled,
       sensitiveFilters: deps.config.sensitive.enabled,
+      // AI Best Friend: needs an AI model connected (ANTHROPIC_API_KEY). Production also needs the
+      // §10.5 sign-off and a dedicated encryption key.
+      aiBestFriend: deps.config.companion.enabled && deps.companion !== null,
       // Later phases. Each needs work or contracts listed in docs/10-roadmap.md.
       strangerChat: false,
-      aiBestFriend: false,
       premium: false,
     },
   };

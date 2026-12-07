@@ -19,6 +19,7 @@ import { registerMatchingRoutes } from './matching/routes';
 import { registerMessagingRoutes } from './messaging/routes';
 import { registerPlannerRoutes } from './planner/routes';
 import { registerPushRoutes } from './push/routes';
+import { registerCompanionRoutes } from './companion/routes';
 import { registerSafetyRoutes } from './safety/routes';
 import { registerAdminRoutes } from './admin/routes';
 import { registerConsoleRoutes } from './admin/console';
@@ -118,6 +119,7 @@ export async function buildApp(deps: AppDeps, options: BuildOptions = {}): Promi
   registerMessagingRoutes(app, deps, guards);
   registerPlannerRoutes(app, deps, guards);
   registerPushRoutes(app, deps, guards);
+  registerCompanionRoutes(app, deps, guards);
   registerSafetyRoutes(app, deps, guards);
   registerAdminRoutes(app, deps, guards);
   registerConsoleRoutes(app, deps, guards);

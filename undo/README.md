@@ -126,6 +126,24 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   iPhone and Android apps will need their store versions for notifications. The server only sends
   to the browsers' own push services (Google, Mozilla, Apple, Microsoft), encrypted so that they
   can't read what's inside.
+- **AI Best Friend** (built and tested, but **switched off**: it isn't connected to an AI model
+  yet, so the app doesn't show it). When it is on, it sits at the top of **Chats**. The first
+  time, it says plainly that it's an AI, not a person, that what you write goes to Anthropic (the
+  AI provider) to write each reply, and that it isn't a therapist or an emergency service; you
+  tick that you understand, then pick its name, personality (playful, balanced, calm or direct),
+  humour (0 to 5) and whether it remembers things about you. Replies stream in live. Quick
+  starters fill the box (help me reply, date ideas, I need to vent, confidence boost). If a
+  message suggests suicide, self-harm or danger (a word list, plus a second check by the AI for
+  what words miss), the reply follows a crisis protocol and support services for your country
+  appear under it with call and text buttons (UK: 999, Samaritans 116 123, Shout 85258, NHS 111;
+  also US, Canada, Ireland, Australia and New Zealand; elsewhere your emergency number and Find a
+  Helpline). After three hours in one sitting it suggests a break. There's a daily message limit
+  (40 by default, reset at midnight UK time), a menu with support services, **Clear chat**,
+  settings, **Start over**, and **What it remembers** (see, add, change and delete; up to 40
+  things; turning memory off forgets them all; it's told never to note health, money or contact
+  details). Chats and memories are encrypted with a key for each person, never shown to staff, in
+  the data export, and deleted with the account. It checked out with a scripted stand-in in
+  place of the AI; it has never talked to a real model yet.
 - **Safety**: reporting from a profile or a conversation (with block on by default), a blocked list
   with unblock, a safety page with UK emergency numbers, and privacy controls.
 - **Account**: edit profile, photos and preferences, download your data, sign out everywhere, and
@@ -168,12 +186,13 @@ need Xcode or Android Studio (or EAS) on a machine that has them.
 ### Not built yet
 
 Phone and Sign in with Apple/Google, notifications in the iPhone and Android apps (web notifications are built), voice message transcripts, automated image scanning and hash matching, Stranger Chat, contact discovery for Mutuals, Premium widening of the discovery range, AI Best
-Friend, Premium, group outings, venue listings and bookings (Planner Lite is built: plans only), the business dashboard and sponsored placements, and
+Friend's connection to the AI model (everything else in it is built), Premium, group outings, venue listings and bookings (Planner Lite is built: plans only), the business dashboard and sponsored placements, and
 company single sign-on for staff (it needs an identity provider such as Google Workspace or
 Microsoft Entra; staff use their UNDO account plus an authenticator app for now). These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need
 commercial agreements listed in [docs/05-partnerships.md](docs/05-partnerships.md). The capabilities
 endpoint reports all of them as `false` (its `planner` flag is `true`, for Planner Lite, and
-`push.web` is `true`, with the key browsers subscribe with).
+`push.web` is `true`, with the key browsers subscribe with). `aiBestFriend` turns `true` only once
+the model connection is in and `ANTHROPIC_API_KEY` is set.
 
 ## Try it on your phone
 

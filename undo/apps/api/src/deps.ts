@@ -21,6 +21,9 @@ export function createDeps(config: Config): RuntimeDeps {
       : new ConsoleMailer();
   const storage = createStorage(config, pool);
   const push = new HttpPushSender();
+  // AI Best Friend's model adapter is not wired in yet (it needs Anthropic's SDK), so the feature
+  // stays off and its screens stay hidden, whatever the configuration says.
+  const companion = null;
 
   if (config.redisUrl) {
     const publisher = new Redis(config.redisUrl, { lazyConnect: false, maxRetriesPerRequest: 3 });
@@ -35,6 +38,7 @@ export function createDeps(config: Config): RuntimeDeps {
       pubsub,
       limiter,
       push,
+      companion,
       async close() {
         await pubsub.close();
         subscriber.disconnect();
@@ -54,6 +58,7 @@ export function createDeps(config: Config): RuntimeDeps {
     pubsub,
     limiter,
     push,
+    companion,
     async close() {
       await pubsub.close();
       await limiter.close();

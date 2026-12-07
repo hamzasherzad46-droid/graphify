@@ -11,6 +11,7 @@ import { AGE_CONFIRMATION_PHRASE, REALTIME_PATH, type MeDto, type ServerEvent, t
 import { buildApp } from '../src/app';
 import type { Config } from '../src/config';
 import type { AppDeps } from '../src/context';
+import type { CompanionModel } from '../src/companion/model';
 import { createPool } from '../src/db';
 import { ConsoleMailer, MemoryMailer } from '../src/mail';
 import { DatabaseStorage, LocalDiskStorage } from '../src/media/storage';
@@ -61,6 +62,17 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
       dedicatedKey: false,
       allowLocalEndpoints: false,
     },
+    companion: {
+      enabled: false,
+      apiKey: null,
+      model: 'test-model',
+      utilityModel: 'test-utility-model',
+      dailyMessages: 5,
+      timeZone: 'Europe/London',
+      encryptionKey: Buffer.alloc(32, 9),
+      dedicatedKey: true,
+      signoff: null,
+    },
     termsVersion: 'test',
     privacyVersion: 'test',
     trustProxy: false,
@@ -74,6 +86,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
 export interface TestOptions {
   /** Use the development console mailer (silenced) instead of the in-memory test mailer. */
   consoleMail?: boolean;
+  /** The AI behind AI Best Friend (a scripted stand-in in tests). */
+  companion?: CompanionModel;
 }
 
 export async function createTestContext(overrides: Partial<Config> = {}, options: TestOptions = {}): Promise<TestContext> {
@@ -96,7 +110,7 @@ export async function createTestContext(overrides: Partial<Config> = {}, options
   const storage = config.media.storage === 'database' ? new DatabaseStorage(pool) : new LocalDiskStorage(mediaDir);
   const appMailer = options.consoleMail ? new ConsoleMailer(() => undefined) : mailer;
   const push = new MemoryPushSender();
-  const deps: AppDeps = { config, pool, mailer: appMailer, pubsub, limiter, storage, push };
+  const deps: AppDeps = { config, pool, mailer: appMailer, pubsub, limiter, storage, push, companion: options.companion ?? null };
   const app = await buildApp(deps, { logger: false });
   await app.listen({ host: '127.0.0.1', port: 0 });
   const port = (app.server.address() as AddressInfo).port;

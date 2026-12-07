@@ -1,0 +1,165 @@
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { StripeCheckoutSession, StripePrice, StripeSubscription } from '../src/premium/stripe';
+
+/**
+ * A stand-in for the parts of Stripe's API that Premium calls, for tests only. It answers in the
+ * shapes of Stripe's API version 2026-11-18 (checked against Stripe's own library) and records
+ * every request, so tests can check exactly what would have been sent to Stripe.
+ */
+export interface RecordedRequest {
+  method: string;
+  path: string;
+  headers: IncomingMessage['headers'];
+  form: URLSearchParams;
+}
+
+export class FakeStripe {
+  readonly prices = new Map<string, StripePrice>();
+  readonly sessions = new Map<string, StripeCheckoutSession & { _params: URLSearchParams }>();
+  readonly subscriptions = new Map<string, StripeSubscription>();
+  readonly requests: RecordedRequest[] = [];
+  /** Answer the next N requests matching this with an error. */
+  failures: Array<{ match: RegExp; status: number; times: number }> = [];
+  private counter = 0;
+  private server: Server | null = null;
+  url = '';
+
+  /** Where the hosted pages (Checkout, billing page) would be. A local harness can point these at its own pages. */
+  constructor(
+    private readonly pages = { checkout: 'https://checkout.stripe.test/c/pay', portal: 'https://billing.stripe.test/p/session' },
+  ) {}
+
+  async start(): Promise<void> {
+    this.server = createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        const [path, query] = (req.url ?? '').split('?');
+        const form = new URLSearchParams(req.method === 'GET' ? (query ?? '') : body);
+        this.requests.push({ method: req.method!, path: path!, headers: req.headers, form });
+        const send = (status: number, data: unknown) => {
+          res.writeHead(status, { 'content-type': 'application/json' });
+          res.end(JSON.stringify(data));
+        };
+        const fail = this.failures.find((f) => f.times > 0 && f.match.test(`${req.method} ${path}`));
+        if (fail) {
+          fail.times -= 1;
+          return send(fail.status, { error: { type: 'api_error', message: 'Simulated failure' } });
+        }
+        if (req.headers.authorization !== 'Bearer sk_test_fake123') {
+          return send(401, { error: { type: 'invalid_request_error', message: 'Invalid API Key provided' } });
+        }
+        send(...this.route(req.method!, path!, form));
+      });
+    });
+    await new Promise<void>((resolve) => this.server!.listen(0, '127.0.0.1', resolve));
+    this.url = `http://127.0.0.1:${(this.server!.address() as AddressInfo).port}`;
+  }
+
+  async stop(): Promise<void> {
+    await new Promise((resolve) => this.server?.close(resolve));
+  }
+
+  private missing(what: string): [number, unknown] {
+    return [404, { error: { type: 'invalid_request_error', code: 'resource_missing', message: `No such ${what}` } }];
+  }
+
+  private route(method: string, path: string, form: URLSearchParams): [number, unknown] {
+    let m: RegExpMatchArray | null;
+    if (method === 'GET' && (m = path.match(/^\/v1\/prices\/([^/]+)$/))) {
+      const price = this.prices.get(decodeURIComponent(m[1]!));
+      return price ? [200, price] : this.missing('price');
+    }
+    if (method === 'POST' && path === '/v1/checkout/sessions') {
+      const id = `cs_test_${++this.counter}abc`;
+      const session = {
+        id,
+        url: `${this.pages.checkout}/${id}`,
+        mode: form.get('mode')!,
+        status: 'open',
+        client_reference_id: form.get('client_reference_id'),
+        customer: form.get('customer'),
+        subscription: null,
+        metadata: { user_id: form.get('metadata[user_id]') ?? '' },
+        _params: form,
+      };
+      this.sessions.set(id, session);
+      return [200, this.publicSession(session)];
+    }
+    if (method === 'GET' && (m = path.match(/^\/v1\/checkout\/sessions\/([^/]+)$/))) {
+      const s = this.sessions.get(m[1]!);
+      return s ? [200, this.publicSession(s)] : this.missing('checkout.session');
+    }
+    if (method === 'POST' && path === '/v1/billing_portal/sessions') {
+      return [200, { id: 'bps_1', url: `${this.pages.portal}/${form.get('customer')}`, return_url: form.get('return_url') }];
+    }
+    if ((m = path.match(/^\/v1\/subscriptions\/([^/]+)$/))) {
+      const sub = this.subscriptions.get(m[1]!);
+      if (!sub) return this.missing('subscription');
+      if (method === 'GET') return [200, sub];
+      if (method === 'DELETE') {
+        if (sub.status === 'canceled') {
+          return [400, { error: { type: 'invalid_request_error', message: 'This subscription has already been canceled.' } }];
+        }
+        sub.status = 'canceled';
+        sub.ended_at = Math.floor(Date.now() / 1000);
+        return [200, sub];
+      }
+    }
+    return [404, { error: { type: 'invalid_request_error', message: `Unrecognized request URL (${method}: ${path})` } }];
+  }
+
+  publicSession(s: StripeCheckoutSession & { _params?: URLSearchParams }): StripeCheckoutSession {
+    const { _params, ...rest } = s;
+    void _params;
+    return rest;
+  }
+
+  addPrice(id: string, o: Partial<StripePrice> & { productName?: string; productActive?: boolean } = {}): void {
+    const { productName, productActive, ...rest } = o;
+    this.prices.set(id, {
+      id,
+      active: true,
+      currency: 'gbp',
+      unit_amount: 1999,
+      type: 'recurring',
+      recurring: { interval: 'month', interval_count: 1, usage_type: 'licensed' },
+      tax_behavior: 'inclusive',
+      nickname: null,
+      product: { id: 'prod_premium', name: productName ?? 'UNDO Premium', active: productActive ?? true },
+      ...rest,
+    });
+  }
+
+  /** What happens when the person pays: Stripe makes a customer and a subscription. */
+  completeCheckout(sessionId: string, o: { status?: string; days?: number } = {}): StripeSubscription {
+    const s = this.sessions.get(sessionId)!;
+    const customer = (s.customer as string | null) ?? `cus_test_${++this.counter}`;
+    const subId = `sub_test_${++this.counter}`;
+    const sub: StripeSubscription = {
+      id: subId,
+      customer,
+      status: o.status ?? 'active',
+      cancel_at_period_end: false,
+      cancel_at: null,
+      ended_at: null,
+      metadata: { user_id: s._params.get('subscription_data[metadata][user_id]') ?? '' },
+      items: {
+        data: [
+          {
+            current_period_end: Math.floor(Date.now() / 1000) + (o.days ?? 30) * 86_400,
+            price: { id: s._params.get('line_items[0][price]')! },
+          },
+        ],
+      },
+    };
+    this.subscriptions.set(subId, sub);
+    Object.assign(s, { status: 'complete', customer, subscription: subId });
+    return sub;
+  }
+
+  count(method: string, pathPrefix: string): number {
+    return this.requests.filter((r) => r.method === method && r.path.startsWith(pathPrefix)).length;
+  }
+}

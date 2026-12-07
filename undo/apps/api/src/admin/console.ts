@@ -17,6 +17,7 @@ import { audit } from '../audit';
 import { authOf, type Guards } from '../auth/guards';
 import { signMediaUrl } from '../media/signing';
 import { applyAccountAction, notifyAccountAction } from './actions';
+import { adminPremium } from '../premium/routes';
 import { REPORT_SELECT, toSummary, type ReportRow } from './routes';
 import { resetStaffTwoStep } from '../staff/two-step';
 
@@ -188,6 +189,7 @@ export function registerConsoleRoutes(app: FastifyInstance, deps: AppDeps, guard
           expiresAt: a.expires_at?.toISOString() ?? null,
           staffName: a.staff_name,
         })),
+        premium: await adminPremium(pool, u.id),
       };
     },
   );

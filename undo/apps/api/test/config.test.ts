@@ -90,4 +90,46 @@ describe('configuration', () => {
   it('requires SMTP settings when SMTP is chosen', () => {
     expect(() => loadConfig({ ...base, MAIL_TRANSPORT: 'smtp' })).toThrow(/SMTP_URL/);
   });
+
+  describe('Premium payments', () => {
+    const stripe = { STRIPE_SECRET_KEY: 'sk_test_abc123', STRIPE_WEBHOOK_SECRET: 'whsec_abc123', STRIPE_PRICES: 'price_a, price_b,price_a' };
+
+    it('is off without Stripe, with more spins for Premium than without', () => {
+      const c = loadConfig(base);
+      expect(c.premium.stripe).toBeNull();
+      expect(c.wheel).toMatchObject({ dailyFreeSpins: 5, premiumDailySpins: 15 });
+      expect(() => loadConfig({ ...base, PREMIUM_WHEEL_DAILY_SPINS: '5' })).toThrow(/PREMIUM_WHEEL_DAILY_SPINS/);
+    });
+
+    it('needs the key, the webhook signing secret and the prices together', () => {
+      expect(loadConfig({ ...base, ...stripe }).premium.stripe).toEqual({
+        secretKey: 'sk_test_abc123',
+        webhookSecret: 'whsec_abc123',
+        prices: ['price_a', 'price_b'],
+        apiBase: 'https://api.stripe.com',
+        testMode: true,
+      });
+      expect(() => loadConfig({ ...base, ...stripe, STRIPE_WEBHOOK_SECRET: '' })).toThrow(/STRIPE_WEBHOOK_SECRET is required/);
+      expect(() => loadConfig({ ...base, ...stripe, STRIPE_PRICES: '' })).toThrow(/STRIPE_PRICES is required/);
+      expect(() => loadConfig({ ...base, ...stripe, STRIPE_SECRET_KEY: '' })).toThrow(/need STRIPE_SECRET_KEY/);
+    });
+
+    it('rejects values that aren’t Stripe’s', () => {
+      expect(() => loadConfig({ ...base, ...stripe, STRIPE_SECRET_KEY: 'pk_test_abc' })).toThrow(/STRIPE_SECRET_KEY/);
+      expect(() => loadConfig({ ...base, ...stripe, STRIPE_WEBHOOK_SECRET: 'abc' })).toThrow(/STRIPE_WEBHOOK_SECRET/);
+      expect(() => loadConfig({ ...base, ...stripe, STRIPE_PRICES: 'prod_abc' })).toThrow(/STRIPE_PRICES/);
+      expect(() => loadConfig({ ...base, ...stripe, STRIPE_PRICES: 'price_a,price_b,price_c,price_d,price_e' })).toThrow(/up to 4/);
+    });
+
+    it('refuses a test key or a stand-in Stripe address in production', () => {
+      let problems: string[] = [];
+      try {
+        loadConfig({ ...base, NODE_ENV: 'production', ...stripe, STRIPE_API_BASE: 'http://127.0.0.1:9999' });
+      } catch (err) {
+        problems = (err as ConfigError).problems;
+      }
+      expect(problems.join('\n')).toMatch(/test key/);
+      expect(problems.join('\n')).toMatch(/STRIPE_API_BASE/);
+    });
+  });
 });

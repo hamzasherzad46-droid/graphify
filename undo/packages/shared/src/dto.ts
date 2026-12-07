@@ -150,6 +150,10 @@ export interface WheelAllowanceDto {
   /** When today's spins come back (midnight in `timeZone`). */
   resetsAt: string;
   timeZone: string;
+  /** True when `daily` is the Premium allowance. */
+  premium: boolean;
+  /** Spins a day without Premium (the same as `daily` when `premium` is false). */
+  freeDaily: number;
 }
 
 export interface WheelStateDto {
@@ -504,6 +508,22 @@ export interface AdminUserDetailDto extends AdminUserSummaryDto {
   reportsAbout: ReportSummaryDto[];
   reportsMade: number;
   actions: Array<{ action: string; reason: string; createdAt: string; expiresAt: string | null; staffName: string | null }>;
+  premium: AdminPremiumDto;
+}
+
+export interface AdminPremiumGrantDto {
+  id: string;
+  reason: string;
+  expiresAt: string;
+  revokedAt: string | null;
+  createdAt: string;
+  grantedBy: string | null;
+}
+
+export interface AdminPremiumDto {
+  status: PremiumStatusDto;
+  grants: AdminPremiumGrantDto[];
+  subscriptions: Array<{ store: PremiumStore; status: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; updatedAt: string }>;
 }
 
 export interface AuditEntryDto {
@@ -619,4 +639,69 @@ export interface CompanionMemoryDto {
   source: 'ai' | 'you';
   createdAt: string;
   updatedAt: string;
+}
+
+// ---- Premium (M15) ----
+
+export type PremiumStore = 'stripe' | 'app_store' | 'play_store';
+
+/** Whether someone has Premium right now, worked out by the server. */
+export interface PremiumStatusDto {
+  active: boolean;
+  /** Why: a paid subscription, or time given by the UNDO team. Null without Premium. */
+  source: 'subscription' | 'staff_grant' | null;
+  /** When the current paid period, or the given time, ends. */
+  until: string | null;
+  /** True when a subscription will renew at `until`; false once cancelled, and for given time. */
+  renews: boolean;
+  /** There is a web subscription that can be changed or cancelled in Stripe's billing page. */
+  manageable: boolean;
+  /** The last renewal payment failed; Stripe is retrying it. */
+  problem: 'payment_failed' | null;
+}
+
+export interface PremiumPlanDto {
+  priceId: string;
+  /** The product's name in Stripe. */
+  name: string;
+  /** In the currency's smallest unit (pence for GBP), exactly as Stripe charges it. */
+  amountMinor: number;
+  /** ISO 4217, upper case. */
+  currency: string;
+  /** The amount formatted for display, for example "£19.99". */
+  priceLabel: string;
+  interval: 'day' | 'week' | 'month' | 'year';
+  intervalCount: number;
+  /** True only when Stripe says the price includes tax (VAT). */
+  taxIncluded: boolean;
+}
+
+export interface PremiumBenefitDto {
+  id: 'extra_spins' | 'wider_range';
+  title: string;
+  detail: string;
+}
+
+export interface PremiumStateDto {
+  /** Premium can be bought here: payments are set up and at least one plan could be loaded. */
+  available: boolean;
+  /** Why it can't be bought right now, when payments are set up but the plans couldn't be loaded. */
+  unavailableReason: string | null;
+  status: PremiumStatusDto;
+  plans: PremiumPlanDto[];
+  /** Only what Premium really changes on this deployment. */
+  benefits: PremiumBenefitDto[];
+  /** Renewal, cancellation and what Premium does not do, shown before buying. */
+  terms: string[];
+}
+
+/** Where to send the person next (Stripe Checkout, or Stripe's billing page). */
+export interface PremiumRedirectDto {
+  url: string;
+}
+
+/** After returning from Stripe Checkout: how the checkout ended, and Premium as it now stands. */
+export interface PremiumCheckoutSyncDto {
+  checkout: 'open' | 'complete' | 'expired' | null;
+  status: PremiumStatusDto;
 }

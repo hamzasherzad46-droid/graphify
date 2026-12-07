@@ -154,7 +154,7 @@ describe('wheel results', () => {
   });
 
   it('puts at most eight people on the wheel', async () => {
-    const big = await createTestContext({ wheel: { dailyFreeSpins: 50, timeZone: 'Europe/London' } });
+    const big = await createTestContext({ wheel: { dailyFreeSpins: 50, premiumDailySpins: 60, timeZone: 'Europe/London' } });
     try {
       const c = city();
       const viewer = await createPerson(big, woman(c));

@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Platform, Share } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import type { PremiumStateDto } from '@undo/shared';
 import { errorMessage, del, get } from '../../lib/api';
+import { keys } from '../../lib/cache';
 import { useMe, useSession } from '../../lib/session';
 import { Button, Field, Header, Notice, Screen, Section, Text } from '../../ui/components';
 import { ConfirmSheet } from '../../ui/Sheet';
@@ -17,6 +20,8 @@ export default function Account() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const premium = useQuery({ queryKey: keys.premium, queryFn: () => get<PremiumStateDto>('/v1/premium') });
+  const paying = premium.data?.status.active && premium.data.status.source === 'subscription' && premium.data.status.renews;
 
   async function exportData() {
     setExporting(true);
@@ -86,6 +91,11 @@ export default function Account() {
           Deletion is immediate and permanent. Your profile, photos, matches and messages are removed for everyone. If someone
           reported you, the evidence copied into that report is kept for safety and legal reasons.
         </Text>
+        {paying ? (
+          <Notice tone="warning">
+            You have a Premium subscription. Deleting your account cancels it first, straight away, so you won’t be charged again.
+          </Notice>
+        ) : null}
         {deleteError ? <Notice tone="danger">{deleteError}</Notice> : null}
         <Field
           label="Your password"
@@ -116,7 +126,11 @@ export default function Account() {
       <ConfirmSheet
         visible={confirmDelete}
         title="Delete your account?"
-        message="This can’t be undone. Your matches will lose your conversations with them."
+        message={
+          paying
+            ? 'This can’t be undone. Your Premium subscription is cancelled first, and your matches will lose your conversations with them.'
+            : 'This can’t be undone. Your matches will lose your conversations with them.'
+        }
         confirmLabel="Delete permanently"
         danger
         busy={deleting}

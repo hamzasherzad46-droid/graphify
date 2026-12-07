@@ -9,6 +9,7 @@ import { mediaUrl } from '../../../lib/config';
 import { Button, Chip, ChipRow, Field, Header, Loading, Notice, Screen, Section, Text } from '../../../ui/components';
 import { ConfirmSheet } from '../../../ui/Sheet';
 import { goBack } from '../../../features/navigation';
+import { PremiumAdmin } from '../../../features/console/PremiumAdmin';
 import { categoryLabel, formatDateTime, PRIORITY_LABELS, STATUS_LABELS } from '../../../features/moderation';
 import { radii, spacing, useColors } from '../../../ui/theme';
 
@@ -16,7 +17,7 @@ type Action = 'warn' | 'suspend' | 'ban';
 const ACTIONS: Array<{ value: Action; label: string; description: string }> = [
   { value: 'warn', label: 'Warn', description: 'Emails the member a warning with your reason.' },
   { value: 'suspend', label: 'Suspend', description: 'Pauses discovery and messaging for the chosen number of days.' },
-  { value: 'ban', label: 'Ban', description: 'Closes the account, ends every match and blocks the email from signing up again.' },
+  { value: 'ban', label: 'Ban', description: 'Closes the account, ends every match, cancels any Premium subscription and blocks the email from signing up again.' },
 ];
 const SUSPEND_DAYS = [1, 3, 7, 14, 30];
 
@@ -158,6 +159,8 @@ export default function MemberDetail() {
               <Text muted>None.</Text>
             )}
           </Section>
+
+          <PremiumAdmin userId={u.userId} premium={u.premium} banned={u.status === 'banned'} />
 
           {u.staffRole ? (
             <Section title="Take action">

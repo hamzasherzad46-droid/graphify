@@ -42,9 +42,11 @@ export function capabilities(deps: AppDeps): CapabilitiesDto {
       // AI Best Friend: needs an AI model connected (ANTHROPIC_API_KEY). Production also needs the
       // §10.5 sign-off and a dedicated encryption key.
       aiBestFriend: deps.config.companion.enabled && deps.companion !== null,
+      // Premium can be bought (on the web) once Stripe is set up. Premium given by an admin works
+      // either way; GET /v1/premium says whether this person has it.
+      premium: deps.config.premium.stripe !== null,
       // Later phases. Each needs work or contracts listed in docs/10-roadmap.md.
       strangerChat: false,
-      premium: false,
     },
   };
 }

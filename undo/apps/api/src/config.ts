@@ -26,7 +26,16 @@ export interface Config {
   /** Staff must pass a second step (an authenticator app code) before using staff tools. */
   staffTwoStep: boolean;
   /** Discovery Wheel: free spins per day, reset at midnight in `timeZone`. */
-  wheel: { dailyFreeSpins: number; timeZone: string };
+  /** Wheel spins a day: `dailyFreeSpins` for everyone, `premiumDailySpins` (more) with Premium. */
+  wheel: { dailyFreeSpins: number; premiumDailySpins: number; timeZone: string };
+  /**
+   * Premium. Bought on the web through Stripe when STRIPE_SECRET_KEY is set (with the webhook
+   * secret and the prices on offer, which are read from Stripe). Without it, Premium can still be
+   * given by an admin. `apiBase` exists so tests can stand in for Stripe; production refuses it.
+   */
+  premium: {
+    stripe: { secretKey: string; webhookSecret: string; prices: string[]; apiBase: string; testMode: boolean } | null;
+  };
   /**
    * Private discovery range (docs/01-product-analysis.md). Off unless DISCOVERY_RANGE=true;
    * production also needs the reference of the signed-off fairness review (docs/10-roadmap.md §10.5).
@@ -113,6 +122,21 @@ const EnvSchema = z.object({
   DEMO_ACCOUNTS_LIKE_BACK: booleanString.default(false),
   STAFF_TWO_STEP: booleanString.default(true),
   WHEEL_DAILY_FREE_SPINS: z.coerce.number().int().min(1).max(100).default(5),
+  PREMIUM_WHEEL_DAILY_SPINS: z.coerce.number().int().min(1).max(200).default(15),
+  STRIPE_SECRET_KEY: z
+    .string()
+    .regex(/^(sk|rk)_(test|live)_[A-Za-z0-9]+$/, 'STRIPE_SECRET_KEY must be a Stripe secret or restricted key (sk_… or rk_…)')
+    .optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().regex(/^whsec_[A-Za-z0-9]+$/, 'STRIPE_WEBHOOK_SECRET must be the endpoint’s signing secret (whsec_…)').optional(),
+  STRIPE_PRICES: z
+    .string()
+    .optional()
+    .refine(
+      (v) => v === undefined || v.split(',').every((id) => /^price_[A-Za-z0-9]+$/.test(id.trim())),
+      'STRIPE_PRICES must be Stripe price ids (price_…), separated by commas',
+    )
+    .refine((v) => v === undefined || v.split(',').length <= 4, 'STRIPE_PRICES can list up to 4 prices'),
+  STRIPE_API_BASE: z.url().default('https://api.stripe.com'),
   WHEEL_TIME_ZONE: z
     .string()
     .default('Europe/London')
@@ -214,6 +238,12 @@ export function productionProblems(config: Config): string[] {
   if (config.push.allowLocalEndpoints) {
     problems.push('WEB_PUSH_ALLOW_LOCAL_ENDPOINTS=true lets the server send to local addresses. It is for local testing only.');
   }
+  if (config.premium.stripe?.testMode) {
+    problems.push('STRIPE_SECRET_KEY is a test key: nobody would actually be charged. Use the live key in production.');
+  }
+  if (config.premium.stripe && config.premium.stripe.apiBase !== 'https://api.stripe.com') {
+    problems.push('STRIPE_API_BASE is for tests only. Remove it in production.');
+  }
   if (config.companion.enabled && !config.companion.dedicatedKey) {
     problems.push('AI Best Friend needs COMPANION_ENCRYPTION_KEY, a dedicated key held outside the database.');
   }
@@ -265,6 +295,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     COMPANION_DAILY_MESSAGES: present(env.COMPANION_DAILY_MESSAGES),
     COMPANION_ENCRYPTION_KEY: present(env.COMPANION_ENCRYPTION_KEY),
     COMPANION_SIGNOFF: present(env.COMPANION_SIGNOFF),
+    PREMIUM_WHEEL_DAILY_SPINS: present(env.PREMIUM_WHEEL_DAILY_SPINS),
+    STRIPE_SECRET_KEY: present(env.STRIPE_SECRET_KEY)?.trim(),
+    STRIPE_WEBHOOK_SECRET: present(env.STRIPE_WEBHOOK_SECRET)?.trim(),
+    STRIPE_PRICES: present(env.STRIPE_PRICES),
+    STRIPE_API_BASE: present(env.STRIPE_API_BASE),
   });
   if (!parsed.success) {
     throw new ConfigError(parsed.error.issues.map((i) => `${i.path.join('.') || 'env'}: ${i.message}`));
@@ -276,6 +311,18 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (e.MAIL_TRANSPORT === 'smtp' && !e.SMTP_URL) {
     throw new ConfigError(['SMTP_URL is required when MAIL_TRANSPORT=smtp']);
   }
+  const stripeProblems: string[] = [];
+  if (e.STRIPE_SECRET_KEY && !e.STRIPE_WEBHOOK_SECRET) {
+    stripeProblems.push('STRIPE_WEBHOOK_SECRET is required with STRIPE_SECRET_KEY: without it, payments could never switch Premium on.');
+  }
+  if (e.STRIPE_SECRET_KEY && !e.STRIPE_PRICES) stripeProblems.push('STRIPE_PRICES is required with STRIPE_SECRET_KEY: the prices to offer.');
+  if (!e.STRIPE_SECRET_KEY && (e.STRIPE_WEBHOOK_SECRET || e.STRIPE_PRICES)) {
+    stripeProblems.push('STRIPE_WEBHOOK_SECRET and STRIPE_PRICES need STRIPE_SECRET_KEY.');
+  }
+  if (e.PREMIUM_WHEEL_DAILY_SPINS <= e.WHEEL_DAILY_FREE_SPINS) {
+    stripeProblems.push('PREMIUM_WHEEL_DAILY_SPINS must be more than WHEEL_DAILY_FREE_SPINS.');
+  }
+  if (stripeProblems.length) throw new ConfigError(stripeProblems);
   const config: Config = {
     env: e.NODE_ENV,
     host: e.HOST,
@@ -295,7 +342,19 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     previewPassword: e.PREVIEW_PASSWORD ?? null,
     demoAccountsLikeBack: e.DEMO_ACCOUNTS_LIKE_BACK,
     staffTwoStep: e.STAFF_TWO_STEP,
-    wheel: { dailyFreeSpins: e.WHEEL_DAILY_FREE_SPINS, timeZone: e.WHEEL_TIME_ZONE },
+    wheel: { dailyFreeSpins: e.WHEEL_DAILY_FREE_SPINS, premiumDailySpins: e.PREMIUM_WHEEL_DAILY_SPINS, timeZone: e.WHEEL_TIME_ZONE },
+    premium: {
+      stripe:
+        e.STRIPE_SECRET_KEY && e.STRIPE_WEBHOOK_SECRET && e.STRIPE_PRICES
+          ? {
+              secretKey: e.STRIPE_SECRET_KEY,
+              webhookSecret: e.STRIPE_WEBHOOK_SECRET,
+              prices: [...new Set(e.STRIPE_PRICES.split(',').map((id) => id.trim()))],
+              apiBase: e.STRIPE_API_BASE.replace(/\/+$/, ''),
+              testMode: /^(sk|rk)_test_/.test(e.STRIPE_SECRET_KEY),
+            }
+          : null,
+    },
     discoveryRange: {
       enabled: e.DISCOVERY_RANGE,
       minPopulation: e.DISCOVERY_RANGE_MIN_POPULATION,

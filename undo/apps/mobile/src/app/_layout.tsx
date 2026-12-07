@@ -104,6 +104,7 @@ function AppNavigator() {
           <Stack.Screen name="plan/[id]" />
           <Stack.Screen name="plans" />
           <Stack.Screen name="companion" />
+          <Stack.Screen name="premium" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="connections" />
           <Stack.Screen name="connect/[code]" />

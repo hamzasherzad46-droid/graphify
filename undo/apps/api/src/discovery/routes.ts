@@ -6,6 +6,7 @@ import { parse } from '../lib/validate';
 import { authOf, type Guards } from '../auth/guards';
 import { loadPersonCards } from '../people';
 import { candidateFilters, loadViewer, pickCandidates } from './candidates';
+import { hasPremium } from '../premium/service';
 
 export const DISCOVERY_EXPLANATIONS: Record<DiscoveryMode, string> = {
   compatibility:
@@ -32,7 +33,8 @@ export function registerDiscoveryRoutes(app: FastifyInstance, deps: AppDeps, gua
     const { mode, limit } = parse(DiscoveryQuery, req.query);
 
     const viewer = await loadViewer(pool, auth.userId);
-    const picked = await pickCandidates(pool, auth.userId, viewer, mode, limit, candidateFilters(config));
+    const premium = config.discoveryRange.enabled && (await hasPremium(pool, auth.userId));
+    const picked = await pickCandidates(pool, auth.userId, viewer, mode, limit, candidateFilters(config, premium));
 
     const cards = await loadPersonCards(pool, config, auth.userId, picked.map((p) => p.id));
     const result: DiscoveryCardDto[] = [];

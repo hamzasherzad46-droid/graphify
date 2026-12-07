@@ -144,6 +144,19 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   details). Chats and memories are encrypted with a key for each person, never shown to staff, in
   the data export, and deleted with the account. It checked out with a scripted stand-in in
   place of the AI; it has never talked to a real model yet.
+- **Premium** (built, but **not on sale** until a Stripe account is connected; see below): You →
+  UNDO Premium lists only what Premium really changes here: more Discovery Wheel spins a day (15
+  instead of 5 by default) and, while the private discovery range is switched on, a range that
+  reaches two bands above your own. It says plainly that it doesn't buy matches, likes or a higher
+  place, that it renews until cancelled and how to cancel, and that safety stays free. Plans and
+  prices come from Stripe exactly as Stripe will charge them. You pay on Stripe's own page (UNDO
+  never sees the card); on return Premium is confirmed with Stripe straight away. **Manage
+  Premium** opens Stripe's billing page (change plan, card, receipts, cancel). Deleting the
+  account cancels the subscription first; banning an account cancels it too. Admins can give
+  Premium for a while from the console (with a reason, recorded in the audit log), which is how
+  it can be tried on the test copy without payments. Buying works on the web; the iPhone and
+  Android apps will need Apple's and Google's own purchases. It has been checked against a local
+  stand-in for Stripe, never against Stripe itself.
 - **Safety**: reporting from a profile or a conversation (with block on by default), a blocked list
   with unblock, a safety page with UK emergency numbers, and privacy controls.
 - **Account**: edit profile, photos and preferences, download your data, sign out everywhere, and
@@ -185,14 +198,24 @@ need Xcode or Android Studio (or EAS) on a machine that has them.
 
 ### Not built yet
 
-Phone and Sign in with Apple/Google, notifications in the iPhone and Android apps (web notifications are built), voice message transcripts, automated image scanning and hash matching, Stranger Chat, contact discovery for Mutuals, Premium widening of the discovery range, AI Best
-Friend's connection to the AI model (everything else in it is built), Premium, group outings, venue listings and bookings (Planner Lite is built: plans only), the business dashboard and sponsored placements, and
+Phone and Sign in with Apple/Google, notifications in the iPhone and Android apps (web notifications are built), voice message transcripts, automated image scanning and hash matching, Stranger Chat, contact discovery for Mutuals, AI Best
+Friend's connection to the AI model (everything else in it is built), Premium purchases in the iPhone and Android apps (web purchases through Stripe are built), group outings, venue listings and bookings (Planner Lite is built: plans only), the business dashboard and sponsored placements, and
 company single sign-on for staff (it needs an identity provider such as Google Workspace or
 Microsoft Entra; staff use their UNDO account plus an authenticator app for now). These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need
 commercial agreements listed in [docs/05-partnerships.md](docs/05-partnerships.md). The capabilities
 endpoint reports all of them as `false` (its `planner` flag is `true`, for Planner Lite, and
 `push.web` is `true`, with the key browsers subscribe with). `aiBestFriend` turns `true` only once
-the model connection is in and `ANTHROPIC_API_KEY` is set.
+the model connection is in and `ANTHROPIC_API_KEY` is set. `premium` turns `true` once Stripe is set
+up:
+
+1. In Stripe, create a product (for example "UNDO Premium") with the recurring prices you choose.
+2. Add a webhook endpoint at `<your address>/v1/webhooks/stripe` for `checkout.session.completed`,
+   `customer.subscription.created`, `customer.subscription.updated` and
+   `customer.subscription.deleted`, and copy its signing secret (`whsec_...`).
+3. Save the customer portal settings (Settings → Billing → Customer portal) with cancellation on,
+   and choose what happens when renewal payments keep failing (cancel, or mark unpaid).
+4. Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PRICES` (the price ids, comma
+   separated) on the server. Production refuses a test key.
 
 ## Try it on your phone
 

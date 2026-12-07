@@ -40,10 +40,12 @@ export interface PickedCandidate {
 export interface CandidateFilters {
   discoveryRange: boolean;
   sensitiveFilters: boolean;
+  /** The viewer has Premium, which widens the discovery range (when it is switched on). */
+  premium: boolean;
 }
 
-export function candidateFilters(config: Config): CandidateFilters {
-  return { discoveryRange: config.discoveryRange.enabled, sensitiveFilters: config.sensitive.enabled };
+export function candidateFilters(config: Config, premium: boolean): CandidateFilters {
+  return { discoveryRange: config.discoveryRange.enabled, sensitiveFilters: config.sensitive.enabled, premium };
 }
 
 export async function loadViewer(db: Queryable, userId: string): Promise<Viewer> {
@@ -84,7 +86,7 @@ export async function pickCandidates(
   const eligible = eligibleCandidatesSql({
     excludeMySwipes: true,
     sensitiveFilters: filters.sensitiveFilters,
-    extraWhere: filters.discoveryRange ? discoveryRangeSql() : '',
+    extraWhere: filters.discoveryRange ? discoveryRangeSql(filters.premium) : '',
   });
   if (mode === 'random') {
     const { rows } = await db.query<CandidateRow>(

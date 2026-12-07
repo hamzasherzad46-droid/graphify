@@ -16,6 +16,7 @@ export const keys = {
   companion: ['companion'] as const,
   companionMessages: ['companion-messages'] as const,
   companionMemories: ['companion-memories'] as const,
+  premium: ['premium'] as const,
 };
 
 /** Puts a plan the server sent (in a response or a live update) everywhere it's shown. */

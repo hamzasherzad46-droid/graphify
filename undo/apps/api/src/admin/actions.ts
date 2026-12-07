@@ -5,6 +5,9 @@ import { emails } from '../mail';
 import { revokeAllSessions } from '../auth/sessions';
 import { emailIdentifierHash } from '../auth/routes';
 import { publishMatchRemoved, removeMatchBetween, type MatchRecord } from '../matching/routes';
+import { audit } from '../audit';
+import { cancelLiveSubscriptions } from '../premium/service';
+import { stripeFromConfig } from '../premium/stripe';
 
 export type AccountAction = 'warn' | 'suspend' | 'ban';
 
@@ -69,7 +72,10 @@ export async function applyAccountAction(
   return { targetId: o.targetId, email: target.email, action: o.action, reason: o.reason, suspendedUntil, removedMatches };
 }
 
-/** After commit: signs a banned person out everywhere, ends their matches live, and emails them. */
+/**
+ * After commit: signs a banned person out everywhere, ends their matches live, cancels any Premium
+ * subscription (a banned account can't use it or reach the page to cancel it), and emails them.
+ */
 export async function notifyAccountAction(deps: AppDeps, r: AccountActionResult): Promise<void> {
   const send = async (m: { subject: string; text: string }) => {
     if (r.email) await deps.mailer.send({ to: r.email, ...m }).catch(() => undefined);
@@ -77,6 +83,22 @@ export async function notifyAccountAction(deps: AppDeps, r: AccountActionResult)
   if (r.action === 'ban') {
     await deps.pubsub.publish(r.targetId, { kind: 'revoke', sessionId: null });
     for (const m of r.removedMatches) await publishMatchRemoved(deps, m);
+    try {
+      const cancelled = await cancelLiveSubscriptions(deps.pool, stripeFromConfig(deps.config), r.targetId);
+      if (cancelled) {
+        await audit(deps.pool, { actorKind: 'system', actorId: null, action: 'premium.cancelled_for_ban', targetKind: 'user', targetId: r.targetId });
+      }
+    } catch (err) {
+      // Shown in the audit log and on the account in the console, so staff can cancel it in Stripe.
+      await audit(deps.pool, {
+        actorKind: 'system',
+        actorId: null,
+        action: 'premium.cancel_failed',
+        targetKind: 'user',
+        targetId: r.targetId,
+        metadata: { error: err instanceof Error ? err.message : 'unknown' },
+      }).catch(() => undefined);
+    }
     await send(emails.banned(r.reason));
   } else if (r.action === 'suspend' && r.suspendedUntil) {
     await send(emails.suspended(r.reason, r.suspendedUntil));

@@ -27,6 +27,8 @@ export const RANGE = {
   /** Strength of the pull towards the median, in "expected likes". */
   priorStrength: 5,
   middleBand: 5,
+  /** With Premium: every band up to this many above yours (docs/01-product-analysis.md). */
+  premiumBandsAbove: 2,
 } as const;
 
 export interface DecisionStats {
@@ -134,9 +136,17 @@ export async function recomputeBands(pool: Pool, minPopulation: number): Promise
  * Extra condition for candidate selection (Discover and the Wheel): people in my band or below,
  * people still in their first two weeks, and a small share of the band just above mine. The share
  * is chosen by a hash of both ids and the date, so it is stable for a day and differs between people.
+ * With Premium the range reaches `premiumBandsAbove` bands above mine instead, in full.
  */
-export function discoveryRangeSql(): string {
+export function discoveryRangeSql(premium = false): string {
   const band = (who: string) => `coalesce((select ds.band from discovery_stats ds where ds.user_id = ${who}.id), ${RANGE.middleBand})`;
+  if (premium) {
+    return `
+       and (
+         ${band('c')} <= ${band('me')} + ${RANGE.premiumBandsAbove}
+         or cp.created_at > now() - interval '${RANGE.explorationDays} days'
+       )`;
+  }
   return `
        and (
          ${band('c')} <= ${band('me')}

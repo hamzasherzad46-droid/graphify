@@ -1,8 +1,12 @@
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
-import { GENDER_LABELS, INTENT_LABELS } from '@undo/shared';
+import { useQuery } from '@tanstack/react-query';
+import { GENDER_LABELS, INTENT_LABELS, type PremiumStateDto } from '@undo/shared';
+import { get } from '../../lib/api';
+import { keys } from '../../lib/cache';
 import { mediaUrl } from '../../lib/config';
+import { statusLine } from '../../features/premium';
 import { useMe, useSession } from '../../lib/session';
 import { Button, ListRow, Notice, Screen, Section, Text } from '../../ui/components';
 import { radii, spacing, useColors } from '../../ui/theme';
@@ -14,6 +18,10 @@ export default function You() {
   const main = me.photos[0];
   const pendingPhotos = me.photos.filter((p) => p.status === 'pending').length;
   const rejectedPhotos = me.photos.filter((p) => p.status === 'rejected').length;
+  const premium = useQuery({ queryKey: keys.premium, queryFn: () => get<PremiumStateDto>('/v1/premium') });
+  const premiumStatus = premium.data?.status;
+  // Shown when Premium can be bought, or when this person has it (for example given by the team).
+  const showPremium = !!capabilities?.features.premium || !!premiumStatus?.active;
 
   return (
     <Screen edges={['top']}>
@@ -65,6 +73,17 @@ export default function You() {
           onPress={() => router.push('/settings/how-discovery-works')}
         />
       </Section>
+
+      {showPremium ? (
+        <Section title="Premium">
+          <ListRow
+            icon="spark"
+            label="UNDO Premium"
+            detail={premiumStatus?.active ? statusLine(premiumStatus) : 'What it adds, plans and prices'}
+            onPress={() => router.push('/premium')}
+          />
+        </Section>
+      ) : null}
 
       <Section title="Plans">
         <ListRow icon="calendar" label="Your plans" detail="Things you’re planning with your matches" onPress={() => router.push('/plans')} />

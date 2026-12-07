@@ -8,7 +8,8 @@ const THIRTY_DAYS = 30 * 24 * 60 * 60;
 
 /**
  * Public files a browser fetches on its own, often without the cookie: the Home Screen manifest and
- * icons, the notification icons and the service worker. They hold nothing private.
+ * icons, the notification icons and the service worker. They hold nothing private. Also Stripe's
+ * payment notifications.
  */
 const OPEN_PATHS = new Set([
   '/health',
@@ -20,6 +21,8 @@ const OPEN_PATHS = new Set([
   '/icon-512.png',
   '/apple-touch-icon.png',
   '/badge-96.png',
+  // Payment notifications from Stripe, which can't know the password. Each one is signature-checked.
+  '/v1/webhooks/stripe',
 ]);
 
 function digest(value: string): Buffer {

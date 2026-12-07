@@ -12,6 +12,9 @@ import { publishMatchRemoved, type MatchRecord } from '../matching/routes';
 import { RANGE } from '../discovery/range';
 import { exportSensitive } from '../sensitive/routes';
 import { exportCompanion } from '../companion/routes';
+import { exportPremium } from '../premium/routes';
+import { cancelLiveSubscriptions } from '../premium/service';
+import { stripeFromConfig } from '../premium/stripe';
 import { signMediaUrl } from '../media/signing';
 
 export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
@@ -116,6 +119,7 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guard
            from outing_votes v join outing_options op on op.id = v.option_id where v.user_id = $1 order by v.updated_at`,
       ),
       aiBestFriend: await exportCompanion(pool, config, id),
+      premium: await exportPremium(pool, id),
       blocks: await q(`select blocked_id, created_at from blocks where blocker_id = $1`),
       reportsMade: await q(
         `select id, category, context, details, status, created_at from reports where reporter_id = $1`,
@@ -140,6 +144,28 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guard
     ]);
     if (!rows[0] || !(await verifyPassword(rows[0].password_hash, password))) {
       throw new HttpError(401, 'invalid_credentials', 'That password is incorrect.');
+    }
+
+    // Premium first: nobody should go on paying for an account that no longer exists.
+    try {
+      const cancelled = await cancelLiveSubscriptions(pool, stripeFromConfig(config), auth.userId);
+      if (cancelled) {
+        await audit(pool, {
+          actorKind: 'user',
+          actorId: auth.userId,
+          action: 'premium.cancelled_for_deletion',
+          targetKind: 'user',
+          targetId: auth.userId,
+          metadata: { subscriptions: cancelled },
+        });
+      }
+    } catch (err) {
+      req.log.error({ err }, 'Premium could not be cancelled before account deletion');
+      throw new HttpError(
+        503,
+        'premium_cancel_failed',
+        'Your Premium subscription couldn’t be cancelled just now, so your account hasn’t been deleted (you would have kept being charged). Try again in a few minutes.',
+      );
     }
 
     const { photoKeys, matches } = await withTransaction(pool, async (db) => {

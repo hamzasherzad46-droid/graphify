@@ -69,6 +69,10 @@ export default function HowDiscoveryWorks() {
               middle.
             </Para>
             <Para>
+              With Premium, you see everyone up to two bands above yours instead of a small share of the band just above. Premium
+              doesn’t change your own band or who sees you, and it can’t make anyone like you back.
+            </Para>
+            <Para>
               It never uses your photos, looks, ethnicity, skin tone, messages or payments. Your band is never shown to anyone, and
               not as a number in the app; your data export includes it. We check regularly that bands don’t treat any group unfairly.
             </Para>

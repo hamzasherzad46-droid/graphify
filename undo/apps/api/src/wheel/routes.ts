@@ -21,6 +21,7 @@ import { loadPersonCards } from '../people';
 import { eligibleCandidatesSql } from '../discovery/eligibility';
 import { candidateFilters, loadViewer, pickCandidates, type PickedCandidate } from '../discovery/candidates';
 import { RANGE_NOTE } from '../discovery/routes';
+import { hasPremium } from '../premium/service';
 
 /** Most people on the wheel at once. Fewer when fewer people fit. */
 export const WHEEL_SIZE = 8;
@@ -87,27 +88,30 @@ interface SpinRow {
 
 export function registerWheelRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
   const { pool, config, limiter } = deps;
-  const { dailyFreeSpins, timeZone } = config.wheel;
+  const { dailyFreeSpins, premiumDailySpins, timeZone } = config.wheel;
   const zoneName = timeZone === 'Europe/London' ? 'UK time' : timeZone;
 
-  async function allowance(db: Queryable, userId: string): Promise<WheelAllowanceDto> {
+  /** Every spin today counts; Premium raises the daily number. */
+  async function allowance(db: Queryable, userId: string, premium: boolean): Promise<WheelAllowanceDto> {
     const { rows } = await db.query<{ used: number; resets_at: Date }>(
       `select count(s.id)::int as used,
               ((date_trunc('day', now() at time zone $2) + interval '1 day') at time zone $2) as resets_at
          from (select 1) one
          left join wheel_spins s
            on s.user_id = $1
-          and s.allowance_source = 'daily_free'
           and s.created_at >= (date_trunc('day', now() at time zone $2) at time zone $2)`,
       [userId, timeZone],
     );
     const used = rows[0]!.used;
+    const daily = premium ? premiumDailySpins : dailyFreeSpins;
     return {
-      daily: dailyFreeSpins,
+      daily,
       used,
-      left: Math.max(0, dailyFreeSpins - used),
+      left: Math.max(0, daily - used),
       resetsAt: rows[0]!.resets_at.toISOString(),
       timeZone,
+      premium,
+      freeDaily: dailyFreeSpins,
     };
   }
 
@@ -129,7 +133,7 @@ export function registerWheelRoutes(app: FastifyInstance, deps: AppDeps, guards:
 
   app.get('/v1/wheel', { preHandler: guards.onboarded }, async (req): Promise<WheelStateDto> => {
     const auth = authOf(req);
-    const current = await allowance(pool, auth.userId);
+    const current = await allowance(pool, auth.userId, await hasPremium(pool, auth.userId));
     // Today's latest spin, if that person is still someone you could like or pass on.
     const { rows } = await pool.query<SpinRow>(
       `select id, mode, result_user_id, segments, result_index, reasons, created_at
@@ -161,7 +165,8 @@ export function registerWheelRoutes(app: FastifyInstance, deps: AppDeps, guards:
     return withTransaction(pool, async (db) => {
       // One spin at a time per member, so two quick taps cannot both use the last spin.
       await db.query(`select pg_advisory_xact_lock(hashtextextended('wheel:' || $1::text, 0))`, [auth.userId]);
-      const before = await allowance(db, auth.userId);
+      const premium = await hasPremium(db, auth.userId);
+      const before = await allowance(db, auth.userId, premium);
       if (before.left <= 0) {
         throw new HttpError(
           409,
@@ -171,7 +176,7 @@ export function registerWheelRoutes(app: FastifyInstance, deps: AppDeps, guards:
       }
 
       const viewer = await loadViewer(db, auth.userId);
-      const ranked = await pickCandidates(db, auth.userId, viewer, mode, WHEEL_SIZE, candidateFilters(config));
+      const ranked = await pickCandidates(db, auth.userId, viewer, mode, WHEEL_SIZE, candidateFilters(config, premium));
       if (ranked.length === 0) return { spin: null, allowance: before };
       // Compatibility candidates arrive best-first; shuffle so a slice's position says nothing.
       const people = mode === 'random' ? ranked : shuffle(ranked);
@@ -180,10 +185,19 @@ export function registerWheelRoutes(app: FastifyInstance, deps: AppDeps, guards:
       const segments = segmentsFor(people);
 
       const { rows } = await db.query<SpinRow>(
-        `insert into wheel_spins (user_id, mode, result_user_id, segments, result_index, reasons)
-         values ($1, $2, $3, $4, $5, $6)
+        `insert into wheel_spins (user_id, mode, result_user_id, segments, result_index, reasons, allowance_source)
+         values ($1, $2, $3, $4, $5, $6, $7)
          returning id, mode, result_user_id, segments, result_index, reasons, created_at`,
-        [auth.userId, mode, chosen.id, JSON.stringify(segments), index, JSON.stringify(chosen.reasons)],
+        [
+          auth.userId,
+          mode,
+          chosen.id,
+          JSON.stringify(segments),
+          index,
+          JSON.stringify(chosen.reasons),
+          // Spins past the free number are the Premium extra.
+          before.used >= dailyFreeSpins ? 'premium' : 'daily_free',
+        ],
       );
       const spin = await toDto(db, auth.userId, viewer.interests, rows[0]!);
       if (!spin) throw new HttpError(409, 'wheel_retry', 'That person just became unavailable. Spin again: this one was not counted.');

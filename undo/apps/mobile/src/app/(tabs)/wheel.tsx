@@ -15,6 +15,7 @@ import type {
   WheelStateDto,
 } from '@undo/shared';
 import { ApiError, errorMessage, get, post } from '../../lib/api';
+import { useSession } from '../../lib/session';
 import { onPersonHidden } from '../../lib/hidden-people';
 import { markMatchShown } from '../../lib/match-moments';
 import { Button, IconButton, Loading, Notice, Segmented, Text } from '../../ui/components';
@@ -51,6 +52,7 @@ function clock(iso: string): string {
 
 export default function WheelScreen() {
   const c = useColors();
+  const { capabilities } = useSession();
   const { width, height } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const sounds = useWheelSounds();
@@ -272,6 +274,9 @@ export default function WheelScreen() {
               They come back at {clock(allowance.resetsAt)} (in {untilText(allowance.resetsAt, now)}).
             </Text>
           ) : null}
+          {outOfSpins && capabilities?.features.premium && !allowance.premium ? (
+            <Button label="More spins a day with Premium" kind="ghost" onPress={() => router.push('/premium')} testID="wheel-premium" />
+          ) : null}
           {error ? (
             <View style={{ alignSelf: 'stretch' }}>
               <Notice tone="danger">{error}</Notice>
@@ -348,9 +353,15 @@ export default function WheelScreen() {
       <Sheet visible={showHow} onClose={() => setShowHow(false)} title="How the wheel works">
         <Text style={{ marginBottom: spacing.md }}>{state.explanations[mode]}</Text>
         <Text muted style={{ marginBottom: spacing.md }}>
-          Who the wheel stops on is decided by our server when you tap Spin; the animation then turns to that result. You get{' '}
-          {allowance.daily} free spins a day, and they come back at midnight, {zoneName(allowance.timeZone)}. Spins can’t be bought. A spin when
-          nobody fits isn’t counted.
+          Who the wheel stops on is decided by our server when you tap Spin; the animation then turns to that result.{' '}
+          {allowance.premium
+            ? `With Premium you get ${allowance.daily} spins a day (${allowance.freeDaily} without)`
+            : `You get ${allowance.daily} free spins a day`}
+          , and they come back at midnight, {zoneName(allowance.timeZone)}.{' '}
+          {capabilities?.features.premium
+            ? 'Spins can’t be bought one at a time; Premium raises the number you get each day.'
+            : 'Spins can’t be bought.'}{' '}
+          A spin when nobody fits isn’t counted.
         </Text>
         <Text muted style={{ marginBottom: spacing.md }}>
           Everyone on the wheel has passed an age check and has a photo approved by our team, and fits your filters while you

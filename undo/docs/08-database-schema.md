@@ -180,6 +180,14 @@ alter table messages add column media_id uuid references media(id) on delete set
 ## 8.3 Phase 3 — intelligence and Premium
 
 ```sql
+-- Premium as built (migration 0012): no plans table, because prices live in Stripe and are read
+-- from it (STRIPE_PRICES lists which); no entitlements table, because whether someone has Premium is
+-- worked out on each request from `subscriptions` (Stripe's own status text, period end, cancel at
+-- period end, cancel_at, ended_at) and `premium_grants` (time given by an admin, with reason,
+-- expiry and removal). `billing_customers` links a person to their Stripe customer.
+-- `webhook_events` keeps only the provider, event id and type (no payload) so a repeat is
+-- recognised. All of these are deleted with the account (after live subscriptions are cancelled).
+-- The design below is the original plan, kept for the store purchases still to come.
 create table plans (
   code          text primary key,               -- 'premium_1m', 'premium_3m', ...
   name          text not null,

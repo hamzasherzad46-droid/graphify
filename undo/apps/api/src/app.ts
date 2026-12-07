@@ -26,6 +26,7 @@ import { registerConsoleRoutes } from './admin/console';
 import { registerStaffTwoStepRoutes } from './staff/two-step';
 import { registerAccountRoutes } from './account/routes';
 import { registerRealtime } from './realtime/socket';
+import { registerPremiumRoutes } from './premium/routes';
 import { capabilities } from './capabilities';
 import { registerDevInbox } from './dev-inbox';
 import { registerPreviewGate } from './preview-gate';
@@ -120,6 +121,7 @@ export async function buildApp(deps: AppDeps, options: BuildOptions = {}): Promi
   registerPlannerRoutes(app, deps, guards);
   registerPushRoutes(app, deps, guards);
   registerCompanionRoutes(app, deps, guards);
+  registerPremiumRoutes(app, deps, guards);
   registerSafetyRoutes(app, deps, guards);
   registerAdminRoutes(app, deps, guards);
   registerConsoleRoutes(app, deps, guards);

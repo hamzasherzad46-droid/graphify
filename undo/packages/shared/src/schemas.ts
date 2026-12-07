@@ -473,3 +473,21 @@ export const StaffTwoStepVerifyInput = z
     path: ['code'],
     message: 'Enter a code from your authenticator app, or a recovery code',
   });
+
+// ---- Premium (M15) ----
+
+/** Start buying Premium on the web: one of the plans GET /v1/premium offers. */
+export const PremiumCheckoutInput = z.object({
+  priceId: z.string().trim().regex(/^price_[A-Za-z0-9]+$/, 'Choose a plan'),
+});
+
+/** After Stripe Checkout sends the person back: the session id from the return address. */
+export const PremiumCheckoutSyncInput = z.object({
+  sessionId: z.string().trim().regex(/^cs_(test|live)_[A-Za-z0-9]+$/, 'Unknown checkout'),
+});
+
+/** An admin gives someone Premium for a number of days (for example to test it, or to make up for a problem). */
+export const PremiumGrantInput = z.object({
+  days: z.number().int().min(1, 'At least 1 day').max(366, 'At most 366 days'),
+  reason: z.string().trim().min(3, 'Give a reason').max(500),
+});

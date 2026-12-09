@@ -217,6 +217,10 @@ up:
 4. Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PRICES` (the price ids, comma
    separated) on the server. Production refuses a test key.
 
+Checkout always turns off Stripe's Managed Payments (Stripe selling on your behalf, for an extra
+fee), which Stripe switches on by default for new accounts. UNDO is the seller, so tax on sales
+(such as VAT) is UNDO's to handle.
+
 ## Try it on your phone
 
 [`render.yaml`](render.yaml) sets up a private test copy on Render's free plan. It is one web service

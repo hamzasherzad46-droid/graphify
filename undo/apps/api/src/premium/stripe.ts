@@ -118,6 +118,9 @@ export class StripeClient {
       customer: params.customer ?? undefined,
       metadata: { user_id: params.userId },
       subscription_data: { metadata: { user_id: params.userId } },
+      // UNDO sells as itself. Stripe's Managed Payments (Stripe as the seller, for an extra
+      // fee) is on by default for new accounts, so it is turned off here explicitly.
+      managed_payments: { enabled: false },
     });
   }
 

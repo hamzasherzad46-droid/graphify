@@ -320,6 +320,7 @@ describe('buying on the web with Stripe', () => {
       client_reference_id: p.userId,
       'metadata[user_id]': p.userId,
       'subscription_data[metadata][user_id]': p.userId,
+      'managed_payments[enabled]': 'false',
     });
   });
 

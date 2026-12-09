@@ -144,16 +144,22 @@ export interface WheelSpinDto {
 }
 
 export interface WheelAllowanceDto {
-  daily: number;
+  /** Spins a day; null means no daily limit (UNDUX). */
+  daily: number | null;
   used: number;
-  left: number;
+  /** Null when there is no daily limit. */
+  left: number | null;
   /** When today's spins come back (midnight in `timeZone`). */
   resetsAt: string;
   timeZone: string;
-  /** True when `daily` is the Premium allowance. */
+  /** True when `daily` is a paid allowance (UNDO+ or UNDUX). */
   premium: boolean;
-  /** Spins a day without Premium (the same as `daily` when `premium` is false). */
+  /** The paid tier behind the allowance, or null without one. */
+  tier: PremiumTier | null;
+  /** Spins a day without UNDO+ or UNDUX. */
   freeDaily: number;
+  /** The most spins anyone can make in an hour, to stop automated use. */
+  perHour: number;
 }
 
 export interface WheelStateDto {
@@ -513,6 +519,7 @@ export interface AdminUserDetailDto extends AdminUserSummaryDto {
 
 export interface AdminPremiumGrantDto {
   id: string;
+  tier: PremiumTier;
   reason: string;
   expiresAt: string;
   revokedAt: string | null;
@@ -523,7 +530,14 @@ export interface AdminPremiumGrantDto {
 export interface AdminPremiumDto {
   status: PremiumStatusDto;
   grants: AdminPremiumGrantDto[];
-  subscriptions: Array<{ store: PremiumStore; status: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; updatedAt: string }>;
+  subscriptions: Array<{
+    store: PremiumStore;
+    tier: PremiumTier;
+    status: string;
+    currentPeriodEnd: string | null;
+    cancelAtPeriodEnd: boolean;
+    updatedAt: string;
+  }>;
 }
 
 export interface AuditEntryDto {
@@ -645,9 +659,16 @@ export interface CompanionMemoryDto {
 
 export type PremiumStore = 'stripe' | 'app_store' | 'play_store';
 
+/** The paid tiers, lowest first: UNDO+, and UNDUX above it. */
+export const PREMIUM_TIERS = ['plus', 'undux'] as const;
+export type PremiumTier = (typeof PREMIUM_TIERS)[number];
+export const PREMIUM_TIER_NAMES: Record<PremiumTier, string> = { plus: 'UNDO+', undux: 'UNDUX' };
+
 /** Whether someone has Premium right now, worked out by the server. */
 export interface PremiumStatusDto {
   active: boolean;
+  /** The highest tier the person has now; null without one. */
+  tier: PremiumTier | null;
   /** Why: a paid subscription, or time given by the UNDO team. Null without Premium. */
   source: 'subscription' | 'staff_grant' | null;
   /** When the current paid period, or the given time, ends. */
@@ -662,6 +683,8 @@ export interface PremiumStatusDto {
 
 export interface PremiumPlanDto {
   priceId: string;
+  /** Which tier this price buys, from the `undo_tier` label on its Stripe product. */
+  tier: PremiumTier;
   /** The product's name in Stripe. */
   name: string;
   /** In the currency's smallest unit (pence for GBP), exactly as Stripe charges it. */
@@ -677,7 +700,7 @@ export interface PremiumPlanDto {
 }
 
 export interface PremiumBenefitDto {
-  id: 'extra_spins' | 'wider_range';
+  id: 'extra_spins' | 'wider_range' | 'unlimited_spins' | 'full_range';
   title: string;
   detail: string;
 }
@@ -689,10 +712,16 @@ export interface PremiumStateDto {
   unavailableReason: string | null;
   status: PremiumStatusDto;
   plans: PremiumPlanDto[];
-  /** Only what Premium really changes on this deployment. */
-  benefits: PremiumBenefitDto[];
+  /** Each tier, lowest first, with only what it really changes on this deployment. */
+  tiers: PremiumTierDto[];
   /** Renewal, cancellation and what Premium does not do, shown before buying. */
   terms: string[];
+}
+
+export interface PremiumTierDto {
+  tier: PremiumTier;
+  name: string;
+  benefits: PremiumBenefitDto[];
 }
 
 /** Where to send the person next (Stripe Checkout, or Stripe's billing page). */

@@ -97,7 +97,7 @@ export class FakeStripe {
     if ((m = path.match(/^\/v1\/subscriptions\/([^/]+)$/))) {
       const sub = this.subscriptions.get(m[1]!);
       if (!sub) return this.missing('subscription');
-      if (method === 'GET') return [200, sub];
+      if (method === 'GET') return [200, form.getAll('expand[0]').includes('items.data.price.product') ? this.expanded(sub) : sub];
       if (method === 'DELETE') {
         if (sub.status === 'canceled') {
           return [400, { error: { type: 'invalid_request_error', message: 'This subscription has already been canceled.' } }];
@@ -110,14 +110,25 @@ export class FakeStripe {
     return [404, { error: { type: 'invalid_request_error', message: `Unrecognized request URL (${method}: ${path})` } }];
   }
 
+  /** The subscription with each item's full product, as Stripe answers `expand[]=items.data.price.product`. */
+  private expanded(sub: StripeSubscription): StripeSubscription {
+    return {
+      ...sub,
+      items: {
+        data: sub.items.data.map((item) => ({ ...item, price: { ...item.price, product: this.prices.get(item.price.id)?.product } })),
+      },
+    };
+  }
+
   publicSession(s: StripeCheckoutSession & { _params?: URLSearchParams }): StripeCheckoutSession {
     const { _params, ...rest } = s;
     void _params;
     return rest;
   }
 
-  addPrice(id: string, o: Partial<StripePrice> & { productName?: string; productActive?: boolean } = {}): void {
-    const { productName, productActive, ...rest } = o;
+  /** `productTier` sets the product's `undo_tier` label; without it the product has no label (UNDO+). */
+  addPrice(id: string, o: Partial<StripePrice> & { productName?: string; productActive?: boolean; productTier?: string } = {}): void {
+    const { productName, productActive, productTier, ...rest } = o;
     this.prices.set(id, {
       id,
       active: true,
@@ -127,7 +138,12 @@ export class FakeStripe {
       recurring: { interval: 'month', interval_count: 1, usage_type: 'licensed' },
       tax_behavior: 'inclusive',
       nickname: null,
-      product: { id: 'prod_premium', name: productName ?? 'UNDO Premium', active: productActive ?? true },
+      product: {
+        id: productTier ? `prod_${productTier}` : 'prod_premium',
+        name: productName ?? 'UNDO Premium',
+        active: productActive ?? true,
+        metadata: productTier ? { undo_tier: productTier } : {},
+      },
       ...rest,
     });
   }
@@ -149,7 +165,7 @@ export class FakeStripe {
         data: [
           {
             current_period_end: Math.floor(Date.now() / 1000) + (o.days ?? 30) * 86_400,
-            price: { id: s._params.get('line_items[0][price]')! },
+            price: this.itemPrice(s._params.get('line_items[0][price]')!),
           },
         ],
       },
@@ -157,6 +173,18 @@ export class FakeStripe {
     this.subscriptions.set(subId, sub);
     Object.assign(s, { status: 'complete', customer, subscription: subId });
     return sub;
+  }
+
+  /** A subscription item's price: the product is only an id unless expanded. */
+  private itemPrice(priceId: string): { id: string; product?: string } {
+    const product = this.prices.get(priceId)?.product;
+    return { id: priceId, product: typeof product === 'string' ? product : product?.id };
+  }
+
+  /** What switching plan in Stripe's billing page does: the subscription's item moves to another price. */
+  switchPrice(subId: string, priceId: string): void {
+    const sub = this.subscriptions.get(subId)!;
+    sub.items.data[0]!.price = this.itemPrice(priceId);
   }
 
   count(method: string, pathPrefix: string): number {

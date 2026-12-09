@@ -136,7 +136,7 @@ export default function WheelScreen() {
   }, [sounds]);
 
   async function spin() {
-    if (phase === 'spinning' || !allowance || allowance.left <= 0) return;
+    if (phase === 'spinning' || !allowance || (allowance.left !== null && allowance.left <= 0)) return;
     setError(null);
     setWinner(null);
     setResult(null);
@@ -226,7 +226,8 @@ export default function WheelScreen() {
   }
 
   const spinning = phase === 'spinning';
-  const outOfSpins = allowance.left <= 0;
+  // UNDUX has no daily limit: `left` is null.
+  const outOfSpins = allowance.left !== null && allowance.left <= 0;
   const spinLabel = spinning ? 'Spinning…' : outOfSpins ? 'No spins left today' : phase === 'revealed' ? 'Spin again' : 'Spin';
 
   return (
@@ -253,9 +254,11 @@ export default function WheelScreen() {
           contentContainerStyle={{ padding: spacing.xl, paddingBottom: result ? 120 : spacing.xxl, alignItems: 'center', gap: spacing.lg }}
         >
           <Text muted style={{ alignSelf: 'stretch', textAlign: 'center' }} testID="spins-left">
-            {outOfSpins
-              ? `You’ve used today’s ${allowance.daily} spins.`
-              : `${allowance.left} of ${allowance.daily} spins left today`}
+            {allowance.left === null
+              ? 'Unlimited spins with UNDUX'
+              : outOfSpins
+                ? `You’ve used today’s ${allowance.daily} spins.`
+                : `${allowance.left} of ${allowance.daily} spins left today`}
           </Text>
 
           <Wheel ref={wheel} size={size} segments={segments} winner={winner} onTick={onTick} />
@@ -274,8 +277,13 @@ export default function WheelScreen() {
               They come back at {clock(allowance.resetsAt)} (in {untilText(allowance.resetsAt, now)}).
             </Text>
           ) : null}
-          {outOfSpins && capabilities?.features.premium && !allowance.premium ? (
-            <Button label="More spins a day with UNDO+" kind="ghost" onPress={() => router.push('/premium')} testID="wheel-premium" />
+          {outOfSpins && capabilities?.features.premium ? (
+            <Button
+              label={allowance.tier === 'plus' ? 'Unlimited spins with UNDUX' : 'More spins with UNDO+ or UNDUX'}
+              kind="ghost"
+              onPress={() => router.push('/premium')}
+              testID="wheel-premium"
+            />
           ) : null}
           {error ? (
             <View style={{ alignSelf: 'stretch' }}>
@@ -354,12 +362,15 @@ export default function WheelScreen() {
         <Text style={{ marginBottom: spacing.md }}>{state.explanations[mode]}</Text>
         <Text muted style={{ marginBottom: spacing.md }}>
           Who the wheel stops on is decided by our server when you tap Spin; the animation then turns to that result.{' '}
-          {allowance.premium
-            ? `With UNDO+ you get ${allowance.daily} spins a day (${allowance.freeDaily} without)`
-            : `You get ${allowance.daily} free spins a day`}
-          , and they come back at midnight, {zoneName(allowance.timeZone)}.{' '}
+          {allowance.daily === null
+            ? `With UNDUX there’s no daily limit on spins (${allowance.freeDaily} a day without). To stop automated use, everyone can spin at most ${allowance.perHour} times an hour.`
+            : `${
+                allowance.tier === 'plus'
+                  ? `With UNDO+ you get ${allowance.daily} spins a day (${allowance.freeDaily} without)`
+                  : `You get ${allowance.daily} free spins a day`
+              }, and they come back at midnight, ${zoneName(allowance.timeZone)}.`}{' '}
           {capabilities?.features.premium
-            ? 'Spins can’t be bought one at a time; UNDO+ raises the number you get each day.'
+            ? 'Spins can’t be bought one at a time; UNDO+ raises the number you get each day, and UNDUX removes the daily limit.'
             : 'Spins can’t be bought.'}{' '}
           A spin when nobody fits isn’t counted.
         </Text>

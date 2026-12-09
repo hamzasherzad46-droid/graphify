@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Platform, Share } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import type { PremiumStateDto } from '@undo/shared';
+import { PREMIUM_TIER_NAMES, type PremiumStateDto } from '@undo/shared';
 import { errorMessage, del, get } from '../../lib/api';
 import { keys } from '../../lib/cache';
 import { useMe, useSession } from '../../lib/session';
@@ -22,6 +22,7 @@ export default function Account() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const premium = useQuery({ queryKey: keys.premium, queryFn: () => get<PremiumStateDto>('/v1/premium') });
   const paying = premium.data?.status.active && premium.data.status.source === 'subscription' && premium.data.status.renews;
+  const plan = premium.data?.status.tier ? PREMIUM_TIER_NAMES[premium.data.status.tier] : 'UNDO+';
 
   async function exportData() {
     setExporting(true);
@@ -93,7 +94,7 @@ export default function Account() {
         </Text>
         {paying ? (
           <Notice tone="warning">
-            You have an UNDO+ subscription. Deleting your account cancels it first, straight away, so you won’t be charged again.
+            You have an {plan} subscription. Deleting your account cancels it first, straight away, so you won’t be charged again.
           </Notice>
         ) : null}
         {deleteError ? <Notice tone="danger">{deleteError}</Notice> : null}
@@ -128,7 +129,7 @@ export default function Account() {
         title="Delete your account?"
         message={
           paying
-            ? 'This can’t be undone. Your UNDO+ subscription is cancelled first, and your matches will lose your conversations with them.'
+            ? `This can’t be undone. Your ${plan} subscription is cancelled first, and your matches will lose your conversations with them.`
             : 'This can’t be undone. Your matches will lose your conversations with them.'
         }
         confirmLabel="Delete permanently"

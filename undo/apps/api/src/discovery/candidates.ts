@@ -1,4 +1,4 @@
-import type { DiscoveryMode, Intent, RelationshipGoal } from '@undo/shared';
+import type { DiscoveryMode, Intent, PremiumTier, RelationshipGoal } from '@undo/shared';
 import type { Config } from '../config';
 import type { Queryable } from '../db';
 import { eligibleCandidatesSql } from './eligibility';
@@ -40,12 +40,12 @@ export interface PickedCandidate {
 export interface CandidateFilters {
   discoveryRange: boolean;
   sensitiveFilters: boolean;
-  /** The viewer has Premium, which widens the discovery range (when it is switched on). */
-  premium: boolean;
+  /** The viewer's paid tier, which widens the discovery range (when it is switched on). */
+  tier: PremiumTier | null;
 }
 
-export function candidateFilters(config: Config, premium: boolean): CandidateFilters {
-  return { discoveryRange: config.discoveryRange.enabled, sensitiveFilters: config.sensitive.enabled, premium };
+export function candidateFilters(config: Config, tier: PremiumTier | null): CandidateFilters {
+  return { discoveryRange: config.discoveryRange.enabled, sensitiveFilters: config.sensitive.enabled, tier };
 }
 
 export async function loadViewer(db: Queryable, userId: string): Promise<Viewer> {
@@ -86,7 +86,7 @@ export async function pickCandidates(
   const eligible = eligibleCandidatesSql({
     excludeMySwipes: true,
     sensitiveFilters: filters.sensitiveFilters,
-    extraWhere: filters.discoveryRange ? discoveryRangeSql(filters.premium) : '',
+    extraWhere: filters.discoveryRange ? discoveryRangeSql(filters.tier) : '',
   });
   if (mode === 'random') {
     const { rows } = await db.query<CandidateRow>(

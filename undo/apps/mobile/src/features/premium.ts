@@ -1,4 +1,4 @@
-import type { PremiumPlanDto, PremiumStatusDto } from '@undo/shared';
+import { PREMIUM_TIER_NAMES, type PremiumPlanDto, type PremiumStatusDto } from '@undo/shared';
 
 const UNIT: Record<PremiumPlanDto['interval'], [string, string]> = {
   day: ['day', 'days'],
@@ -23,10 +23,11 @@ export function longDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/** One line about someone's Premium, for the You tab and the console. */
+/** One line about someone's membership, for the You tab and the console: "UNDUX · renews 9 January 2027". */
 export function statusLine(s: PremiumStatusDto): string {
   if (!s.active || !s.until) return 'Not active';
-  if (s.source === 'staff_grant') return `On until ${longDate(s.until)} (given by the UNDO team)`;
-  if (s.problem === 'payment_failed') return 'On, but the last payment didn’t go through';
-  return s.renews ? `On · renews ${longDate(s.until)}` : `On until ${longDate(s.until)} · won’t renew`;
+  const name = s.tier ? PREMIUM_TIER_NAMES[s.tier] : 'On';
+  if (s.source === 'staff_grant') return `${name} until ${longDate(s.until)} (given by the UNDO team)`;
+  if (s.problem === 'payment_failed') return `${name}, but the last payment didn’t go through`;
+  return s.renews ? `${name} · renews ${longDate(s.until)}` : `${name} until ${longDate(s.until)} · won’t renew`;
 }

@@ -11,7 +11,7 @@ import type {
   WheelStateDto,
 } from '@undo/shared';
 import { formEncode, signStripePayload, STRIPE_API_VERSION, verifyStripeSignature } from '../src/premium/stripe';
-import { toPlan } from '../src/premium/service';
+import { tierOfProduct, toPlan } from '../src/premium/service';
 import { auth, createPerson, createTestContext, json, register, swipe, type Person, type PersonOptions, type TestContext } from './helpers';
 import { FakeStripe } from './fake-stripe';
 
@@ -99,6 +99,16 @@ describe('plans', () => {
     expect(toPlan({ ...base, product: { ...base.product, active: false } })).toBeNull();
     expect(toPlan({ ...base, product: 'prod_1' })).toBeNull();
   });
+
+  it('reads the tier from the product’s undo_tier label, and never sells a label it doesn’t know', () => {
+    expect(toPlan(base)?.tier).toBe('plus');
+    expect(toPlan({ ...base, product: { ...base.product, metadata: { undo_tier: 'undux' } } })?.tier).toBe('undux');
+    expect(tierOfProduct({ id: 'p', name: 'x', metadata: { undo_tier: ' UNDUX ' } })).toBe('undux');
+    expect(tierOfProduct({ id: 'p', name: 'x', metadata: { undo_tier: 'plus' } })).toBe('plus');
+    expect(tierOfProduct({ id: 'p', name: 'x', metadata: { app: 'undo' } })).toBe('plus');
+    expect(tierOfProduct({ id: 'p', name: 'x', metadata: { undo_tier: 'gold' } })).toBeNull();
+    expect(toPlan({ ...base, product: { ...base.product, metadata: { undo_tier: 'undx' } } })).toBeNull();
+  });
 });
 
 describe('without payments set up', () => {
@@ -115,10 +125,15 @@ describe('without payments set up', () => {
     expect(caps.features.premium).toBe(false);
     const p = await createPerson(t, woman());
     const s = await premium(t, p);
-    expect(s).toMatchObject({ available: false, unavailableReason: null, plans: [], status: { active: false, source: null } });
-    expect(s.benefits.map((b) => b.id)).toEqual(['extra_spins']);
-    expect(s.benefits[0]!.title).toBe('6 wheel spins a day');
-    expect(s.terms.join(' ')).toMatch(/never buys matches/);
+    expect(s).toMatchObject({ available: false, unavailableReason: null, plans: [], status: { active: false, source: null, tier: null } });
+    expect(s.tiers.map((x) => [x.tier, x.name, x.benefits.map((b) => b.id)])).toEqual([
+      ['plus', 'UNDO+', ['extra_spins']],
+      ['undux', 'UNDUX', ['unlimited_spins']],
+    ]);
+    expect(s.tiers[0]!.benefits[0]!.title).toBe('6 wheel spins a day');
+    expect(s.tiers[1]!.benefits[0]!.title).toBe('Unlimited wheel spins');
+    expect(s.tiers[1]!.benefits[0]!.detail).toMatch(/instead of 3 a day \(6 with UNDO\+\).*at most 60 times an hour/);
+    expect(s.terms.join(' ')).toMatch(/never buy matches/);
 
     const checkout = await post(t, p, '/v1/premium/checkout', { priceId: 'price_abc' });
     expect(checkout.statusCode).toBe(404);
@@ -149,8 +164,8 @@ describe('without payments set up', () => {
     const granted = await post(t, admin, `/v1/admin/users/${viewer.userId}/premium-grants`, { days: 7, reason: 'Testing Premium' });
     expect(granted.statusCode).toBe(200);
     const g = json<AdminPremiumDto>(granted);
-    expect(g.status).toMatchObject({ active: true, source: 'staff_grant', renews: false, manageable: false });
-    expect(g.grants[0]).toMatchObject({ reason: 'Testing Premium', revokedAt: null, grantedBy: 'Admin' });
+    expect(g.status).toMatchObject({ active: true, tier: 'plus', source: 'staff_grant', renews: false, manageable: false });
+    expect(g.grants[0]).toMatchObject({ tier: 'plus', reason: 'Testing Premium', revokedAt: null, grantedBy: 'Admin' });
     const days = (new Date(g.status.until!).getTime() - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(6.99);
     expect(days).toBeLessThan(7.01);
@@ -160,7 +175,7 @@ describe('without payments set up', () => {
 
     // The wheel: 6 a day instead of 3, and spins past 3 are recorded as the Premium extra.
     const wheel = json<WheelStateDto>(await get(t, viewer, '/v1/wheel'));
-    expect(wheel.allowance).toMatchObject({ daily: 6, used: 0, left: 6, premium: true, freeDaily: 3 });
+    expect(wheel.allowance).toMatchObject({ daily: 6, used: 0, left: 6, premium: true, tier: 'plus', freeDaily: 3 });
     const detail = json<AdminUserDetailDto>(await get(t, admin, `/v1/admin/users/${viewer.userId}`));
     expect(detail.premium.status.source).toBe('staff_grant');
 
@@ -169,7 +184,7 @@ describe('without payments set up', () => {
     expect(json<AdminPremiumDto>(revoked).status.active).toBe(false);
     expect((await post(t, admin, `/v1/admin/premium-grants/${g.grants[0]!.id}/revoke`)).statusCode).toBe(404);
     expect((await premium(t, viewer)).status.active).toBe(false);
-    expect(json<WheelStateDto>(await get(t, viewer, '/v1/wheel')).allowance).toMatchObject({ daily: 3, premium: false });
+    expect(json<WheelStateDto>(await get(t, viewer, '/v1/wheel')).allowance).toMatchObject({ daily: 3, premium: false, tier: null });
 
     const { rows } = await t.pool.query<{ action: string }>(
       `select action from audit_log where target_id = $1 and action like 'premium.%' order by created_at`,
@@ -228,14 +243,67 @@ describe('without payments set up', () => {
       expect(free.has(people[3]!.userId)).toBe(true);
       expect(free.has(people[5]!.userId)).toBe(false);
       expect(free.has(people[6]!.userId)).toBe(false);
-      expect((await premium(t, viewer)).benefits.map((b) => b.id)).toEqual(['extra_spins', 'wider_range']);
+      expect((await premium(t, viewer)).tiers.map((x) => x.benefits.map((b) => b.id))).toEqual([
+        ['extra_spins', 'wider_range'],
+        ['unlimited_spins', 'full_range'],
+      ]);
 
       await post(t, admin, `/v1/admin/users/${viewer.userId}/premium-grants`, { days: 1, reason: 'Range test' });
       const wide = await seen();
       expect(wide).toEqual(new Set([people[3]!.userId, people[4]!.userId, people[5]!.userId]));
+
+      // UNDUX: every band.
+      await post(t, admin, `/v1/admin/users/${viewer.userId}/premium-grants`, { tier: 'undux', days: 1, reason: 'Range test' });
+      expect(await seen()).toEqual(new Set(Object.values(people).map((p) => p.userId)));
     } finally {
       t.deps.config.discoveryRange.enabled = false;
     }
+  });
+
+  it('UNDUX given by an admin: no daily spin limit, and it outranks UNDO+ given at the same time', async () => {
+    const admin = await makeAdmin(t);
+    const c = town();
+    const viewer = await createPerson(t, woman(c));
+    for (const name of ['Ezra', 'Finn']) await createPerson(t, man({ ...c, name }));
+    expect((await post(t, admin, `/v1/admin/users/${viewer.userId}/premium-grants`, { tier: 'gold', days: 7, reason: 'Testing' })).statusCode).toBe(400);
+
+    await post(t, admin, `/v1/admin/users/${viewer.userId}/premium-grants`, { days: 30, reason: 'UNDO+ for a month' });
+    const g = json<AdminPremiumDto>(
+      await post(t, admin, `/v1/admin/users/${viewer.userId}/premium-grants`, { tier: 'undux', days: 7, reason: 'UNDUX for a week' }),
+    );
+    // UNDUX wins although the UNDO+ time lasts longer.
+    expect(g.status).toMatchObject({ active: true, tier: 'undux', source: 'staff_grant' });
+    expect((new Date(g.status.until!).getTime() - Date.now()) / 86_400_000).toBeLessThan(7.01);
+    expect(g.grants.map((x) => x.tier)).toEqual(['undux', 'plus']);
+
+    // Far past every daily number: 20 spins already today.
+    await t.pool.query(
+      `insert into wheel_spins (user_id, mode, segments, result_index) select $1, 'random', '[]', 0 from generate_series(1, 20)`,
+      [viewer.userId],
+    );
+    expect(json<WheelStateDto>(await get(t, viewer, '/v1/wheel')).allowance).toMatchObject({
+      daily: null,
+      used: 20,
+      left: null,
+      premium: true,
+      tier: 'undux',
+      freeDaily: 3,
+      perHour: 60,
+    });
+    const r = await post(t, viewer, '/v1/wheel/spins', { mode: 'random' });
+    expect(r.statusCode).toBe(200);
+    expect(json<WheelSpinResultDto>(r).allowance).toMatchObject({ daily: null, used: 21, left: null });
+
+    // When the UNDUX time is removed, the UNDO+ time is still there, and its daily number applies again.
+    await post(t, admin, `/v1/admin/premium-grants/${g.grants[0]!.id}/revoke`);
+    expect((await premium(t, viewer)).status).toMatchObject({ active: true, tier: 'plus' });
+    expect(json<ApiErrorBody>(await post(t, viewer, '/v1/wheel/spins', { mode: 'random' })).error.code).toBe('no_spins_left');
+
+    const { rows } = await t.pool.query<{ metadata: { tier: string } }>(
+      `select metadata from audit_log where target_id = $1 and action = 'premium.granted' order by created_at`,
+      [viewer.userId],
+    );
+    expect(rows.map((x) => x.metadata.tier)).toEqual(['plus', 'undux']);
   });
 });
 
@@ -247,12 +315,14 @@ describe('buying on the web with Stripe', () => {
     stripe.addPrice('price_month');
     stripe.addPrice('price_quarter', { unit_amount: 4999, recurring: { interval: 'month', interval_count: 3, usage_type: 'licensed' } });
     stripe.addPrice('price_old', { active: false });
+    stripe.addPrice('price_undux', { unit_amount: 2999, productName: 'UNDUX', productTier: 'undux' });
+    stripe.addPrice('price_gold', { productName: 'Gold', productTier: 'gold' });
     t = await createTestContext({
       premium: {
         stripe: {
           secretKey: 'sk_test_fake123',
           webhookSecret: WEBHOOK_SECRET,
-          prices: ['price_quarter', 'price_month', 'price_old'],
+          prices: ['price_undux', 'price_quarter', 'price_month', 'price_old', 'price_gold'],
           portalConfiguration: 'bpc_test123',
           apiBase: stripe.url,
           testMode: true,
@@ -286,15 +356,16 @@ describe('buying on the web with Stripe', () => {
     return { url, sessionId, sub: stripe.completeCheckout(sessionId) };
   }
 
-  it('offers only the valid prices from Stripe, shortest first, with the version pinned', async () => {
+  it('offers only the valid prices from Stripe, UNDO+ then UNDUX, shortest first, with the version pinned', async () => {
     const caps = json<CapabilitiesDto>(await t.app.inject({ method: 'GET', url: '/v1/capabilities' }));
     expect(caps.features.premium).toBe(true);
     const p = await createPerson(t, woman());
     const s = await premium(t, p);
     expect(s.available).toBe(true);
-    expect(s.plans.map((x) => [x.priceId, x.priceLabel, x.interval, x.intervalCount])).toEqual([
-      ['price_month', '£19.99', 'month', 1],
-      ['price_quarter', '£49.99', 'month', 3],
+    expect(s.plans.map((x) => [x.priceId, x.tier, x.priceLabel, x.interval, x.intervalCount])).toEqual([
+      ['price_month', 'plus', '£19.99', 'month', 1],
+      ['price_quarter', 'plus', '£49.99', 'month', 3],
+      ['price_undux', 'undux', '£29.99', 'month', 1],
     ]);
     const priceCall = stripe.requests.find((r) => r.path.startsWith('/v1/prices/'))!;
     expect(priceCall.headers['stripe-version']).toBe(STRIPE_API_VERSION);
@@ -340,7 +411,7 @@ describe('buying on the web with Stripe', () => {
     expect(res.statusCode).toBe(200);
     const synced = json<PremiumCheckoutSyncDto>(res);
     expect(synced.checkout).toBe('complete');
-    expect(synced.status).toMatchObject({ active: true, source: 'subscription', renews: true, manageable: true, problem: null });
+    expect(synced.status).toMatchObject({ active: true, tier: 'plus', source: 'subscription', renews: true, manageable: true, problem: null });
     const days = (new Date(synced.status.until!).getTime() - Date.now()) / 86_400_000;
     expect(Math.round(days)).toBe(30);
     expect(json<WheelStateDto>(await get(t, p, '/v1/wheel')).allowance.daily).toBe(6);
@@ -349,6 +420,44 @@ describe('buying on the web with Stripe', () => {
     const again = await post(t, p, '/v1/premium/checkout', { priceId: 'price_quarter' });
     expect(again.statusCode).toBe(409);
     expect(json<ApiErrorBody>(again).error.code).toBe('already_subscribed');
+    expect(json<ApiErrorBody>(again).error.message).toMatch(/already have an UNDO\+ subscription.*Manage subscription/);
+  });
+
+  it('sells UNDUX, asks Stripe which product a subscription is for, and follows a switch made in Stripe’s billing page', async () => {
+    const p = await createPerson(t, woman());
+    const { sessionId, sub } = await buy(p, 'price_undux');
+    const synced = json<PremiumCheckoutSyncDto>(await post(t, p, '/v1/premium/checkout/sync', { sessionId }));
+    expect(synced.status).toMatchObject({ active: true, tier: 'undux', source: 'subscription', renews: true });
+    const read = stripe.requests.filter((r) => r.method === 'GET' && r.path === `/v1/subscriptions/${sub.id}`).pop()!;
+    expect(read.form.getAll('expand[0]')).toEqual(['items.data.price.product']);
+    expect(json<WheelStateDto>(await get(t, p, '/v1/wheel')).allowance).toMatchObject({ daily: null, left: null, tier: 'undux' });
+    const again = json<ApiErrorBody>(await post(t, p, '/v1/premium/checkout', { priceId: 'price_month' }));
+    expect(again.error.message).toMatch(/already have an UNDUX subscription/);
+
+    // Moved down to UNDO+ in Stripe's billing page.
+    stripe.switchPrice(sub.id, 'price_month');
+    await webhook({ id: `evt_down_${sub.id}`, type: 'customer.subscription.updated', data: { object: sub } });
+    expect((await premium(t, p)).status).toMatchObject({ active: true, tier: 'plus' });
+    expect(json<WheelStateDto>(await get(t, p, '/v1/wheel')).allowance).toMatchObject({ daily: 6, tier: 'plus' });
+
+    // And back up.
+    stripe.switchPrice(sub.id, 'price_undux');
+    await webhook({ id: `evt_up_${sub.id}`, type: 'customer.subscription.updated', data: { object: sub } });
+    expect((await premium(t, p)).status.tier).toBe('undux');
+
+    // Stripe's answer to a cancellation doesn't name the product: the stored tier is kept.
+    const { cancelLiveSubscriptions } = await import('../src/premium/service');
+    await cancelLiveSubscriptions(t.pool, (await import('../src/premium/stripe')).stripeFromConfig(t.deps.config), p.userId);
+    const { rows } = await t.pool.query<{ tier: string; status: string }>(
+      `select tier, status from subscriptions where store_subscription_ref = $1`,
+      [sub.id],
+    );
+    expect(rows[0]).toEqual({ tier: 'undux', status: 'canceled' });
+  });
+
+  it('a product label it doesn’t know is never sold', async () => {
+    const p = await createPerson(t, woman());
+    expect(json<ApiErrorBody>(await post(t, p, '/v1/premium/checkout', { priceId: 'price_gold' })).error.code).toBe('unknown_plan');
   });
 
   it('turns on from Stripe’s notification alone too', async () => {
@@ -436,13 +545,13 @@ describe('buying on the web with Stripe', () => {
     const p = await createPerson(t, woman());
     const { sessionId, sub } = await buy(p);
     await post(t, p, '/v1/premium/checkout/sync', { sessionId });
-    const exported = json<{ premium: { stripeCustomerId: string; subscriptions: Array<{ store_subscription_ref: string; status: string }> } }>(
-      await get(t, p, '/v1/me/export'),
-    );
+    const exported = json<{
+      premium: { stripeCustomerId: string; subscriptions: Array<{ store_subscription_ref: string; tier: string; status: string }> };
+    }>(await get(t, p, '/v1/me/export'));
     expect(exported.premium.stripeCustomerId).toBe(sub.customer);
-    expect(exported.premium.subscriptions).toMatchObject([{ store_subscription_ref: sub.id, status: 'active' }]);
+    expect(exported.premium.subscriptions).toMatchObject([{ store_subscription_ref: sub.id, tier: 'plus', status: 'active' }]);
     const detail = json<AdminUserDetailDto>(await get(t, admin, `/v1/admin/users/${p.userId}`));
-    expect(detail.premium.subscriptions).toMatchObject([{ store: 'stripe', status: 'active', cancelAtPeriodEnd: false }]);
+    expect(detail.premium.subscriptions).toMatchObject([{ store: 'stripe', tier: 'plus', status: 'active', cancelAtPeriodEnd: false }]);
   });
 
   it('is cancelled before an account is deleted, and the account stays if it can’t be', async () => {

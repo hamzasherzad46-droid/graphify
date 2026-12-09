@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PremiumCheckoutSyncDto, PremiumRedirectDto, PremiumStateDto } from '@undo/shared';
+import { PREMIUM_TIER_NAMES, type PremiumCheckoutSyncDto, type PremiumRedirectDto, type PremiumStateDto, type PremiumTier } from '@undo/shared';
 import { errorMessage, get, post } from '../lib/api';
 import { keys } from '../lib/cache';
 import { useSession } from '../lib/session';
@@ -19,7 +19,14 @@ function goTo(url: string) {
   if (typeof window !== 'undefined') window.location.assign(url);
 }
 
-type Return = { kind: 'checking' } | { kind: 'done' } | { kind: 'waiting' } | { kind: 'cancelled' } | { kind: 'error'; message: string };
+type Return =
+  | { kind: 'checking' }
+  | { kind: 'done'; tier: PremiumTier | null }
+  | { kind: 'waiting' }
+  | { kind: 'cancelled' }
+  | { kind: 'error'; message: string };
+
+const tierName = (t: PremiumTier | null | undefined) => (t ? PREMIUM_TIER_NAMES[t] : 'UNDO+ or UNDUX');
 
 export default function Premium() {
   const c = useColors();
@@ -28,6 +35,7 @@ export default function Premium() {
   const params = useLocalSearchParams<{ checkout?: string; session_id?: string }>();
   const state = useQuery({ queryKey: keys.premium, queryFn: () => get<PremiumStateDto>('/v1/premium'), refetchOnMount: 'always' });
   const [chosen, setChosen] = useState<string | null>(null);
+  const [tierChoice, setTierChoice] = useState<PremiumTier | null>(null);
   const [busy, setBusy] = useState<'checkout' | 'portal' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [back, setBack] = useState<Return | null>(null);
@@ -53,7 +61,7 @@ export default function Premium() {
         for (let attempt = 0; attempt < 6; attempt++) {
           const res = await post<PremiumCheckoutSyncDto>('/v1/premium/checkout/sync', { sessionId });
           if (res.status.active && res.status.source === 'subscription') {
-            setBack({ kind: 'done' });
+            setBack({ kind: 'done', tier: res.status.tier });
             break;
           }
           if (res.checkout === 'expired') {
@@ -73,9 +81,14 @@ export default function Premium() {
   }, [params.checkout, params.session_id, qc]);
 
   const data = state.data;
-  const plans = data?.plans ?? [];
-  const selected = plans.find((p) => p.priceId === chosen) ?? plans[0] ?? null;
   const status = data?.status;
+  const allPlans = data?.plans ?? [];
+  // A tier is shown when it's on sale or the person has it; with nothing on sale, all are shown for information.
+  const tiers = (data?.tiers ?? []).filter((t) => !allPlans.length || allPlans.some((p) => p.tier === t.tier) || status?.tier === t.tier);
+  const viewing = tiers.find((t) => t.tier === tierChoice) ?? tiers.find((t) => t.tier === status?.tier) ?? tiers[0] ?? null;
+  const plans = allPlans.filter((p) => p.tier === viewing?.tier);
+  const selected = plans.find((p) => p.priceId === chosen) ?? plans[0] ?? null;
+  const mine = !!status?.active && status.tier === viewing?.tier;
   const subscribed = status?.active && status.source === 'subscription';
   const canManage = web && !!capabilities?.features.premium && !!status?.manageable;
 
@@ -106,13 +119,13 @@ export default function Premium() {
 
   return (
     <Screen>
-      <Header title="UNDO+" onBack={() => goBack('/you')} />
+      <Header title="Membership" onBack={() => goBack('/you')} />
 
       {back?.kind === 'checking' ? <Notice>Confirming your payment with Stripe…</Notice> : null}
-      {back?.kind === 'done' ? <Notice tone="success">UNDO+ is on. Thank you!</Notice> : null}
+      {back?.kind === 'done' ? <Notice tone="success">{tierName(back.tier)} is on. Thank you!</Notice> : null}
       {back?.kind === 'waiting' ? (
         <Notice tone="warning">
-          Stripe hasn’t confirmed the payment yet. If it went through, UNDO+ switches on within a few minutes. Pull down or reopen this
+          Stripe hasn’t confirmed the payment yet. If it went through, it switches on within a few minutes. Pull down or reopen this
           page to check.
         </Notice>
       ) : null}
@@ -133,7 +146,7 @@ export default function Premium() {
               style={{ backgroundColor: c.surface, borderRadius: radii.card, padding: spacing.lg, marginBottom: spacing.lg, gap: 4 }}
               testID="premium-status"
             >
-              <Text variant="title">You have UNDO+</Text>
+              <Text variant="title">You have {tierName(status.tier)}</Text>
               <Text muted>
                 {status.source === 'staff_grant'
                   ? `Given by the UNDO team, until ${longDate(status.until)}. Nothing to pay.`
@@ -145,50 +158,102 @@ export default function Premium() {
           ) : null}
           {status.problem === 'payment_failed' ? (
             <Notice tone="warning">
-              Your last payment didn’t go through. Stripe will try again; update your card in “Manage UNDO+” to keep it.
+              Your last payment didn’t go through. Stripe will try again; update your card in “Manage subscription” to keep it.
             </Notice>
           ) : null}
 
-          <Section title={status.active ? 'What you get' : 'What UNDO+ adds'}>
-            {data.benefits.map((b) => (
-              <View key={b.id} style={{ flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.sm }} testID={`benefit-${b.id}`}>
-                <Icon name="check" size={22} color={c.primaryText} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="title">{b.title}</Text>
-                  <Text variant="secondary" muted>
-                    {b.detail}
-                  </Text>
+          {tiers.length > 1 ? (
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Membership"
+              style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg }}
+            >
+              {tiers.map((t) => {
+                const on = viewing?.tier === t.tier;
+                return (
+                  <Pressable
+                    key={t.tier}
+                    accessibilityRole="radio"
+                    aria-checked={on}
+                    accessibilityLabel={t.name}
+                    onPress={() => {
+                      setTierChoice(t.tier);
+                      setChosen(null);
+                      setError(null);
+                    }}
+                    testID={`tier-${t.tier}`}
+                    style={{
+                      flex: 1,
+                      alignItems: 'center',
+                      paddingVertical: spacing.md,
+                      borderRadius: radii.card,
+                      borderWidth: 2,
+                      borderColor: on ? c.primary : c.border,
+                      backgroundColor: on ? c.primary : 'transparent',
+                    }}
+                  >
+                    <Text variant="title" style={{ color: on ? c.onPrimary : c.text }}>
+                      {t.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {viewing ? (
+            <Section title={mine ? 'What you get' : `What ${viewing.name} adds`}>
+              {viewing.benefits.map((b) => (
+                <View key={b.id} style={{ flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.sm }} testID={`benefit-${b.id}`}>
+                  <Icon name="check" size={22} color={c.primaryText} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text variant="title">{b.title}</Text>
+                    <Text variant="secondary" muted>
+                      {b.detail}
+                    </Text>
+                  </View>
                 </View>
-              </View>
-            ))}
-          </Section>
+              ))}
+            </Section>
+          ) : null}
+
+          {subscribed && viewing && !mine ? (
+            <Notice>
+              {viewing.tier === 'undux'
+                ? `You have ${tierName(status.tier)}. To move up to UNDUX, use “Manage subscription” below.`
+                : `You have ${tierName(status.tier)}. To move down to ${viewing.name}, use “Manage subscription” below; it starts at your next renewal.`}
+            </Notice>
+          ) : null}
 
           {canManage ? (
             <Button
-              label="Manage UNDO+"
+              label="Manage subscription"
               kind="secondary"
               onPress={manage}
               loading={busy === 'portal'}
-              accessibilityHint="Opens Stripe’s billing page: change plan, update your card, see receipts or cancel"
+              accessibilityHint="Opens Stripe’s billing page: switch between UNDO+ and UNDUX, change plan, update your card, see receipts or cancel"
               style={{ marginBottom: spacing.sm }}
               testID="premium-manage"
             />
           ) : null}
           {canManage ? (
             <Text variant="secondary" muted style={{ marginBottom: spacing.lg }}>
-              Opens Stripe’s billing page, where you can change plan, update your card, see receipts or cancel.
+              Opens Stripe’s billing page, where you can switch between UNDO+ and UNDUX, change plan length, update your card, see
+              receipts or cancel.
             </Text>
           ) : null}
 
           {!subscribed ? (
             !capabilities?.features.premium ? (
-              status.active ? null : <Notice>UNDO+ isn’t on sale yet.</Notice>
+              status.active ? null : <Notice>UNDO+ and UNDUX aren’t on sale yet.</Notice>
             ) : !web ? (
-              <Notice>Buying UNDO+ in this app isn’t available yet.</Notice>
+              <Notice>Buying UNDO+ or UNDUX in this app isn’t available yet.</Notice>
             ) : !data.available ? (
-              <Notice tone="warning">{data.unavailableReason ?? 'UNDO+ isn’t on sale right now.'}</Notice>
+              <Notice tone="warning">{data.unavailableReason ?? 'UNDO+ and UNDUX aren’t on sale right now.'}</Notice>
+            ) : !plans.length ? (
+              <Notice>{viewing ? `${viewing.name} isn’t on sale right now.` : 'Nothing is on sale right now.'}</Notice>
             ) : (
-              <Section title="Choose a plan">
+              <Section title={viewing ? `${viewing.name} plans` : 'Plans'}>
                 {status.active ? (
                   <Text variant="secondary" muted style={{ marginBottom: spacing.md }}>
                     Buying now starts a paid subscription straight away. It doesn’t wait for the time you were given to run out.
@@ -202,7 +267,7 @@ export default function Premium() {
                         key={p.priceId}
                         accessibilityRole="radio"
                         aria-checked={on}
-                        accessibilityLabel={`${planLength(p)}: ${planPrice(p)}${p.taxIncluded ? ', including VAT' : ''}`}
+                        accessibilityLabel={`${p.name}, ${planLength(p)}: ${planPrice(p)}${p.taxIncluded ? ', including VAT' : ''}`}
                         onPress={() => setChosen(p.priceId)}
                         testID="premium-plan"
                         style={{
@@ -241,7 +306,7 @@ export default function Premium() {
                 </View>
                 {error ? <Notice tone="danger">{error}</Notice> : null}
                 <Button
-                  label={selected ? `Continue to payment · ${planPrice(selected)}` : 'Continue to payment'}
+                  label={selected ? `Continue · ${tierName(selected.tier)} · ${planPrice(selected)}` : 'Continue to payment'}
                   onPress={checkout}
                   loading={busy === 'checkout'}
                   disabled={!selected}

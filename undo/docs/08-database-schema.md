@@ -184,7 +184,9 @@ alter table messages add column media_id uuid references media(id) on delete set
 -- from it (STRIPE_PRICES lists which); no entitlements table, because whether someone has Premium is
 -- worked out on each request from `subscriptions` (Stripe's own status text, period end, cancel at
 -- period end, cancel_at, ended_at) and `premium_grants` (time given by an admin, with reason,
--- expiry and removal). `billing_customers` links a person to their Stripe customer.
+-- expiry and removal). `billing_customers` links a person to their Stripe customer. Migration
+-- 0013 adds `tier` ('plus' = UNDO+, 'undux' = UNDUX) to `subscriptions` (from the `undo_tier`
+-- label on the Stripe product) and to `premium_grants`; the highest tier someone has wins.
 -- `webhook_events` keeps only the provider, event id and type (no payload) so a repeat is
 -- recognised. All of these are deleted with the account (after live subscriptions are cancelled).
 -- The design below is the original plan, kept for the store purchases still to come.

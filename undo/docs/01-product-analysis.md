@@ -147,8 +147,8 @@ user can browse, without claiming attractiveness can be measured.
   bottom, and gets a guaranteed exploration share of impressions for its first two weeks.
 - Never use photos, inferred appearance or any special category data as an input.
 - Free users browse their own band and every band below it, plus a small exploration share of the
-  band above. Premium users can widen the range up to two bands above their own. Nobody is ever
-  told "you are a 6".
+  band above. Premium users can widen the range up to two bands above their own (UNDUX, the
+  higher tier added later, covers every band). Nobody is ever told "you are a 6".
 - Publish a plain-English "How discovery works" page and include the band in data exports.
 - Run a quarterly fairness audit: band distributions by self-declared ethnicity and gender (only for
   users who consented to ethnicity processing, aggregated, minimum cell sizes). If a group is

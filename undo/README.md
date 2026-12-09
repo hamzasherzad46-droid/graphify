@@ -144,22 +144,27 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   details). Chats and memories are encrypted with a key for each person, never shown to staff, in
   the data export, and deleted with the account. It checked out with a scripted stand-in in
   place of the AI; it has never talked to a real model yet.
-- **Premium, called UNDO+ in the app** (built; on the test copy it is connected to Stripe in **test mode**, so no real money moves, and it is **not on sale** until Stripe's live mode is switched on; see below): You →
-  UNDO+ lists only what Premium really changes here: more Discovery Wheel spins a day (15
-  instead of 5 by default) and, while the private discovery range is switched on, a range that
-  reaches two bands above your own. It says plainly that it doesn't buy matches, likes or a higher
-  place, that it renews until cancelled and how to cancel, and that safety stays free. Plans and
-  prices come from Stripe exactly as Stripe will charge them. You pay on Stripe's own page (UNDO
-  never sees the card); on return Premium is confirmed with Stripe straight away. **Manage
-  Premium** opens Stripe's billing page (change plan, card, receipts, cancel). Deleting the
-  account cancels the subscription first; banning an account cancels it too. Admins can give
-  Premium for a while from the console (with a reason, recorded in the audit log), which is how
-  it can be tried on the test copy without payments. Buying works on the web; the iPhone and
-  Android apps will need Apple's and Google's own purchases. On the test copy it has been checked
-  against Stripe itself in test mode: the plans load from Stripe, Continue opens a real Stripe
-  checkout, Manage UNDO+ opens Stripe's billing page, and Stripe's notifications turn UNDO+ on
-  and off. The Stripe payment page was not filled in by the checks (it couldn't be opened from
-  the machine that ran them); try it with Stripe's test card 4242 4242 4242 4242.
+- **Premium: UNDO+ and UNDUX** (built; on the test copy it is connected to Stripe in **test mode**, so no real money moves, and it is **not on sale** until Stripe's live mode is switched on; see below): You →
+  UNDO+ and UNDUX lists only what each really changes here. UNDO+: more Discovery Wheel spins a
+  day (15 instead of 5 by default) and, while the private discovery range is switched on, a range
+  that reaches two bands above your own. UNDUX: no daily limit on spins (everyone is held to 60
+  spins an hour, to stop automated use) and, while the range is on, every band. Those are the only
+  paid limits in the app; the other limits (messages, likes, uploads and so on) are anti-spam
+  limits that are the same for everyone. It says plainly that neither buys matches, likes or a
+  higher place, that both renew until cancelled and how to cancel, and that safety stays free.
+  Plans and prices come from Stripe exactly as Stripe will charge them; which tier a price buys
+  comes from the `undo_tier` label on its Stripe product. You pay on Stripe's own page (UNDO never
+  sees the card); on return it is confirmed with Stripe straight away. **Manage subscription**
+  opens Stripe's billing page (switch between UNDO+ and UNDUX, change plan length, card,
+  receipts, cancel). Deleting the account cancels the subscription first; banning an account
+  cancels it too. Admins can give UNDO+ or UNDUX for a while from the console (with a reason,
+  recorded in the audit log), which is how it can be tried on the test copy without payments.
+  Buying works on the web; the iPhone and Android apps will need Apple's and Google's own
+  purchases. On the test copy it has been checked against Stripe itself in test mode: the plans
+  load from Stripe, Continue opens a real Stripe checkout, Manage subscription opens Stripe's
+  billing page, and Stripe's notifications turn it on and off. The Stripe payment page was not
+  filled in by the checks (it couldn't be opened from the machine that ran them); try it with
+  Stripe's test card 4242 4242 4242 4242.
 - **Safety**: reporting from a profile or a conversation (with block on by default), a blocked list
   with unblock, a safety page with UK emergency numbers, and privacy controls.
 - **Account**: edit profile, photos and preferences, download your data, sign out everywhere, and
@@ -211,14 +216,18 @@ endpoint reports all of them as `false` (its `planner` flag is `true`, for Plann
 the model connection is in and `ANTHROPIC_API_KEY` is set. `premium` turns `true` once Stripe is set
 up:
 
-1. In Stripe, create a product (for example "UNDO Premium") with the recurring prices you choose.
+1. In Stripe, create two products, "UNDO+" and "UNDUX", with the recurring prices you choose. Give
+   each product the metadata `undo_tier` = `plus` or `undux` (a product without it is UNDO+; one
+   with any other value is never sold).
 2. Add a webhook endpoint at `<your address>/v1/webhooks/stripe` for `checkout.session.completed`,
    `customer.subscription.created`, `customer.subscription.updated` and
    `customer.subscription.deleted`, and copy its signing secret (`whsec_...`).
 3. Save the customer portal settings (Settings → Billing → Customer portal) with cancellation on,
-   and choose what happens when renewal payments keep failing (cancel, or mark unpaid).
-4. Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PRICES` (the price ids, comma
-   separated) on the server. Production refuses a test key.
+   plan switching on for both products with quantity changes off, charges for moving up made
+   straight away (prorated) and moves down scheduled for the end of the period, and choose what
+   happens when renewal payments keep failing (cancel, or mark unpaid).
+4. Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PRICES` (up to 6 price ids, comma
+   separated, from both products) on the server. Production refuses a test key.
 
 Checkout always turns off Stripe's Managed Payments (Stripe selling on your behalf, for an extra
 fee), which Stripe switches on by default for new accounts. UNDO is the seller, so tax on sales

@@ -3,10 +3,14 @@ import {
   PremiumCheckoutInput,
   PremiumCheckoutSyncInput,
   PremiumGrantInput,
+  PREMIUM_TIER_NAMES,
+  PREMIUM_TIERS,
   type AdminPremiumDto,
   type PremiumCheckoutSyncDto,
+  type PremiumPlanDto,
   type PremiumRedirectDto,
   type PremiumStateDto,
+  type PremiumTier,
 } from '@undo/shared';
 import type { AppDeps } from '../context';
 import type { Queryable } from '../db';
@@ -18,7 +22,7 @@ import {
   LIVE_STATUSES,
   PlanCatalogue,
   PREMIUM_TERMS,
-  premiumBenefits,
+  premiumTiers,
   premiumStatus,
   saveSubscription,
 } from './service';
@@ -45,8 +49,9 @@ export async function adminPremium(db: Queryable, userId: string): Promise<Admin
     revoked_at: Date | null;
     created_at: Date;
     granted_by: string | null;
+    tier: PremiumTier;
   }>(
-    `select g.id, g.reason, g.expires_at, g.revoked_at, g.created_at, coalesce(p.display_name, u.email) as granted_by
+    `select g.id, g.tier, g.reason, g.expires_at, g.revoked_at, g.created_at, coalesce(p.display_name, u.email) as granted_by
        from premium_grants g
        left join users u on u.id = g.granted_by
        left join profiles p on p.user_id = g.granted_by
@@ -55,12 +60,13 @@ export async function adminPremium(db: Queryable, userId: string): Promise<Admin
   );
   const subs = await db.query<{
     store: 'stripe' | 'app_store' | 'play_store';
+    tier: PremiumTier;
     status: string;
     current_period_end: Date | null;
     cancel_at_period_end: boolean;
     updated_at: Date;
   }>(
-    `select store, status, current_period_end, cancel_at_period_end, updated_at
+    `select store, tier, status, current_period_end, cancel_at_period_end, updated_at
        from subscriptions where user_id = $1 order by updated_at desc limit 20`,
     [userId],
   );
@@ -68,6 +74,7 @@ export async function adminPremium(db: Queryable, userId: string): Promise<Admin
     status: await premiumStatus(db, userId),
     grants: grants.rows.map((g) => ({
       id: g.id,
+      tier: g.tier,
       reason: g.reason,
       expiresAt: g.expires_at.toISOString(),
       revokedAt: g.revoked_at?.toISOString() ?? null,
@@ -76,6 +83,7 @@ export async function adminPremium(db: Queryable, userId: string): Promise<Admin
     })),
     subscriptions: subs.rows.map((s) => ({
       store: s.store,
+      tier: s.tier,
       status: s.status,
       currentPeriodEnd: s.current_period_end?.toISOString() ?? null,
       cancelAtPeriodEnd: s.cancel_at_period_end,
@@ -92,12 +100,12 @@ export async function exportPremium(db: Queryable, userId: string) {
     stripeCustomerId: ((await q(`select stripe_customer_id from billing_customers where user_id = $1`))[0]?.stripe_customer_id ??
       null) as string | null,
     subscriptions: await q(
-      `select store, store_subscription_ref, price_ref, status, current_period_end, cancel_at_period_end, cancel_at, ended_at,
+      `select store, store_subscription_ref, price_ref, tier, status, current_period_end, cancel_at_period_end, cancel_at, ended_at,
               created_at, updated_at
          from subscriptions where user_id = $1 order by created_at`,
     ),
     givenByTheTeam: await q(
-      `select reason, expires_at, revoked_at, created_at from premium_grants where user_id = $1 order by created_at`,
+      `select tier, reason, expires_at, revoked_at, created_at from premium_grants where user_id = $1 order by created_at`,
     ),
     note: 'Card details are held by Stripe, our payment provider, never by UNDO. Stripe keeps payment records as the law requires.',
   };
@@ -111,7 +119,7 @@ export function registerPremiumRoutes(app: FastifyInstance, deps: AppDeps, guard
   const returnUrl = `${config.publicApiUrl}/premium`;
 
   function requireStripe(): StripeClient {
-    if (!stripe) throw new HttpError(404, 'premium_unavailable', 'UNDO+ isn’t on sale here yet.');
+    if (!stripe) throw new HttpError(404, 'premium_unavailable', 'UNDO+ and UNDUX aren’t on sale here yet.');
     return stripe;
   }
 
@@ -123,15 +131,20 @@ export function registerPremiumRoutes(app: FastifyInstance, deps: AppDeps, guard
     if (catalogue) {
       const loaded = await catalogue.plans();
       if (loaded === null) unavailableReason = 'Plans couldn’t be loaded from the payment provider just now. Try again in a few minutes.';
-      else if (!loaded.length) unavailableReason = 'No UNDO+ plans are on sale right now.';
-      else plans = [...loaded].sort((a, b) => INTERVAL_DAYS[a.interval] * a.intervalCount - INTERVAL_DAYS[b.interval] * b.intervalCount);
+      else if (!loaded.length) unavailableReason = 'No UNDO+ or UNDUX plans are on sale right now.';
+      else {
+        // UNDO+ first, then UNDUX; shortest first within each.
+        const rank = (t: PremiumTier) => PREMIUM_TIERS.indexOf(t);
+        const days = (p: PremiumPlanDto) => INTERVAL_DAYS[p.interval] * p.intervalCount;
+        plans = [...loaded].sort((a, b) => rank(a.tier) - rank(b.tier) || days(a) - days(b));
+      }
     }
     return {
       available: plans.length > 0,
       unavailableReason,
       status,
       plans,
-      benefits: premiumBenefits(config),
+      tiers: premiumTiers(config),
       terms: PREMIUM_TERMS,
     };
   });
@@ -148,12 +161,16 @@ export function registerPremiumRoutes(app: FastifyInstance, deps: AppDeps, guard
     }
     if (!plans.some((p) => p.priceId === priceId)) throw new HttpError(400, 'unknown_plan', 'That plan isn’t on sale any more. Reload and choose again.');
 
-    const live = await pool.query(
-      `select 1 from subscriptions where user_id = $1 and status = any($2::text[]) and (ended_at is null or ended_at > now())`,
+    const live = await pool.query<{ tier: PremiumTier }>(
+      `select tier from subscriptions where user_id = $1 and status = any($2::text[]) and (ended_at is null or ended_at > now()) limit 1`,
       [auth.userId, LIVE_STATUSES],
     );
-    if (live.rowCount) {
-      throw new HttpError(409, 'already_subscribed', 'You already have an UNDO+ subscription. Use “Manage UNDO+” to change or cancel it.');
+    if (live.rows[0]) {
+      throw new HttpError(
+        409,
+        'already_subscribed',
+        `You already have an ${PREMIUM_TIER_NAMES[live.rows[0].tier]} subscription. Use “Manage subscription” to switch between UNDO+ and UNDUX, or to cancel.`,
+      );
     }
     const customer = await pool.query<{ id: string }>(`select stripe_customer_id as id from billing_customers where user_id = $1`, [
       auth.userId,
@@ -210,7 +227,7 @@ export function registerPremiumRoutes(app: FastifyInstance, deps: AppDeps, guard
     const { rows } = await pool.query<{ id: string }>(`select stripe_customer_id as id from billing_customers where user_id = $1`, [
       auth.userId,
     ]);
-    if (!rows[0]) throw new HttpError(404, 'no_billing', 'There’s no UNDO+ purchase to manage on this account.');
+    if (!rows[0]) throw new HttpError(404, 'no_billing', 'There’s no UNDO+ or UNDUX purchase to manage on this account.');
     const portal = await client.createPortalSession(rows[0].id, returnUrl, settings!.portalConfiguration).catch(providerError);
     return { url: portal.url };
   });
@@ -284,13 +301,13 @@ export function registerPremiumRoutes(app: FastifyInstance, deps: AppDeps, guard
   app.post<{ Params: { id: string } }>('/v1/admin/users/:id/premium-grants', { preHandler: guards.admin }, async (req) => {
     const auth = authOf(req);
     if (!UUID.test(req.params.id)) throw notFound('Account not found.');
-    if (req.params.id === auth.userId) throw new HttpError(403, 'conflict_of_interest', 'You can’t give UNDO+ to your own account.');
-    const { days, reason } = parse(PremiumGrantInput, req.body);
+    if (req.params.id === auth.userId) throw new HttpError(403, 'conflict_of_interest', 'You can’t give UNDO+ or UNDUX to your own account.');
+    const { tier, days, reason } = parse(PremiumGrantInput, req.body);
     const { rows } = await pool.query<{ id: string }>(
-      `insert into premium_grants (user_id, granted_by, reason, expires_at)
-       select u.id, $2, $3, now() + make_interval(days => $4) from users u where u.id = $1 and u.status <> 'banned'
+      `insert into premium_grants (user_id, granted_by, reason, expires_at, tier)
+       select u.id, $2, $3, now() + make_interval(days => $4), $5 from users u where u.id = $1 and u.status <> 'banned'
        returning id`,
-      [req.params.id, auth.userId, reason, days],
+      [req.params.id, auth.userId, reason, days, tier],
     );
     if (!rows[0]) throw notFound('Account not found, or it is banned.');
     await audit(pool, {
@@ -299,7 +316,7 @@ export function registerPremiumRoutes(app: FastifyInstance, deps: AppDeps, guard
       action: 'premium.granted',
       targetKind: 'user',
       targetId: req.params.id,
-      metadata: { grantId: rows[0].id, days, reason },
+      metadata: { grantId: rows[0].id, tier, days, reason },
     });
     return adminPremium(pool, req.params.id);
   });

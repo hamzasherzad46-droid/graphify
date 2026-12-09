@@ -69,8 +69,8 @@ export default function HowDiscoveryWorks() {
               middle.
             </Para>
             <Para>
-              With UNDO+, you see everyone up to two bands above yours instead of a small share of the band just above. UNDO+
-              doesn’t change your own band or who sees you, and it can’t make anyone like you back.
+              With UNDO+, you see everyone up to two bands above yours instead of a small share of the band just above. With
+              UNDUX, you see every band. Neither changes your own band or who sees you, and neither can make anyone like you back.
             </Para>
             <Para>
               It never uses your photos, looks, ethnicity, skin tone, messages or payments. Your band is never shown to anyone, and

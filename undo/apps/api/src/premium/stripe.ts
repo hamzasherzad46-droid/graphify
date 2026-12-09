@@ -27,7 +27,15 @@ export interface StripePrice {
   recurring: { interval: 'day' | 'week' | 'month' | 'year'; interval_count: number; usage_type?: string } | null;
   tax_behavior: 'inclusive' | 'exclusive' | 'unspecified' | null;
   nickname: string | null;
-  product: string | { id: string; name: string; active?: boolean };
+  product: string | StripeProduct;
+}
+
+export interface StripeProduct {
+  id: string;
+  name: string;
+  active?: boolean;
+  /** UNDO reads `undo_tier` ("plus" or "undux") from here. */
+  metadata?: Record<string, string>;
 }
 
 export interface StripeSubscription {
@@ -40,7 +48,8 @@ export interface StripeSubscription {
   metadata: Record<string, string>;
   /** Older API versions only: newer ones keep the period on each item. */
   current_period_end?: number;
-  items: { data: Array<{ current_period_end?: number; price: { id: string } }> };
+  /** `price.product` is the full product only when asked for (see getSubscription). */
+  items: { data: Array<{ current_period_end?: number; price: { id: string; product?: string | StripeProduct } }> };
 }
 
 export interface StripeCheckoutSession {
@@ -133,8 +142,9 @@ export class StripeClient {
     return this.request('POST', '/v1/billing_portal/sessions', { customer, return_url: returnUrl, configuration: configuration ?? undefined });
   }
 
+  /** With each item's product, so the tier it buys can be read from the product's `undo_tier`. */
   getSubscription(id: string): Promise<StripeSubscription> {
-    return this.request('GET', `/v1/subscriptions/${encodeURIComponent(id)}`);
+    return this.request('GET', `/v1/subscriptions/${encodeURIComponent(id)}`, { expand: ['items.data.price.product'] });
   }
 
   /** Ends a subscription now (used when the account is deleted). */

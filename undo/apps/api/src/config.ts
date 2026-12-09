@@ -143,7 +143,7 @@ const EnvSchema = z.object({
       (v) => v === undefined || v.split(',').every((id) => /^price_[A-Za-z0-9]+$/.test(id.trim())),
       'STRIPE_PRICES must be Stripe price ids (price_…), separated by commas',
     )
-    .refine((v) => v === undefined || v.split(',').length <= 4, 'STRIPE_PRICES can list up to 4 prices'),
+    .refine((v) => v === undefined || v.split(',').length <= 6, 'STRIPE_PRICES can list up to 6 prices'),
   STRIPE_PORTAL_CONFIGURATION: z
     .string()
     .regex(/^bpc_[A-Za-z0-9]+$/, 'STRIPE_PORTAL_CONFIGURATION must be a billing portal configuration id (bpc_…)')

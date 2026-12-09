@@ -488,6 +488,7 @@ export const PremiumCheckoutSyncInput = z.object({
 
 /** An admin gives someone Premium for a number of days (for example to test it, or to make up for a problem). */
 export const PremiumGrantInput = z.object({
+  tier: z.enum(['plus', 'undux']).default('plus'),
   days: z.number().int().min(1, 'At least 1 day').max(366, 'At most 366 days'),
   reason: z.string().trim().min(3, 'Give a reason').max(500),
 });

@@ -78,8 +78,8 @@ export default function You() {
         <Section title="Membership">
           <ListRow
             icon="spark"
-            label="UNDO+"
-            detail={premiumStatus?.active ? statusLine(premiumStatus) : 'What it adds, plans and prices'}
+            label="UNDO+ and UNDUX"
+            detail={premiumStatus?.active ? statusLine(premiumStatus) : 'What they add, plans and prices'}
             onPress={() => router.push('/premium')}
           />
         </Section>

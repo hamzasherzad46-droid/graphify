@@ -121,7 +121,7 @@ describe('configuration', () => {
       expect(() => loadConfig({ ...base, ...stripe, STRIPE_PRICES: 'prod_abc' })).toThrow(/STRIPE_PRICES/);
       expect(() => loadConfig({ ...base, ...stripe, STRIPE_PORTAL_CONFIGURATION: 'abc' })).toThrow(/STRIPE_PORTAL_CONFIGURATION/);
       expect(loadConfig({ ...base, ...stripe, STRIPE_PORTAL_CONFIGURATION: 'bpc_123' }).premium.stripe?.portalConfiguration).toBe('bpc_123');
-      expect(() => loadConfig({ ...base, ...stripe, STRIPE_PRICES: 'price_a,price_b,price_c,price_d,price_e' })).toThrow(/up to 4/);
+      expect(() => loadConfig({ ...base, ...stripe, STRIPE_PRICES: 'price_a,price_b,price_c,price_d,price_e,price_f,price_g' })).toThrow(/up to 6/);
     });
 
     it('refuses a test key or a stand-in Stripe address in production', () => {

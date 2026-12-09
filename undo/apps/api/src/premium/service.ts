@@ -1,8 +1,37 @@
-import type { PremiumBenefitDto, PremiumPlanDto, PremiumStatusDto } from '@undo/shared';
+import {
+  PREMIUM_TIER_NAMES,
+  PREMIUM_TIERS,
+  type PremiumBenefitDto,
+  type PremiumPlanDto,
+  type PremiumStatusDto,
+  type PremiumTier,
+  type PremiumTierDto,
+} from '@undo/shared';
 import type { Config } from '../config';
 import type { Queryable } from '../db';
 import { RANGE } from '../discovery/range';
-import { idOf, StripeError, type StripeClient, type StripePrice, type StripeSubscription } from './stripe';
+import { WHEEL_SPINS_PER_HOUR } from '../wheel/limits';
+import { idOf, StripeError, type StripeClient, type StripePrice, type StripeProduct, type StripeSubscription } from './stripe';
+
+/** UNDUX is above UNDO+: someone with both gets UNDUX. */
+const TIER_RANK: Record<PremiumTier, number> = { plus: 1, undux: 2 };
+const TIER_ORDER_SQL = `case tier when 'undux' then 2 else 1 end`;
+
+/**
+ * The tier a Stripe product sells, from its `undo_tier` label. A product without one is UNDO+
+ * (UNDO+ came first). Null for a label we don't know, so a typo never sells the wrong thing.
+ */
+export function tierOfProduct(product: StripeProduct): PremiumTier | null {
+  const label = product.metadata?.undo_tier?.trim().toLowerCase();
+  if (!label) return 'plus';
+  return (PREMIUM_TIERS as readonly string[]).includes(label) ? (label as PremiumTier) : null;
+}
+
+/** Null when Stripe didn't include the product (it's only there when asked for). */
+function tierOfSubscription(sub: StripeSubscription): PremiumTier | null {
+  const product = sub.items.data[0]?.price.product;
+  return product && typeof product === 'object' ? tierOfProduct(product) : null;
+}
 
 /**
  * Stripe statuses that keep Premium on until the paid period ends. "past_due" is a failed renewal
@@ -16,6 +45,7 @@ export const LIVE_STATUSES = ['active', 'trialing', 'past_due', 'unpaid', 'incom
 
 export const NO_PREMIUM: PremiumStatusDto = {
   active: false,
+  tier: null,
   source: null,
   until: null,
   renews: false,
@@ -23,83 +53,111 @@ export const NO_PREMIUM: PremiumStatusDto = {
   problem: null,
 };
 
-/** Worked out from the stored rows each time, so it can't drift from what Stripe last told us. */
+/**
+ * Worked out from the stored rows each time, so it can't drift from what Stripe last told us. The
+ * highest tier wins; at the same tier a paid subscription is shown (it says when it renews).
+ */
 export async function premiumStatus(db: Queryable, userId: string): Promise<PremiumStatusDto> {
   const subs = await db.query<{
     store: string;
+    tier: PremiumTier;
     status: string;
     until: Date;
     cancel_at_period_end: boolean;
     cancel_at: Date | null;
   }>(
-    `select store, status, cancel_at_period_end, cancel_at,
+    `select store, tier, status, cancel_at_period_end, cancel_at,
             case when cancel_at is not null and cancel_at < current_period_end then cancel_at else current_period_end end as until
        from subscriptions
       where user_id = $1 and status = any($2::text[]) and current_period_end > now()
         and (cancel_at is null or cancel_at > now())
-      order by until desc`,
+      order by ${TIER_ORDER_SQL} desc, until desc`,
     [userId, ENTITLED_STATUSES],
   );
+  const grants = await db.query<{ tier: PremiumTier; expires_at: Date }>(
+    `select tier, max(expires_at) as expires_at from premium_grants
+      where user_id = $1 and revoked_at is null and expires_at > now()
+      group by tier order by ${TIER_ORDER_SQL} desc`,
+    [userId],
+  );
   const manageable = (await db.query(`select 1 from billing_customers where user_id = $1`, [userId])).rowCount! > 0;
+  const problem = subs.rows.some((s) => s.status === 'past_due') ? 'payment_failed' : null;
   const sub = subs.rows[0];
-  if (sub) {
+  const grant = grants.rows[0];
+  if (sub && (!grant || TIER_RANK[sub.tier] >= TIER_RANK[grant.tier])) {
     return {
       active: true,
+      tier: sub.tier,
       source: 'subscription',
       until: sub.until.toISOString(),
       renews: !sub.cancel_at_period_end && sub.cancel_at === null && sub.status !== 'past_due',
       manageable: manageable && sub.store === 'stripe',
-      problem: subs.rows.some((s) => s.status === 'past_due') ? 'payment_failed' : null,
+      problem,
     };
   }
-  const grant = await db.query<{ expires_at: Date }>(
-    `select max(expires_at) as expires_at from premium_grants
-      where user_id = $1 and revoked_at is null and expires_at > now() having count(*) > 0`,
-    [userId],
-  );
-  if (grant.rows[0]) {
-    return { ...NO_PREMIUM, active: true, source: 'staff_grant', until: grant.rows[0].expires_at.toISOString(), manageable };
+  if (grant) {
+    return { ...NO_PREMIUM, active: true, tier: grant.tier, source: 'staff_grant', until: grant.expires_at.toISOString(), manageable, problem };
   }
   return { ...NO_PREMIUM, manageable };
 }
 
-export async function hasPremium(db: Queryable, userId: string): Promise<boolean> {
-  const { rows } = await db.query<{ ok: boolean }>(
-    `select exists (
-       select 1 from subscriptions
+/** The highest tier someone has right now, or null. What the wheel and discovery go by. */
+export async function premiumTier(db: Queryable, userId: string): Promise<PremiumTier | null> {
+  const { rows } = await db.query<{ tier: PremiumTier }>(
+    `select tier from (
+       select tier from subscriptions
         where user_id = $1 and status = any($2::text[]) and current_period_end > now() and (cancel_at is null or cancel_at > now())
-     ) or exists (
-       select 1 from premium_grants where user_id = $1 and revoked_at is null and expires_at > now()
-     ) as ok`,
+       union all
+       select tier from premium_grants where user_id = $1 and revoked_at is null and expires_at > now()
+     ) t
+     order by ${TIER_ORDER_SQL} desc limit 1`,
     [userId, ENTITLED_STATUSES],
   );
-  return rows[0]!.ok;
+  return rows[0]?.tier ?? null;
 }
 
-/** Only what Premium really changes here, worded so nobody expects more than they get. */
-export function premiumBenefits(config: Config): PremiumBenefitDto[] {
-  const benefits: PremiumBenefitDto[] = [
+/** Only what each tier really changes here, worded so nobody expects more than they get. */
+export function premiumTiers(config: Config): PremiumTierDto[] {
+  const { dailyFreeSpins, premiumDailySpins } = config.wheel;
+  const range = config.discoveryRange.enabled;
+  const plus: PremiumBenefitDto[] = [
     {
       id: 'extra_spins',
-      title: `${config.wheel.premiumDailySpins} wheel spins a day`,
-      detail: `Instead of ${config.wheel.dailyFreeSpins}. Spins come back at midnight. More spins means more people to look at, not more matches.`,
+      title: `${premiumDailySpins} wheel spins a day`,
+      detail: `Instead of ${dailyFreeSpins}. Spins come back at midnight. More spins means more people to look at, not more matches.`,
     },
   ];
-  if (config.discoveryRange.enabled) {
-    benefits.push({
+  const undux: PremiumBenefitDto[] = [
+    {
+      id: 'unlimited_spins',
+      title: 'Unlimited wheel spins',
+      detail: `No daily limit, instead of ${dailyFreeSpins} a day (${premiumDailySpins} with ${PREMIUM_TIER_NAMES.plus}). To stop automated use, everyone can spin at most ${WHEEL_SPINS_PER_HOUR} times an hour. More spins means more people to look at, not more matches.`,
+    },
+  ];
+  if (range) {
+    plus.push({
       id: 'wider_range',
       title: 'A wider discovery range',
       detail: `Discover and the wheel can show you people up to ${RANGE.premiumBandsAbove} bands above your own private range, as well as everyone they already show you. It changes who you can be shown, not who sees you, and it doesn’t make anyone like you back.`,
     });
+    undux.push({
+      id: 'full_range',
+      title: 'The full discovery range',
+      detail: `Discover and the wheel can show you people from every band, not only your own and those below it (${PREMIUM_TIER_NAMES.plus} reaches ${RANGE.premiumBandsAbove} bands above yours). It changes who you can be shown, not who sees you, and it doesn’t make anyone like you back.`,
+    });
   }
-  return benefits;
+  return [
+    { tier: 'plus', name: PREMIUM_TIER_NAMES.plus, benefits: plus },
+    { tier: 'undux', name: PREMIUM_TIER_NAMES.undux, benefits: undux },
+  ];
 }
 
 export const PREMIUM_TERMS = [
-  'UNDO+ renews automatically at the end of each period, at the price shown, until you cancel.',
-  'You can cancel at any time in “Manage UNDO+”. It stays on until the end of the period you’ve paid for.',
+  'UNDO+ and UNDUX renew automatically at the end of each period, at the price shown, until you cancel.',
+  'You can cancel at any time in “Manage subscription”. It stays on until the end of the period you’ve paid for.',
+  'To switch between UNDO+ and UNDUX, use “Manage subscription”. Moving up to UNDUX starts straight away, and Stripe charges the difference, allowing for the UNDO+ time you haven’t used. Moving down to UNDO+ starts at your next renewal.',
   'Safety features (blocking, reporting, unmatching and safety settings) are free for everyone and always will be.',
-  'UNDO+ never buys matches, likes, replies or a higher place in anyone’s Discover.',
+  'UNDO+ and UNDUX never buy matches, likes, replies or a higher place in anyone’s Discover.',
 ];
 
 function formatPrice(amountMinor: number, currency: string): string {
@@ -114,9 +172,12 @@ export function toPlan(price: StripePrice): PremiumPlanDto | null {
   if (price.recurring.usage_type && price.recurring.usage_type !== 'licensed') return null;
   const product = typeof price.product === 'string' ? null : price.product;
   if (!product || product.active === false) return null;
+  const tier = tierOfProduct(product);
+  if (!tier) return null;
   const currency = price.currency.toUpperCase();
   return {
     priceId: price.id,
+    tier,
     name: product.name,
     amountMinor: price.unit_amount,
     currency,
@@ -159,7 +220,12 @@ export class PlanCatalogue {
     for (const price of prices) {
       const plan = toPlan(price);
       if (plan) plans.push(plan);
-      else this.log.warn({ priceId: price.id }, 'A price in STRIPE_PRICES is not an active recurring price, so it is not offered');
+      else {
+        this.log.warn(
+          { priceId: price.id },
+          'A price in STRIPE_PRICES is not offered: it is not an active recurring price, or its product’s undo_tier label is not "plus" or "undux"',
+        );
+      }
     }
     this.cached = { at: Date.now(), plans };
     return plans;
@@ -204,14 +270,16 @@ export async function saveSubscription(db: Queryable, sub: StripeSubscription): 
       [userId, customer],
     );
   }
+  // When Stripe didn't say which product it is (the answer to a cancellation, say), the stored
+  // tier stays; a new row without one is UNDO+, the lower tier.
   await db.query(
     `insert into subscriptions (user_id, store, store_subscription_ref, price_ref, status, current_period_end,
-                                cancel_at_period_end, cancel_at, ended_at)
-     values ($1, 'stripe', $2, $3, $4, $5, $6, $7, $8)
+                                cancel_at_period_end, cancel_at, ended_at, tier)
+     values ($1, 'stripe', $2, $3, $4, $5, $6, $7, $8, coalesce($9::text, 'plus'))
      on conflict (store, store_subscription_ref) do update
        set price_ref = excluded.price_ref, status = excluded.status, current_period_end = excluded.current_period_end,
            cancel_at_period_end = excluded.cancel_at_period_end, cancel_at = excluded.cancel_at,
-           ended_at = excluded.ended_at, updated_at = now()
+           ended_at = excluded.ended_at, tier = coalesce($9::text, subscriptions.tier), updated_at = now()
      where subscriptions.user_id = excluded.user_id`,
     [
       userId,
@@ -222,6 +290,7 @@ export async function saveSubscription(db: Queryable, sub: StripeSubscription): 
       sub.cancel_at_period_end,
       sub.cancel_at ? new Date(sub.cancel_at * 1000) : null,
       sub.ended_at ? new Date(sub.ended_at * 1000) : null,
+      tierOfSubscription(sub),
     ],
   );
   return userId;

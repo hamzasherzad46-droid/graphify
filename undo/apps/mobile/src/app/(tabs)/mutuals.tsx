@@ -71,6 +71,8 @@ export default function Mutuals() {
         setMatch(res.match);
       }
       setDecided((s) => new Set(s).add(current.userId));
+      // If they had liked you, the count in Discover goes down.
+      void qc.invalidateQueries({ queryKey: keys.likes });
       scrollRef.current?.scrollTo({ y: 0, animated: false });
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) setDecided((s) => new Set(s).add(current.userId));

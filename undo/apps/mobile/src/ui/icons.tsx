@@ -7,6 +7,7 @@ export type IconName =
   | 'heart'
   | 'close'
   | 'back'
+  | 'forward'
   | 'send'
   | 'more'
   | 'info'
@@ -28,6 +29,7 @@ export type IconName =
   | 'play'
   | 'pause'
   | 'calendar'
+  | 'undo'
   | 'map'
   | 'bell';
 
@@ -38,6 +40,7 @@ const PATHS: Record<IconName, string> = {
   heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z',
   close: 'M6 6l12 12M18 6 6 18',
   back: 'M15 5l-7 7 7 7',
+  forward: 'M9 5l7 7-7 7',
   send: 'M4 12 20 4l-6 16-3-7-7-1Z',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 8v5m0-8h.01',
@@ -59,6 +62,7 @@ const PATHS: Record<IconName, string> = {
   play: 'M8 5.5v13l10-6.5-10-6.5Z',
   pause: 'M8 5v14m8-14v14',
   calendar: 'M5 6h14v14H5V6Zm0 4h14M9 3v5m6-5v5',
+  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   map: 'M9 4 4 6v14l5-2 6 2 5-2V4l-5 2-6-2Zm0 0v14m6-12v14',
   bell: 'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4l2-2ZM10 20a2 2 0 0 0 4 0',
 };

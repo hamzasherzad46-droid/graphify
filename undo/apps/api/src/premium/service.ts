@@ -11,6 +11,7 @@ import type { Config } from '../config';
 import type { Queryable } from '../db';
 import { RANGE } from '../discovery/range';
 import { WHEEL_SPINS_PER_HOUR } from '../wheel/limits';
+import { UNDO_PASS_HOURS } from '../likes/limits';
 import { idOf, StripeError, type StripeClient, type StripePrice, type StripeProduct, type StripeSubscription } from './stripe';
 
 /** UNDUX is above UNDO+: someone with both gets UNDUX. */
@@ -128,6 +129,16 @@ export function premiumTiers(config: Config): PremiumTierDto[] {
     },
   ];
   const undux: PremiumBenefitDto[] = [
+    {
+      id: 'see_likes',
+      title: 'See who likes you',
+      detail: 'People who have liked you and you haven’t decided on yet, newest first. Like them back and it’s a match straight away, or pass. Without UNDUX you see how many people like you, not who.',
+    },
+    {
+      id: 'undo_pass',
+      title: 'Undo a pass',
+      detail: `Passed on someone by mistake? Undo your passes from the last ${UNDO_PASS_HOURS} hours, newest first, and they come straight back to Discover. Nobody is told you passed or undid it.`,
+    },
     {
       id: 'unlimited_spins',
       title: 'Unlimited wheel spins',

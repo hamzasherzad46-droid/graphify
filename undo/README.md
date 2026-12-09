@@ -147,10 +147,13 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
 - **Premium: UNDO+ and UNDUX** (built; on the test copy it is connected to Stripe in **test mode**, so no real money moves, and it is **not on sale** until Stripe's live mode is switched on; see below): You →
   UNDO+ and UNDUX lists only what each really changes here. UNDO+: more Discovery Wheel spins a
   day (15 instead of 5 by default) and, while the private discovery range is switched on, a range
-  that reaches two bands above your own. UNDUX: no daily limit on spins (everyone is held to 60
-  spins an hour, to stop automated use) and, while the range is on, every band. Those are the only
-  paid limits in the app; the other limits (messages, likes, uploads and so on) are anti-spam
-  limits that are the same for everyone. It says plainly that neither buys matches, likes or a
+  that reaches two bands above your own. UNDUX: **see who likes you** (everyone sees how many
+  people like them; UNDUX shows who, newest first, to like back for a match straight away or pass),
+  **undo a pass** from the last 24 hours (newest first; the person comes back to Discover and is
+  never told), no daily limit on spins (everyone is held to 60 spins an hour, to stop automated
+  use) and, while the range is on, every band. Nothing else is paid: the other limits (messages,
+  likes, uploads and so on) are anti-spam limits that are the same for everyone, and safety and
+  privacy features are never behind a payment. It says plainly that neither buys matches, likes or a
   higher place, that both renew until cancelled and how to cancel, and that safety stays free.
   Plans and prices come from Stripe exactly as Stripe will charge them; which tier a price buys
   comes from the `undo_tier` label on its Stripe product. You pay on Stripe's own page (UNDO never

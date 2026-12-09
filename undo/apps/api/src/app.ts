@@ -16,6 +16,7 @@ import { registerWheelRoutes } from './wheel/routes';
 import { registerMutualsRoutes } from './mutuals/routes';
 import { registerSensitiveRoutes } from './sensitive/routes';
 import { registerMatchingRoutes } from './matching/routes';
+import { registerLikesRoutes } from './likes/routes';
 import { registerMessagingRoutes } from './messaging/routes';
 import { registerPlannerRoutes } from './planner/routes';
 import { registerPushRoutes } from './push/routes';
@@ -117,6 +118,7 @@ export async function buildApp(deps: AppDeps, options: BuildOptions = {}): Promi
   registerMutualsRoutes(app, deps, guards);
   registerSensitiveRoutes(app, deps, guards);
   registerMatchingRoutes(app, deps, guards);
+  registerLikesRoutes(app, deps, guards);
   registerMessagingRoutes(app, deps, guards);
   registerPlannerRoutes(app, deps, guards);
   registerPushRoutes(app, deps, guards);

@@ -128,11 +128,11 @@ describe('without payments set up', () => {
     expect(s).toMatchObject({ available: false, unavailableReason: null, plans: [], status: { active: false, source: null, tier: null } });
     expect(s.tiers.map((x) => [x.tier, x.name, x.benefits.map((b) => b.id)])).toEqual([
       ['plus', 'UNDO+', ['extra_spins']],
-      ['undux', 'UNDUX', ['unlimited_spins']],
+      ['undux', 'UNDUX', ['see_likes', 'undo_pass', 'unlimited_spins']],
     ]);
     expect(s.tiers[0]!.benefits[0]!.title).toBe('6 wheel spins a day');
-    expect(s.tiers[1]!.benefits[0]!.title).toBe('Unlimited wheel spins');
-    expect(s.tiers[1]!.benefits[0]!.detail).toMatch(/instead of 3 a day \(6 with UNDO\+\).*at most 60 times an hour/);
+    expect(s.tiers[1]!.benefits[2]!.title).toBe('Unlimited wheel spins');
+    expect(s.tiers[1]!.benefits[2]!.detail).toMatch(/instead of 3 a day \(6 with UNDO\+\).*at most 60 times an hour/);
     expect(s.terms.join(' ')).toMatch(/never buy matches/);
 
     const checkout = await post(t, p, '/v1/premium/checkout', { priceId: 'price_abc' });
@@ -245,7 +245,7 @@ describe('without payments set up', () => {
       expect(free.has(people[6]!.userId)).toBe(false);
       expect((await premium(t, viewer)).tiers.map((x) => x.benefits.map((b) => b.id))).toEqual([
         ['extra_spins', 'wider_range'],
-        ['unlimited_spins', 'full_range'],
+        ['see_likes', 'undo_pass', 'unlimited_spins', 'full_range'],
       ]);
 
       await post(t, admin, `/v1/admin/users/${viewer.userId}/premium-grants`, { days: 1, reason: 'Range test' });

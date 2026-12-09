@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useQueryClient } from '@tanstack/react-query';
 import type {
   DiscoveryMode,
   MatchDto,
@@ -15,6 +16,7 @@ import type {
   WheelStateDto,
 } from '@undo/shared';
 import { ApiError, errorMessage, get, post } from '../../lib/api';
+import { keys } from '../../lib/cache';
 import { useSession } from '../../lib/session';
 import { onPersonHidden } from '../../lib/hidden-people';
 import { markMatchShown } from '../../lib/match-moments';
@@ -51,6 +53,7 @@ function clock(iso: string): string {
 }
 
 export default function WheelScreen() {
+  const qc = useQueryClient();
   const c = useColors();
   const { capabilities } = useSession();
   const { width, height } = useWindowDimensions();
@@ -191,6 +194,8 @@ export default function WheelScreen() {
         markMatchShown(res.match.matchId);
         setMatch(res.match);
       }
+      // If they had liked you, the count in Discover goes down.
+      void qc.invalidateQueries({ queryKey: keys.likes });
       setResult(null);
       setWinner(null);
       setPhase('idle');

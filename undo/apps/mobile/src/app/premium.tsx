@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { PREMIUM_TIER_NAMES, type PremiumCheckoutSyncDto, type PremiumRedirectDto, type PremiumStateDto, type PremiumTier } from '@undo/shared';
+import { PREMIUM_TIER_NAMES, PREMIUM_TIERS, type PremiumCheckoutSyncDto, type PremiumRedirectDto, type PremiumStateDto, type PremiumTier } from '@undo/shared';
 import { errorMessage, get, post } from '../lib/api';
 import { keys } from '../lib/cache';
 import { useSession } from '../lib/session';
@@ -32,10 +32,13 @@ export default function Premium() {
   const c = useColors();
   const qc = useQueryClient();
   const { capabilities } = useSession();
-  const params = useLocalSearchParams<{ checkout?: string; session_id?: string }>();
+  const params = useLocalSearchParams<{ checkout?: string; session_id?: string; tier?: string }>();
   const state = useQuery({ queryKey: keys.premium, queryFn: () => get<PremiumStateDto>('/v1/premium'), refetchOnMount: 'always' });
   const [chosen, setChosen] = useState<string | null>(null);
-  const [tierChoice, setTierChoice] = useState<PremiumTier | null>(null);
+  // A link can open a tier directly (for example "See UNDUX" from Likes you).
+  const [tierChoice, setTierChoice] = useState<PremiumTier | null>(
+    (PREMIUM_TIERS as readonly string[]).includes(params.tier ?? '') ? (params.tier as PremiumTier) : null,
+  );
   const [busy, setBusy] = useState<'checkout' | 'portal' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [back, setBack] = useState<Return | null>(null);

@@ -43,7 +43,16 @@ export default function HowDiscoveryWorks() {
         </Para>
         <Para>
           Passing on someone hides them for 30 days. Blocking hides you from each other for good. If someone passes on you, you
-          won’t see them for 30 days either.
+          won’t see them for 30 days either. Members with UNDUX can undo their own passes from the last 24 hours. Nobody is ever
+          told that you passed on them.
+        </Para>
+      </Part>
+
+      <Part title="Likes" testID="likes-part">
+        <Para>
+          When two people like each other, it’s a match. Everyone can see how many people have liked them. Members with UNDUX can
+          also see who: everyone who liked them and who they haven’t decided on yet, so they can like back or pass. So if you like
+          someone with UNDUX, they may see that you did before deciding.
         </Para>
       </Part>
 

@@ -119,6 +119,25 @@ export interface DiscoveryCardDto extends PersonCardDto {
   sharedInterests: string[];
 }
 
+/** Someone who liked you and you haven't decided on yet (UNDUX). */
+export interface LikeCardDto extends DiscoveryCardDto {
+  likedAt: string;
+}
+
+/** GET /v1/likes. Everyone sees how many; only UNDUX members see who. */
+export interface LikesDto {
+  /** People who liked you that you haven't liked or passed on, who you could still match with. */
+  count: number;
+  /** True with UNDUX: `people` lists them (the newest 100). Otherwise `people` is always empty. */
+  unlocked: boolean;
+  people: LikeCardDto[];
+}
+
+/** POST /v1/swipes/undo-pass (UNDUX): the person whose pass was undone, back in the deck. */
+export interface UndoPassResultDto {
+  person: DiscoveryCardDto;
+}
+
 export interface DiscoveryResponseDto {
   mode: DiscoveryMode;
   /** How this mode selects people, shown in the app's "How this works" sheet. */
@@ -700,7 +719,7 @@ export interface PremiumPlanDto {
 }
 
 export interface PremiumBenefitDto {
-  id: 'extra_spins' | 'wider_range' | 'unlimited_spins' | 'full_range';
+  id: 'extra_spins' | 'wider_range' | 'see_likes' | 'undo_pass' | 'unlimited_spins' | 'full_range';
   title: string;
   detail: string;
 }

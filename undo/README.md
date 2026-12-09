@@ -144,7 +144,7 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   details). Chats and memories are encrypted with a key for each person, never shown to staff, in
   the data export, and deleted with the account. It checked out with a scripted stand-in in
   place of the AI; it has never talked to a real model yet.
-- **Premium, called UNDO+ in the app** (built, but **not on sale** until a Stripe account is connected; see below): You →
+- **Premium, called UNDO+ in the app** (built; on the test copy it is connected to Stripe in **test mode**, so no real money moves, and it is **not on sale** until Stripe's live mode is switched on; see below): You →
   UNDO+ lists only what Premium really changes here: more Discovery Wheel spins a day (15
   instead of 5 by default) and, while the private discovery range is switched on, a range that
   reaches two bands above your own. It says plainly that it doesn't buy matches, likes or a higher
@@ -155,8 +155,11 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   account cancels the subscription first; banning an account cancels it too. Admins can give
   Premium for a while from the console (with a reason, recorded in the audit log), which is how
   it can be tried on the test copy without payments. Buying works on the web; the iPhone and
-  Android apps will need Apple's and Google's own purchases. It has been checked against a local
-  stand-in for Stripe, never against Stripe itself.
+  Android apps will need Apple's and Google's own purchases. On the test copy it has been checked
+  against Stripe itself in test mode: the plans load from Stripe, Continue opens a real Stripe
+  checkout, Manage UNDO+ opens Stripe's billing page, and Stripe's notifications turn UNDO+ on
+  and off. The Stripe payment page was not filled in by the checks (it couldn't be opened from
+  the machine that ran them); try it with Stripe's test card 4242 4242 4242 4242.
 - **Safety**: reporting from a profile or a conversation (with block on by default), a blocked list
   with unblock, a safety page with UK emergency numbers, and privacy controls.
 - **Account**: edit profile, photos and preferences, download your data, sign out everywhere, and

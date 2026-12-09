@@ -83,9 +83,12 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
 - **Onboarding**: sign up with date of birth (under-18s refused), email code, age check, profile,
   photos, discovery preferences and optional location, in that order. The app resumes at the next
   unfinished step, and the member screens stay locked until every step is done.
-- **Wheel**: the Discovery Wheel with a physics spin that eases to the server's result, a tick and a
+- **Wheel**: the Discovery Wheel with a physics spin that eases to the server's result (worked out
+  frame by frame, so the speed never jumps; about 2.5 seconds from tap to result), a tick and a
   haptic as each slice passes, a soft chime on the reveal (sounds can be muted, and the choice is
-  remembered), a reduced-motion mode with no spinning, and a "How the wheel works" sheet.
+  remembered), a reduced-motion mode with no spinning, and a "How the wheel works" sheet. Tap Spin
+  or flick the wheel itself, either way round; a slow drag just turns it and lets it go back
+  without using a spin. How hard you flick doesn't change who it stops on: the server decides.
 - **Mutuals**: a deck of friends of friends with the shared connections named, a Connections screen
   (your code, share, new code, add a code, requests with a live badge, remove), share links that open
   a "send a request" screen, and a privacy switch.

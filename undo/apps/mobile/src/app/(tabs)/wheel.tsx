@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, SlideInDown, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import type {
@@ -36,6 +36,8 @@ const MODES: Array<{ value: DiscoveryMode; label: string }> = [
 type Phase = 'idle' | 'spinning' | 'revealed' | 'empty';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** The wheel turns at least this long before it starts to land (enough to reach full speed). */
+const MIN_SPIN_MS = 350;
 
 function untilText(iso: string, now: number): string {
   const mins = Math.max(1, Math.round((new Date(iso).getTime() - now) / 60_000));
@@ -77,6 +79,8 @@ export default function WheelScreen() {
   const [match, setMatch] = useState<MatchDto | null>(null);
   const [showHow, setShowHow] = useState(false);
   const [now, setNow] = useState(Date.now());
+  // While a finger turns the wheel, the page doesn't scroll.
+  const [turning, setTurning] = useState(false);
 
   const size = Math.max(220, Math.min(width - spacing.xl * 2, 360, height * 0.46));
 
@@ -129,28 +133,30 @@ export default function WheelScreen() {
     [],
   );
 
+  const playTick = sounds.tick;
   const onTick = useCallback(() => {
-    sounds.tick();
+    playTick();
     if (Platform.OS === 'web') return;
     const t = Date.now();
     if (t - lastHaptic.current < 40) return;
     lastHaptic.current = t;
     void Haptics.selectionAsync().catch(() => undefined);
-  }, [sounds]);
+  }, [playTick]);
 
-  async function spin() {
+  /** Spins from the button, or from a flick of the wheel at `velocity` °/ms. */
+  async function spin(velocity = 0) {
     if (phase === 'spinning' || !allowance || (allowance.left !== null && allowance.left <= 0)) return;
     setError(null);
     setWinner(null);
     setResult(null);
     setPhase('spinning');
     sounds.prepare();
-    wheel.current?.start();
+    wheel.current?.start(velocity);
     try {
       // A short minimum spin so the wheel reaches full speed before it starts slowing down.
       const [res] = await Promise.all([
         post<WheelSpinResultDto>('/v1/wheel/spins', { mode }),
-        wait(reduceMotion ? 0 : 700),
+        wait(reduceMotion ? 0 : MIN_SPIN_MS),
       ]);
       setAllowance(res.allowance);
       if (!res.spin) {
@@ -214,6 +220,10 @@ export default function WheelScreen() {
     }
   }
 
+  const spinRef = useRef(spin);
+  spinRef.current = spin;
+  const onFlick = useCallback((velocity: number) => void spinRef.current(velocity), []);
+
   if (!state || !allowance) {
     return (
       <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.background }}>
@@ -256,6 +266,7 @@ export default function WheelScreen() {
 
         <ScrollView
           ref={scrollRef}
+          scrollEnabled={!turning}
           contentContainerStyle={{ padding: spacing.xl, paddingBottom: result ? 120 : spacing.xxl, alignItems: 'center', gap: spacing.lg }}
         >
           <Text muted style={{ alignSelf: 'stretch', textAlign: 'center' }} testID="spins-left">
@@ -266,17 +277,31 @@ export default function WheelScreen() {
                 : `${allowance.left} of ${allowance.daily} spins left today`}
           </Text>
 
-          <Wheel ref={wheel} size={size} segments={segments} winner={winner} onTick={onTick} />
+          <Wheel
+            ref={wheel}
+            size={size}
+            segments={segments}
+            winner={winner}
+            canSpin={!spinning && !outOfSpins}
+            onTick={onTick}
+            onFlick={onFlick}
+            onDragging={setTurning}
+          />
 
           <Button
             label={spinLabel}
             icon={outOfSpins ? undefined : 'wheel'}
-            onPress={spin}
+            onPress={() => void spin()}
             disabled={spinning || outOfSpins}
             style={{ alignSelf: 'stretch' }}
             testID="spin"
           />
 
+          {!spinning && !outOfSpins && !result ? (
+            <Text variant="secondary" muted style={{ textAlign: 'center', marginTop: -spacing.sm }}>
+              Or flick the wheel
+            </Text>
+          ) : null}
           {outOfSpins ? (
             <Text muted style={{ textAlign: 'center' }} testID="spins-reset">
               They come back at {clock(allowance.resetsAt)} (in {untilText(allowance.resetsAt, now)}).
@@ -311,7 +336,7 @@ export default function WheelScreen() {
           {result ? (
             <Animated.View
               key={result.spinId}
-              entering={reduceMotion ? FadeIn : FadeInDown.springify().damping(16)}
+              entering={reduceMotion ? FadeIn : FadeInDown.duration(280)}
               onLayout={(e) => {
                 revealY.current = e.nativeEvent.layout.y;
               }}
@@ -342,7 +367,8 @@ export default function WheelScreen() {
         </ScrollView>
 
         {result ? (
-          <View
+          <Animated.View
+            entering={reduceMotion ? undefined : SlideInDown.duration(240)}
             style={{
               position: 'absolute',
               left: 0,
@@ -359,14 +385,15 @@ export default function WheelScreen() {
           >
             <Button label="Pass" kind="secondary" icon="close" onPress={() => decide('pass')} disabled={acting} style={{ flex: 1 }} testID="wheel-pass" />
             <Button label="Like" icon="heart" onPress={() => decide('like')} disabled={acting} style={{ flex: 1 }} testID="wheel-like" />
-          </View>
+          </Animated.View>
         ) : null}
       </View>
 
       <Sheet visible={showHow} onClose={() => setShowHow(false)} title="How the wheel works">
         <Text style={{ marginBottom: spacing.md }}>{state.explanations[mode]}</Text>
         <Text muted style={{ marginBottom: spacing.md }}>
-          Who the wheel stops on is decided by our server when you tap Spin; the animation then turns to that result.{' '}
+          Who the wheel stops on is decided by our server when you spin (tap Spin or flick the wheel); the animation then
+          turns to that result, so how hard you flick doesn’t change who it stops on.{' '}
           {allowance.daily === null
             ? `With UNDUX there’s no daily limit on spins (${allowance.freeDaily} a day without). To stop automated use, everyone can spin at most ${allowance.perHour} times an hour.`
             : `${

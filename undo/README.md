@@ -144,8 +144,8 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   details). Chats and memories are encrypted with a key for each person, never shown to staff, in
   the data export, and deleted with the account. It checked out with a scripted stand-in in
   place of the AI; it has never talked to a real model yet.
-- **Premium** (built, but **not on sale** until a Stripe account is connected; see below): You →
-  UNDO Premium lists only what Premium really changes here: more Discovery Wheel spins a day (15
+- **Premium, called UNDO+ in the app** (built, but **not on sale** until a Stripe account is connected; see below): You →
+  UNDO+ lists only what Premium really changes here: more Discovery Wheel spins a day (15
   instead of 5 by default) and, while the private discovery range is switched on, a range that
   reaches two bands above your own. It says plainly that it doesn't buy matches, likes or a higher
   place, that it renews until cancelled and how to cancel, and that safety stays free. Plans and

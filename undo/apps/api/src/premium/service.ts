@@ -96,10 +96,10 @@ export function premiumBenefits(config: Config): PremiumBenefitDto[] {
 }
 
 export const PREMIUM_TERMS = [
-  'Premium renews automatically at the end of each period, at the price shown, until you cancel.',
-  'You can cancel at any time in “Manage Premium”. It stays on until the end of the period you’ve paid for.',
+  'UNDO+ renews automatically at the end of each period, at the price shown, until you cancel.',
+  'You can cancel at any time in “Manage UNDO+”. It stays on until the end of the period you’ve paid for.',
   'Safety features (blocking, reporting, unmatching and safety settings) are free for everyone and always will be.',
-  'Premium never buys matches, likes, replies or a higher place in anyone’s Discover.',
+  'UNDO+ never buys matches, likes, replies or a higher place in anyone’s Discover.',
 ];
 
 function formatPrice(amountMinor: number, currency: string): string {

@@ -275,7 +275,7 @@ export default function WheelScreen() {
             </Text>
           ) : null}
           {outOfSpins && capabilities?.features.premium && !allowance.premium ? (
-            <Button label="More spins a day with Premium" kind="ghost" onPress={() => router.push('/premium')} testID="wheel-premium" />
+            <Button label="More spins a day with UNDO+" kind="ghost" onPress={() => router.push('/premium')} testID="wheel-premium" />
           ) : null}
           {error ? (
             <View style={{ alignSelf: 'stretch' }}>
@@ -355,11 +355,11 @@ export default function WheelScreen() {
         <Text muted style={{ marginBottom: spacing.md }}>
           Who the wheel stops on is decided by our server when you tap Spin; the animation then turns to that result.{' '}
           {allowance.premium
-            ? `With Premium you get ${allowance.daily} spins a day (${allowance.freeDaily} without)`
+            ? `With UNDO+ you get ${allowance.daily} spins a day (${allowance.freeDaily} without)`
             : `You get ${allowance.daily} free spins a day`}
           , and they come back at midnight, {zoneName(allowance.timeZone)}.{' '}
           {capabilities?.features.premium
-            ? 'Spins can’t be bought one at a time; Premium raises the number you get each day.'
+            ? 'Spins can’t be bought one at a time; UNDO+ raises the number you get each day.'
             : 'Spins can’t be bought.'}{' '}
           A spin when nobody fits isn’t counted.
         </Text>

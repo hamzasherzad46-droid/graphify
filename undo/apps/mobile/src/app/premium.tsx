@@ -106,13 +106,13 @@ export default function Premium() {
 
   return (
     <Screen>
-      <Header title="UNDO Premium" onBack={() => goBack('/you')} />
+      <Header title="UNDO+" onBack={() => goBack('/you')} />
 
       {back?.kind === 'checking' ? <Notice>Confirming your payment with Stripe…</Notice> : null}
-      {back?.kind === 'done' ? <Notice tone="success">Premium is on. Thank you!</Notice> : null}
+      {back?.kind === 'done' ? <Notice tone="success">UNDO+ is on. Thank you!</Notice> : null}
       {back?.kind === 'waiting' ? (
         <Notice tone="warning">
-          Stripe hasn’t confirmed the payment yet. If it went through, Premium switches on within a few minutes. Pull down or reopen this
+          Stripe hasn’t confirmed the payment yet. If it went through, UNDO+ switches on within a few minutes. Pull down or reopen this
           page to check.
         </Notice>
       ) : null}
@@ -133,7 +133,7 @@ export default function Premium() {
               style={{ backgroundColor: c.surface, borderRadius: radii.card, padding: spacing.lg, marginBottom: spacing.lg, gap: 4 }}
               testID="premium-status"
             >
-              <Text variant="title">You have Premium</Text>
+              <Text variant="title">You have UNDO+</Text>
               <Text muted>
                 {status.source === 'staff_grant'
                   ? `Given by the UNDO team, until ${longDate(status.until)}. Nothing to pay.`
@@ -145,11 +145,11 @@ export default function Premium() {
           ) : null}
           {status.problem === 'payment_failed' ? (
             <Notice tone="warning">
-              Your last payment didn’t go through. Stripe will try again; update your card in “Manage Premium” to keep Premium.
+              Your last payment didn’t go through. Stripe will try again; update your card in “Manage UNDO+” to keep it.
             </Notice>
           ) : null}
 
-          <Section title={status.active ? 'What you get' : 'What Premium adds'}>
+          <Section title={status.active ? 'What you get' : 'What UNDO+ adds'}>
             {data.benefits.map((b) => (
               <View key={b.id} style={{ flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.sm }} testID={`benefit-${b.id}`}>
                 <Icon name="check" size={22} color={c.primaryText} />
@@ -165,7 +165,7 @@ export default function Premium() {
 
           {canManage ? (
             <Button
-              label="Manage Premium"
+              label="Manage UNDO+"
               kind="secondary"
               onPress={manage}
               loading={busy === 'portal'}
@@ -182,11 +182,11 @@ export default function Premium() {
 
           {!subscribed ? (
             !capabilities?.features.premium ? (
-              status.active ? null : <Notice>Premium isn’t on sale yet.</Notice>
+              status.active ? null : <Notice>UNDO+ isn’t on sale yet.</Notice>
             ) : !web ? (
-              <Notice>Buying Premium in this app isn’t available yet.</Notice>
+              <Notice>Buying UNDO+ in this app isn’t available yet.</Notice>
             ) : !data.available ? (
-              <Notice tone="warning">{data.unavailableReason ?? 'Premium isn’t on sale right now.'}</Notice>
+              <Notice tone="warning">{data.unavailableReason ?? 'UNDO+ isn’t on sale right now.'}</Notice>
             ) : (
               <Section title="Choose a plan">
                 {status.active ? (

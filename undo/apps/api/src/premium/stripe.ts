@@ -125,8 +125,9 @@ export class StripeClient {
     return this.request('GET', `/v1/checkout/sessions/${encodeURIComponent(id)}`);
   }
 
-  createPortalSession(customer: string, returnUrl: string): Promise<{ url: string }> {
-    return this.request('POST', '/v1/billing_portal/sessions', { customer, return_url: returnUrl });
+  /** `configuration` picks saved billing-page settings; without it Stripe uses the Dashboard's default. */
+  createPortalSession(customer: string, returnUrl: string, configuration: string | null = null): Promise<{ url: string }> {
+    return this.request('POST', '/v1/billing_portal/sessions', { customer, return_url: returnUrl, configuration: configuration ?? undefined });
   }
 
   getSubscription(id: string): Promise<StripeSubscription> {

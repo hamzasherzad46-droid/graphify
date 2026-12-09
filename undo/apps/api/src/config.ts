@@ -34,7 +34,15 @@ export interface Config {
    * given by an admin. `apiBase` exists so tests can stand in for Stripe; production refuses it.
    */
   premium: {
-    stripe: { secretKey: string; webhookSecret: string; prices: string[]; apiBase: string; testMode: boolean } | null;
+    stripe: {
+      secretKey: string;
+      webhookSecret: string;
+      prices: string[];
+      /** Stripe's billing-page settings to use (bpc_…); null means the ones saved in Stripe's Dashboard. */
+      portalConfiguration: string | null;
+      apiBase: string;
+      testMode: boolean;
+    } | null;
   };
   /**
    * Private discovery range (docs/01-product-analysis.md). Off unless DISCOVERY_RANGE=true;
@@ -136,6 +144,10 @@ const EnvSchema = z.object({
       'STRIPE_PRICES must be Stripe price ids (price_…), separated by commas',
     )
     .refine((v) => v === undefined || v.split(',').length <= 4, 'STRIPE_PRICES can list up to 4 prices'),
+  STRIPE_PORTAL_CONFIGURATION: z
+    .string()
+    .regex(/^bpc_[A-Za-z0-9]+$/, 'STRIPE_PORTAL_CONFIGURATION must be a billing portal configuration id (bpc_…)')
+    .optional(),
   STRIPE_API_BASE: z.url().default('https://api.stripe.com'),
   WHEEL_TIME_ZONE: z
     .string()
@@ -299,6 +311,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     STRIPE_SECRET_KEY: present(env.STRIPE_SECRET_KEY)?.trim(),
     STRIPE_WEBHOOK_SECRET: present(env.STRIPE_WEBHOOK_SECRET)?.trim(),
     STRIPE_PRICES: present(env.STRIPE_PRICES),
+    STRIPE_PORTAL_CONFIGURATION: present(env.STRIPE_PORTAL_CONFIGURATION)?.trim(),
     STRIPE_API_BASE: present(env.STRIPE_API_BASE),
   });
   if (!parsed.success) {
@@ -316,8 +329,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     stripeProblems.push('STRIPE_WEBHOOK_SECRET is required with STRIPE_SECRET_KEY: without it, payments could never switch Premium on.');
   }
   if (e.STRIPE_SECRET_KEY && !e.STRIPE_PRICES) stripeProblems.push('STRIPE_PRICES is required with STRIPE_SECRET_KEY: the prices to offer.');
-  if (!e.STRIPE_SECRET_KEY && (e.STRIPE_WEBHOOK_SECRET || e.STRIPE_PRICES)) {
-    stripeProblems.push('STRIPE_WEBHOOK_SECRET and STRIPE_PRICES need STRIPE_SECRET_KEY.');
+  if (!e.STRIPE_SECRET_KEY && (e.STRIPE_WEBHOOK_SECRET || e.STRIPE_PRICES || e.STRIPE_PORTAL_CONFIGURATION)) {
+    stripeProblems.push('STRIPE_WEBHOOK_SECRET, STRIPE_PRICES and STRIPE_PORTAL_CONFIGURATION need STRIPE_SECRET_KEY.');
   }
   if (e.PREMIUM_WHEEL_DAILY_SPINS <= e.WHEEL_DAILY_FREE_SPINS) {
     stripeProblems.push('PREMIUM_WHEEL_DAILY_SPINS must be more than WHEEL_DAILY_FREE_SPINS.');
@@ -350,6 +363,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
               secretKey: e.STRIPE_SECRET_KEY,
               webhookSecret: e.STRIPE_WEBHOOK_SECRET,
               prices: [...new Set(e.STRIPE_PRICES.split(',').map((id) => id.trim()))],
+              portalConfiguration: e.STRIPE_PORTAL_CONFIGURATION ?? null,
               apiBase: e.STRIPE_API_BASE.replace(/\/+$/, ''),
               testMode: /^(sk|rk)_test_/.test(e.STRIPE_SECRET_KEY),
             }

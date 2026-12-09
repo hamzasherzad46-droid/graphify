@@ -164,7 +164,7 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guard
       throw new HttpError(
         503,
         'premium_cancel_failed',
-        'Your Premium subscription couldn’t be cancelled just now, so your account hasn’t been deleted (you would have kept being charged). Try again in a few minutes.',
+        'Your UNDO+ subscription couldn’t be cancelled just now, so your account hasn’t been deleted (you would have kept being charged). Try again in a few minutes.',
       );
     }
 

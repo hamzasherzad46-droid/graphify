@@ -42,7 +42,7 @@ export function PremiumAdmin({ userId, premium, banned }: { userId: string; prem
   const activeGrants = premium.grants.filter((g) => !g.revokedAt && new Date(g.expiresAt).getTime() > now);
 
   return (
-    <Section title="Premium">
+    <Section title="UNDO+">
       <Text variant="secondary" style={{ marginBottom: spacing.sm }} testID="admin-premium-status">
         {statusLine(premium.status)}
       </Text>
@@ -76,7 +76,7 @@ export function PremiumAdmin({ userId, premium, banned }: { userId: string; prem
                 label="Remove"
                 kind="ghost"
                 loading={busy === g.id}
-                onPress={() => void run(g.id, () => post(`/v1/admin/premium-grants/${g.id}/revoke`), 'Premium given by the team was removed.')}
+                onPress={() => void run(g.id, () => post(`/v1/admin/premium-grants/${g.id}/revoke`), 'UNDO+ given by the team was removed.')}
                 style={{ alignSelf: 'flex-start' }}
                 testID="admin-premium-revoke"
               />
@@ -88,7 +88,7 @@ export function PremiumAdmin({ userId, premium, banned }: { userId: string; prem
       {isAdmin && !banned ? (
         <View style={{ marginTop: spacing.sm }}>
           <Text variant="secondary" muted style={{ marginBottom: spacing.sm }}>
-            Give Premium for a while, free (for example to test it, or to make up for a problem). It’s recorded in the audit log and
+            Give UNDO+ for a while, free (for example to test it, or to make up for a problem). It’s recorded in the audit log and
             shown in the member’s data export.
           </Text>
           <ChipRow>
@@ -98,18 +98,18 @@ export function PremiumAdmin({ userId, premium, banned }: { userId: string; prem
           </ChipRow>
           <Field label="Reason" value={reason} onChangeText={setReason} maxLength={500} error={fields.reason} testID="admin-premium-reason" />
           <Button
-            label={`Give Premium for ${days} days`}
+            label={`Give UNDO+ for ${days} days`}
             kind="secondary"
             disabled={reason.trim().length < 3}
             loading={busy === 'grant'}
             onPress={() =>
-              void run('grant', () => post(`/v1/admin/users/${userId}/premium-grants`, { days, reason }), `Premium given for ${days} days.`)
+              void run('grant', () => post(`/v1/admin/users/${userId}/premium-grants`, { days, reason }), `UNDO+ given for ${days} days.`)
             }
             testID="admin-premium-grant"
           />
         </View>
       ) : null}
-      {!isAdmin && !premium.grants.length && !premium.subscriptions.length ? <Text muted>Never had Premium.</Text> : null}
+      {!isAdmin && !premium.grants.length && !premium.subscriptions.length ? <Text muted>Never had UNDO+.</Text> : null}
     </Section>
   );
 }

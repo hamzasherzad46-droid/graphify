@@ -69,7 +69,7 @@ export default function HowDiscoveryWorks() {
               middle.
             </Para>
             <Para>
-              With Premium, you see everyone up to two bands above yours instead of a small share of the band just above. Premium
+              With UNDO+, you see everyone up to two bands above yours instead of a small share of the band just above. UNDO+
               doesn’t change your own band or who sees you, and it can’t make anyone like you back.
             </Para>
             <Para>

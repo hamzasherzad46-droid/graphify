@@ -106,6 +106,7 @@ describe('configuration', () => {
         secretKey: 'sk_test_abc123',
         webhookSecret: 'whsec_abc123',
         prices: ['price_a', 'price_b'],
+        portalConfiguration: null,
         apiBase: 'https://api.stripe.com',
         testMode: true,
       });
@@ -118,6 +119,8 @@ describe('configuration', () => {
       expect(() => loadConfig({ ...base, ...stripe, STRIPE_SECRET_KEY: 'pk_test_abc' })).toThrow(/STRIPE_SECRET_KEY/);
       expect(() => loadConfig({ ...base, ...stripe, STRIPE_WEBHOOK_SECRET: 'abc' })).toThrow(/STRIPE_WEBHOOK_SECRET/);
       expect(() => loadConfig({ ...base, ...stripe, STRIPE_PRICES: 'prod_abc' })).toThrow(/STRIPE_PRICES/);
+      expect(() => loadConfig({ ...base, ...stripe, STRIPE_PORTAL_CONFIGURATION: 'abc' })).toThrow(/STRIPE_PORTAL_CONFIGURATION/);
+      expect(loadConfig({ ...base, ...stripe, STRIPE_PORTAL_CONFIGURATION: 'bpc_123' }).premium.stripe?.portalConfiguration).toBe('bpc_123');
       expect(() => loadConfig({ ...base, ...stripe, STRIPE_PRICES: 'price_a,price_b,price_c,price_d,price_e' })).toThrow(/up to 4/);
     });
 

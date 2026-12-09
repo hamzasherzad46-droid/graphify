@@ -253,6 +253,7 @@ describe('buying on the web with Stripe', () => {
           secretKey: 'sk_test_fake123',
           webhookSecret: WEBHOOK_SECRET,
           prices: ['price_quarter', 'price_month', 'price_old'],
+          portalConfiguration: 'bpc_test123',
           apiBase: stripe.url,
           testMode: true,
         },
@@ -426,6 +427,7 @@ describe('buying on the web with Stripe', () => {
     expect(json<PremiumRedirectDto>(res).url).toBe(`https://billing.stripe.test/p/session/${sub.customer}`);
     const call = stripe.requests.filter((r) => r.path === '/v1/billing_portal/sessions').pop()!;
     expect(call.form.get('return_url')).toBe('http://localhost:4000/premium');
+    expect(call.form.get('configuration')).toBe('bpc_test123');
   });
 
   it('is in the data export and on the account in the console', async () => {
@@ -486,7 +488,9 @@ describe('buying on the web with Stripe', () => {
 
   it('says when the plans can’t be loaded rather than showing made-up ones', async () => {
     const fresh = await createTestContext({
-      premium: { stripe: { secretKey: 'sk_test_fake123', webhookSecret: WEBHOOK_SECRET, prices: ['price_month'], apiBase: stripe.url, testMode: true } },
+      premium: {
+        stripe: { secretKey: 'sk_test_fake123', webhookSecret: WEBHOOK_SECRET, prices: ['price_month'], portalConfiguration: null, apiBase: stripe.url, testMode: true },
+      },
     });
     try {
       stripe.failures.push({ match: /GET \/v1\/prices\//, status: 500, times: 1 });

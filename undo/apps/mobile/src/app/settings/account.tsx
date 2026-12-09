@@ -93,7 +93,7 @@ export default function Account() {
         </Text>
         {paying ? (
           <Notice tone="warning">
-            You have a Premium subscription. Deleting your account cancels it first, straight away, so you won’t be charged again.
+            You have an UNDO+ subscription. Deleting your account cancels it first, straight away, so you won’t be charged again.
           </Notice>
         ) : null}
         {deleteError ? <Notice tone="danger">{deleteError}</Notice> : null}
@@ -128,7 +128,7 @@ export default function Account() {
         title="Delete your account?"
         message={
           paying
-            ? 'This can’t be undone. Your Premium subscription is cancelled first, and your matches will lose your conversations with them.'
+            ? 'This can’t be undone. Your UNDO+ subscription is cancelled first, and your matches will lose your conversations with them.'
             : 'This can’t be undone. Your matches will lose your conversations with them.'
         }
         confirmLabel="Delete permanently"

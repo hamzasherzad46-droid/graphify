@@ -111,7 +111,7 @@ export function registerPremiumRoutes(app: FastifyInstance, deps: AppDeps, guard
   const returnUrl = `${config.publicApiUrl}/premium`;
 
   function requireStripe(): StripeClient {
-    if (!stripe) throw new HttpError(404, 'premium_unavailable', 'Premium isn’t on sale here yet.');
+    if (!stripe) throw new HttpError(404, 'premium_unavailable', 'UNDO+ isn’t on sale here yet.');
     return stripe;
   }
 
@@ -123,7 +123,7 @@ export function registerPremiumRoutes(app: FastifyInstance, deps: AppDeps, guard
     if (catalogue) {
       const loaded = await catalogue.plans();
       if (loaded === null) unavailableReason = 'Plans couldn’t be loaded from the payment provider just now. Try again in a few minutes.';
-      else if (!loaded.length) unavailableReason = 'No Premium plans are on sale right now.';
+      else if (!loaded.length) unavailableReason = 'No UNDO+ plans are on sale right now.';
       else plans = [...loaded].sort((a, b) => INTERVAL_DAYS[a.interval] * a.intervalCount - INTERVAL_DAYS[b.interval] * b.intervalCount);
     }
     return {
@@ -153,7 +153,7 @@ export function registerPremiumRoutes(app: FastifyInstance, deps: AppDeps, guard
       [auth.userId, LIVE_STATUSES],
     );
     if (live.rowCount) {
-      throw new HttpError(409, 'already_subscribed', 'You already have a Premium subscription. Use “Manage Premium” to change or cancel it.');
+      throw new HttpError(409, 'already_subscribed', 'You already have an UNDO+ subscription. Use “Manage UNDO+” to change or cancel it.');
     }
     const customer = await pool.query<{ id: string }>(`select stripe_customer_id as id from billing_customers where user_id = $1`, [
       auth.userId,
@@ -210,8 +210,8 @@ export function registerPremiumRoutes(app: FastifyInstance, deps: AppDeps, guard
     const { rows } = await pool.query<{ id: string }>(`select stripe_customer_id as id from billing_customers where user_id = $1`, [
       auth.userId,
     ]);
-    if (!rows[0]) throw new HttpError(404, 'no_billing', 'There’s no Premium purchase to manage on this account.');
-    const portal = await client.createPortalSession(rows[0].id, returnUrl).catch(providerError);
+    if (!rows[0]) throw new HttpError(404, 'no_billing', 'There’s no UNDO+ purchase to manage on this account.');
+    const portal = await client.createPortalSession(rows[0].id, returnUrl, settings!.portalConfiguration).catch(providerError);
     return { url: portal.url };
   });
 
@@ -284,7 +284,7 @@ export function registerPremiumRoutes(app: FastifyInstance, deps: AppDeps, guard
   app.post<{ Params: { id: string } }>('/v1/admin/users/:id/premium-grants', { preHandler: guards.admin }, async (req) => {
     const auth = authOf(req);
     if (!UUID.test(req.params.id)) throw notFound('Account not found.');
-    if (req.params.id === auth.userId) throw new HttpError(403, 'conflict_of_interest', 'You can’t give Premium to your own account.');
+    if (req.params.id === auth.userId) throw new HttpError(403, 'conflict_of_interest', 'You can’t give UNDO+ to your own account.');
     const { days, reason } = parse(PremiumGrantInput, req.body);
     const { rows } = await pool.query<{ id: string }>(
       `insert into premium_grants (user_id, granted_by, reason, expires_at)

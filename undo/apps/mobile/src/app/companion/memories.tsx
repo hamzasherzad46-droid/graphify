@@ -79,7 +79,9 @@ export default function CompanionMemories() {
   return (
     <Screen>
       <Header title="What it remembers" onBack={() => goBack('/companion')} />
-      {!settings ? (
+      {!on ? (
+        <Notice>AI Best Friend isn’t switched on for this copy of UNDO.</Notice>
+      ) : !settings ? (
         state.isError ? <Notice tone="danger">{errorMessage(state.error)}</Notice> : <Loading />
       ) : !settings.memoryEnabled ? (
         <>

@@ -85,8 +85,8 @@ export default function SignUp() {
         </Text>
       ) : null}
       <Text variant="caption" muted style={{ marginBottom: spacing.md }}>
-        You must be 18 or over. We use your date of birth to check this and to show your age; it is never shown
-        to anyone.
+        You must be 18 or over. We use your date of birth to check this and to show your age on your profile; your
+        date of birth itself is never shown to anyone.
       </Text>
       <Checkbox
         label="I accept the Terms and Privacy Notice"
@@ -100,7 +100,8 @@ export default function SignUp() {
         </Text>
       ) : null}
       <Text variant="caption" muted style={{ marginBottom: spacing.lg }}>
-        Legal documents are drafted with counsel before public launch (see docs/03-legal-and-regulatory.md).
+        The Terms and Privacy Notice are still being written with a lawyer. They’ll be here before UNDO opens to the
+        public.
       </Text>
       <Button label="Create account" onPress={submit} loading={busy} testID="submit-sign-up" />
     </Screen>

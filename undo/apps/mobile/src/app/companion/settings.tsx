@@ -14,10 +14,11 @@ import { spacing } from '../../ui/theme';
 export default function CompanionSettings() {
   const qc = useQueryClient();
   const { capabilities } = useSession();
+  const on = !!capabilities?.features.aiBestFriend;
   const state = useQuery({
     queryKey: keys.companion,
     queryFn: () => get<CompanionStateDto>('/v1/companion'),
-    enabled: !!capabilities?.features.aiBestFriend,
+    enabled: on,
   });
   const settings = state.data?.settings ?? null;
   const [choices, setChoices] = useState<CompanionChoices | null>(null);
@@ -80,7 +81,13 @@ export default function CompanionSettings() {
     return (
       <Screen>
         <Header title="Name and personality" onBack={() => goBack('/companion')} />
-        {state.isError ? <Notice tone="danger">{errorMessage(state.error)}</Notice> : <Loading />}
+        {!on ? (
+          <Notice>AI Best Friend isn’t switched on for this copy of UNDO.</Notice>
+        ) : state.isError ? (
+          <Notice tone="danger">{errorMessage(state.error)}</Notice>
+        ) : (
+          <Loading />
+        )}
       </Screen>
     );
   }

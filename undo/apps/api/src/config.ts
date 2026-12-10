@@ -100,7 +100,7 @@ export interface Config {
    * first meet. Both are free services with usage policies (docs/05-partnerships.md); before launch,
    * point these at a paid provider or UNDO's own servers. null switches each one off.
    */
-  places: { nominatimUrl: string | null; overpassUrl: string | null; userAgent: string };
+  places: { nominatimUrl: string | null; overpassUrls: string[]; userAgent: string };
   /**
    * IRL event listings from the Ticketmaster Discovery API, on when TICKETMASTER_API_KEY is set.
    * `apiBase` exists so tests can stand in for Ticketmaster; production refuses it.
@@ -223,7 +223,12 @@ const EnvSchema = z.object({
   PLACE_SEARCH: booleanString.default(true),
   NOMINATIM_URL: z.url().default('https://nominatim.openstreetmap.org'),
   VENUE_SUGGESTIONS: booleanString.default(true),
-  OVERPASS_URL: z.url().default('https://overpass.private.coffee/api/interpreter'),
+  // One or more Overpass servers, comma separated, tried in order until one answers.
+  OVERPASS_URL: z
+    .string()
+    .default('https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter')
+    .transform((v) => v.split(',').map((u) => u.trim()).filter(Boolean))
+    .pipe(z.array(z.url({ protocol: /^https$/ })).min(1, 'OVERPASS_URL needs at least one address').max(4)),
   TICKETMASTER_API_KEY: z
     .string()
     .regex(/^[A-Za-z0-9_-]{10,128}$/, 'TICKETMASTER_API_KEY must be the Consumer Key from developer.ticketmaster.com')
@@ -487,7 +492,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     },
     places: {
       nominatimUrl: e.PLACE_SEARCH ? e.NOMINATIM_URL.replace(/\/+$/, '') : null,
-      overpassUrl: e.VENUE_SUGGESTIONS ? e.OVERPASS_URL : null,
+      overpassUrls: e.VENUE_SUGGESTIONS ? e.OVERPASS_URL : [],
       // Identifies the application to OpenStreetMap's services, as their policies ask. Never a member.
       userAgent: `UNDO/0.1 (+${e.PUBLIC_API_URL.replace(/\/+$/, '')})`,
     },

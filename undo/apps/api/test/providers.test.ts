@@ -55,7 +55,7 @@ describe('OpenStreetMap: area search (Nominatim)', () => {
         { lat: 'nope', lon: '1', display_name: 'Broken' },
       ],
     }));
-    const osm = new OsmPlaces({ nominatimUrl: 'https://nominatim.example/', overpassUrl: null, userAgent: UA, db: t.pool, fetch: fn });
+    const osm = new OsmPlaces({ nominatimUrl: 'https://nominatim.example/', overpassUrls: [], userAgent: UA, db: t.pool, fetch: fn });
     expect(osm.search).toBe(true);
     expect(osm.venues).toBe(false);
     const found = await osm.searchAreas(`  ${q}  `, 'GB');
@@ -80,7 +80,7 @@ describe('OpenStreetMap: area search (Nominatim)', () => {
   it('reports a failure instead of pretending', async () => {
     const down = new OsmPlaces({
       nominatimUrl: 'https://nominatim.example',
-      overpassUrl: null,
+      overpassUrls: [],
       userAgent: UA,
       db: t.pool,
       fetch: fakeFetch(() => ({ status: 429, body: null })).fn,
@@ -88,7 +88,7 @@ describe('OpenStreetMap: area search (Nominatim)', () => {
     await expect(down.searchAreas(`x ${randomUUID()}`, null)).rejects.toBeInstanceOf(PlacesUnavailableError);
     const broken = new OsmPlaces({
       nominatimUrl: 'https://nominatim.example',
-      overpassUrl: null,
+      overpassUrls: [],
       userAgent: UA,
       db: t.pool,
       fetch: fakeFetch(() => new Error('socket hang up')).fn,
@@ -121,7 +121,7 @@ describe('OpenStreetMap: public venues (Overpass)', () => {
       n += 1;
       return { body: { elements: n === 1 ? [] : elements } };
     });
-    const osm = new OsmPlaces({ nominatimUrl: null, overpassUrl: 'https://overpass.example/api/interpreter', userAgent: UA, db: t.pool, fetch: fn });
+    const osm = new OsmPlaces({ nominatimUrl: null, overpassUrls: ['https://overpass.example/api/interpreter'], userAgent: UA, db: t.pool, fetch: fn });
     const lat = 10 + Math.random();
     const venues = await osm.venuesNear(lat, 20, 'coffee');
     expect(venues).toHaveLength(2);
@@ -141,10 +141,42 @@ describe('OpenStreetMap: public venues (Overpass)', () => {
     expect(culture).toContain('["amenity"="arts_centre"]');
   });
 
+  it('asks the next server when one doesn’t answer, and starts with the one that did next time', async () => {
+    const timeout = Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
+    const { fn, calls } = fakeFetch((call) => {
+      if (call.url.startsWith('https://slow.example')) return timeout;
+      if (call.url.startsWith('https://busy.example')) return { body: { elements: [], remark: 'runtime error: Query timed out in "query" at line 1 after 21 seconds.' } };
+      return { body: { elements } };
+    });
+    const osm = new OsmPlaces({
+      nominatimUrl: null,
+      overpassUrls: ['https://slow.example/api/interpreter', 'https://busy.example/api/interpreter', 'https://ok.example/api/interpreter'],
+      userAgent: UA,
+      db: t.pool,
+      fetch: fn,
+    });
+    expect(await osm.venuesNear(30 + Math.random(), 20, 'coffee')).toHaveLength(2);
+    expect(calls.map((c) => new URL(c.url).host)).toEqual(['slow.example', 'busy.example', 'ok.example']);
+    await osm.venuesNear(-30 - Math.random(), 20, 'coffee');
+    expect(calls.slice(3).map((c) => new URL(c.url).host)).toEqual(['ok.example']);
+  });
+
+  it('says why every server failed', async () => {
+    const refused = Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } });
+    const osm = new OsmPlaces({
+      nominatimUrl: null,
+      overpassUrls: ['https://a.example/api/interpreter', 'https://b.example/api/interpreter'],
+      userAgent: UA,
+      db: t.pool,
+      fetch: fakeFetch((call) => (call.url.startsWith('https://a.') ? refused : { status: 429, body: null })).fn,
+    });
+    await expect(osm.venuesNear(40 + Math.random(), 5, 'walk')).rejects.toThrow('a.example failed (ECONNREFUSED); b.example answered 429');
+  });
+
   it('reports a failure instead of pretending', async () => {
     const osm = new OsmPlaces({
       nominatimUrl: null,
-      overpassUrl: 'https://overpass.example/api/interpreter',
+      overpassUrls: ['https://overpass.example/api/interpreter'],
       userAgent: UA,
       db: t.pool,
       fetch: fakeFetch(() => ({ status: 504, body: null })).fn,

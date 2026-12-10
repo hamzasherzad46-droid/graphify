@@ -48,9 +48,17 @@ export function startMeetJobs(
   log: { error: (obj: unknown, msg: string) => void; warn: (obj: unknown, msg: string) => void },
 ): () => void {
   let runs = 0;
+  // A slow outside service can make a run take longer than a minute: never start two at once.
+  let running = false;
   const run = () => {
+    if (running) return;
+    running = true;
     runs += 1;
-    runMeetJobs(deps, log, { prune: runs % 60 === 1 }).catch((err) => log.error(err, 'Meet jobs failed'));
+    runMeetJobs(deps, log, { prune: runs % 60 === 1 })
+      .catch((err) => log.error(err, 'Meet jobs failed'))
+      .finally(() => {
+        running = false;
+      });
   };
   const every = setInterval(run, 60_000);
   every.unref();

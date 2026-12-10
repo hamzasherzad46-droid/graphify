@@ -33,7 +33,7 @@ export function createDeps(config: Config): RuntimeDeps {
       ? new ClaudeDatingAi({ apiKey: config.ai.apiKey, coachModel: config.ai.coachModel, sparkModel: config.ai.sparkModel })
       : null;
   const places =
-    config.places.nominatimUrl || config.places.overpassUrl
+    config.places.nominatimUrl || config.places.overpassUrls.length
       ? new OsmPlaces({ ...config.places, db: pool })
       : null;
   const events = config.events.ticketmasterKey

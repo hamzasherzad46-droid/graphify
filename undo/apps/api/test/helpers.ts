@@ -79,7 +79,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
       signoff: null,
     },
     ai: { apiKey: null, spark: false, coach: false, sparkModel: 'test-spark-model', coachModel: 'test-coach-model' },
-    places: { nominatimUrl: null, overpassUrl: null, userAgent: 'UNDO-test' },
+    places: { nominatimUrl: null, overpassUrls: [], userAgent: 'UNDO-test' },
     events: { ticketmasterKey: null, ticketmasterBase: 'http://127.0.0.1:1' },
     termsVersion: 'test',
     privacyVersion: 'test',

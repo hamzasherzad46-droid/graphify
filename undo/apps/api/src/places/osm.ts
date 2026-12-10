@@ -13,8 +13,11 @@ type FetchLike = (url: string, init: { method?: string; headers: Record<string, 
 export interface OsmOptions {
   /** Nominatim (area search), e.g. https://nominatim.openstreetmap.org; null switches search off. */
   nominatimUrl: string | null;
-  /** An Overpass API interpreter (venues), e.g. https://overpass.private.coffee/api/interpreter; null switches venues off. */
-  overpassUrl: string | null;
+  /**
+   * Overpass API interpreters (venues), tried in order until one answers, e.g.
+   * https://overpass-api.de/api/interpreter; an empty list switches venues off.
+   */
+  overpassUrls: string[];
   /** Identifies UNDO to the services, as their usage policies require. Never anything about a member. */
   userAgent: string;
   db: Queryable;
@@ -124,9 +127,12 @@ export function venuesFromOverpass(elements: OverpassElement[], lat: number, lng
   return out.slice(0, 10).map(({ km: _km, ...v }) => v);
 }
 
+/** How long one Overpass server gets before the next one is tried. */
+const OVERPASS_TIMEOUT_MS = 25_000;
+
 /**
- * OpenStreetMap data through Nominatim (area search) and Overpass (venues). Both are run by
- * volunteers with usage policies: Nominatim allows at most one request a second for the whole
+ * OpenStreetMap data through Nominatim (area search) and Overpass (venues). Both are free services
+ * with usage policies: Nominatim allows at most one request a second for the whole
  * application and no searching as people type, and both want results cached and the application
  * identified. Both addresses can be changed in the configuration (for a paid provider or UNDO's own
  * server) without an app update. Data © OpenStreetMap contributors, under the ODbL.
@@ -135,11 +141,13 @@ export class OsmPlaces implements PlacesProvider {
   readonly search: boolean;
   readonly venues: boolean;
   private nextNominatimSlot = 0;
+  /** The Overpass server that answered last is asked first next time. */
+  private overpassFirst = 0;
   private readonly fetchImpl: FetchLike;
 
   constructor(private readonly options: OsmOptions) {
     this.search = options.nominatimUrl !== null;
-    this.venues = options.overpassUrl !== null;
+    this.venues = options.overpassUrls.length > 0;
     this.fetchImpl = options.fetch ?? (fetch as unknown as FetchLike);
   }
 
@@ -192,7 +200,7 @@ export class OsmPlaces implements PlacesProvider {
   }
 
   async venuesNear(lat: number, lng: number, vibe: VenueVibe): Promise<VenueDto[]> {
-    if (!this.options.overpassUrl) return [];
+    if (!this.venues) return [];
     const key = `venues:${vibe}:${lat.toFixed(3)},${lng.toFixed(3)}`;
     const cached = await cacheGet<VenueDto[]>(this.options.db, key, VENUE_CACHE_SECONDS);
     if (cached) return cached;
@@ -203,24 +211,7 @@ export class OsmPlaces implements PlacesProvider {
         .map((f) => `nwr${f}["name"]["access"!~"^(private|no)$"](around:${radius},${lat.toFixed(5)},${lng.toFixed(5)});`)
         .join('');
       const query = `[out:json][timeout:20];(${parts});out center tags 150;`;
-      let body: unknown;
-      try {
-        const res = await this.fetchImpl(this.options.overpassUrl, {
-          method: 'POST',
-          headers: {
-            'user-agent': this.options.userAgent,
-            accept: 'application/json',
-            'content-type': 'application/x-www-form-urlencoded',
-          },
-          body: new URLSearchParams({ data: query }).toString(),
-          signal: AbortSignal.timeout(30_000),
-        });
-        if (!res.ok) throw new PlacesUnavailableError(`Venue search answered ${res.status}.`);
-        body = await res.json();
-      } catch (err) {
-        if (err instanceof PlacesUnavailableError) throw err;
-        throw new PlacesUnavailableError('Venue search didn’t answer.');
-      }
+      const body = await this.overpass(query);
       const elements = (body as { elements?: unknown }).elements;
       if (!Array.isArray(elements)) throw new PlacesUnavailableError('Venue search answered with something unexpected.');
       venues = venuesFromOverpass(elements as OverpassElement[], lat, lng);
@@ -229,4 +220,62 @@ export class OsmPlaces implements PlacesProvider {
     await cachePut(this.options.db, key, venues);
     return venues;
   }
+
+  /** Asks each Overpass server in turn until one answers; says why each one didn't. */
+  private async overpass(query: string): Promise<unknown> {
+    const urls = this.options.overpassUrls;
+    const problems: string[] = [];
+    for (let i = 0; i < urls.length; i += 1) {
+      const index = (this.overpassFirst + i) % urls.length;
+      const url = urls[index]!;
+      try {
+        const res = await this.fetchImpl(url, {
+          method: 'POST',
+          headers: {
+            'user-agent': this.options.userAgent,
+            accept: 'application/json',
+            'content-type': 'application/x-www-form-urlencoded',
+          },
+          body: new URLSearchParams({ data: query }).toString(),
+          signal: AbortSignal.timeout(OVERPASS_TIMEOUT_MS),
+        });
+        if (!res.ok) {
+          problems.push(`${hostOf(url)} answered ${res.status}`);
+          continue;
+        }
+        const body = await res.json();
+        // A busy server can answer 200 with an error remark and no results: not the same as none nearby.
+        const remark = (body as { remark?: unknown } | null)?.remark;
+        if (typeof remark === 'string' && /runtime error|timed out|out of memory/i.test(remark)) {
+          problems.push(`${hostOf(url)} ran out of time`);
+          continue;
+        }
+        this.overpassFirst = index;
+        return body;
+      } catch (err) {
+        problems.push(`${hostOf(url)} ${whyFailed(err)}`);
+      }
+    }
+    throw new PlacesUnavailableError(`Venue search didn’t answer (${problems.join('; ')}).`);
+  }
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return 'server';
+  }
+}
+
+/** A short reason for the log: a timeout, or the network error's code. Never anything about a member. */
+function whyFailed(err: unknown): string {
+  if (err instanceof Error) {
+    if (err.name === 'TimeoutError' || err.name === 'AbortError') return `didn’t answer in ${OVERPASS_TIMEOUT_MS / 1000} s`;
+    const cause = (err as { cause?: { code?: unknown; message?: unknown } }).cause;
+    if (cause && typeof cause.code === 'string') return `failed (${cause.code})`;
+    if (err instanceof SyntaxError) return 'sent something that isn’t JSON';
+    return `failed (${err.name})`;
+  }
+  return 'failed';
 }

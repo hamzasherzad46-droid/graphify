@@ -15,6 +15,19 @@ describe('configuration', () => {
     expect(c.photoModeration).toBe('manual');
   });
 
+  it('reads the OpenStreetMap settings: a list of Overpass servers, https only', () => {
+    const c = loadConfig(base);
+    expect(c.places.overpassUrls).toEqual(['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter']);
+    expect(c.places.nominatimUrl).toBe('https://nominatim.openstreetmap.org');
+    expect(loadConfig({ ...base, OVERPASS_URL: ' https://a.example/api/interpreter , https://b.example/api/interpreter ' }).places.overpassUrls).toEqual([
+      'https://a.example/api/interpreter',
+      'https://b.example/api/interpreter',
+    ]);
+    expect(loadConfig({ ...base, VENUE_SUGGESTIONS: 'false' }).places.overpassUrls).toEqual([]);
+    expect(() => loadConfig({ ...base, OVERPASS_URL: 'http://a.example/api/interpreter' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...base, OVERPASS_URL: 'not a url' })).toThrow(ConfigError);
+  });
+
   it('rejects a short secret', () => {
     expect(() => loadConfig({ ...base, APP_SECRET: 'short' })).toThrow(ConfigError);
   });

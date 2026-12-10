@@ -359,13 +359,15 @@ pointed at another provider by changing a setting, with no app update.
   only when someone taps Search (never as they type), 30 searches an hour per member, and the
   credit "© OpenStreetMap contributors" wherever results show. With more than one server, or real
   traffic, it must move to a paid geocoding provider or UNDO's own Nominatim before launch.
-- **Venue suggestions** (a named public place for a Blind Date or Right Now meet) use an
-  **Overpass API** server that reads OpenStreetMap data (`OVERPASS_URL`, by default the
-  private.coffee instance; `VENUE_SUGGESTIONS=false` turns it off). Public Overpass servers are
-  free and community-run with fair-use expectations (the main instance asks for at most about
-  10,000 requests and 1 GB a day per user); UNDO asks once per meet-up, caches answers for 7 days
-  and retries a few times if the server is busy, then tells both people to pick a busy public place
-  themselves. For launch, run UNDO's own Overpass server or use a paid places provider.
+- **Venue suggestions** (a named public place for a Blind Date or Right Now meet) use public
+  **Overpass API** servers that read OpenStreetMap data (`OVERPASS_URL`: a comma-separated list
+  tried in order until one answers, by default the main overpass-api.de instance and then the
+  private.coffee one; `VENUE_SUGGESTIONS=false` turns it off). They are free and community-run
+  with fair-use expectations (the main instance asks for at most about 10,000 requests and 1 GB a
+  day per user, and serves heavy users last when busy); UNDO asks once per meet-up, caches answers
+  for 7 days and tries again each minute, up to 5 times, if no server answers, then tells both
+  people to pick a busy public place themselves. For launch, run UNDO's own Overpass server or use
+  a paid places provider.
 - **Event listings** use the **Ticketmaster Discovery API** (`TICKETMASTER_API_KEY`: the Consumer
   Key of an app made at developer.ticketmaster.com; IRL → Events is hidden without it). The free
   key allows 5,000 calls a day and 5 a second; UNDO caches each area's results for 15 minutes.

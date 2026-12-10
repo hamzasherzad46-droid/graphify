@@ -113,6 +113,11 @@ function AppNavigator() {
           <Stack.Screen name="settings" />
           <Stack.Screen name="connections" />
           <Stack.Screen name="connect/[code]" />
+          <Stack.Screen name="intros" />
+          <Stack.Screen name="introduce" />
+          <Stack.Screen name="irl/new-plan" />
+          <Stack.Screen name="irl/plan/[id]" />
+          <Stack.Screen name="irl/chat/[id]" />
           {/* Older links to the Wheel and Mutuals, which now live inside Discover. */}
           <Stack.Screen name="wheel" />
           <Stack.Screen name="mutuals" />

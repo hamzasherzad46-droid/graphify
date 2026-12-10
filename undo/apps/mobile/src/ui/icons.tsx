@@ -35,7 +35,12 @@ export type IconName =
   | 'music'
   | 'stop'
   | 'external'
-  | 'search';
+  | 'search'
+  | 'clock'
+  | 'bolt'
+  | 'ticket'
+  | 'eyeOff'
+  | 'minus';
 
 const PATHS: Record<IconName, string> = {
   compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm3.5 5.5-2 5-5 2 2-5 5-2Z',
@@ -73,6 +78,11 @@ const PATHS: Record<IconName, string> = {
   stop: 'M7 7h10v10H7V7Z',
   external: 'M14 4h6v6m0-6-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-4-4',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v5l3 2',
+  bolt: 'M13 3 5 14h6l-1 7 8-11h-6l1-7Z',
+  ticket: 'M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7Zm10 0v10',
+  minus: 'M5 12h14',
+  eyeOff: 'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A9.6 9.6 0 0 1 12 5c5 0 9 5 9 7a10 10 0 0 1-2.6 3.4M6.3 6.4C4.2 7.8 3 10 3 12c0 2 4 7 9 7 1.6 0 3-.4 4.3-1',
 };
 
 export function Icon({

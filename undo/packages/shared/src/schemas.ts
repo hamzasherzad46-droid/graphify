@@ -261,6 +261,7 @@ export const PrivacyInput = z
     typingIndicators: z.boolean(),
     showActiveStatus: z.boolean(),
     showAsMutual: z.boolean(),
+    allowIntros: z.boolean(),
     voiceMessages: z.enum(VOICE_SETTINGS),
   })
   .partial();

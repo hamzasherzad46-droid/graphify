@@ -299,6 +299,30 @@ create table notification_preferences (
 );
 ```
 
+## 8.3a Dating section: meeting in person (implemented)
+
+Migration [`0020_meet_in_person.sql`](../apps/api/migrations/0020_meet_in_person.sql) is
+authoritative. Summary:
+
+| Table or column | What it holds | Kept until |
+| --- | --- | --- |
+| `matches.origin` | `swipe`, `matchmaker`, `blind_date` or `right_now` | The match |
+| `privacy_settings.allow_intros` | "Friends can introduce me" (default on) | The account |
+| `intros` | The friend, the two people (low/high), the note, each person's answer and when, optional blind date details (start, vibe, area), the match it made, expiry | Matched: with the match. Otherwise 30 days after expiry, except an intro someone said no to, kept 90 days from when it was made so they aren't asked again |
+| `meetups` | One per blind date or Right Now match: start, vibe, meeting area and midpoint, the suggested venue (name, kind, address, map link) and search status, each person's reveal time | The match |
+| `blind_pool` | One entry per person waiting: time window, vibe, area and point | Matched, left, or 2 hours before the window ends |
+| `right_now` | Intent, start and end (at most 4 hours), point snapped to the 0.01° grid | Its end |
+| `right_now_requests` | Who asked whom, for what, and the answer (a decline is shown only to the person who declined) | An hour after it expires |
+| `trusted_contacts` | One per member: name and email | Removed, or the account |
+| `safety_checkins` | The contact at the time, a copy of what was shared (first name and age of the other person, what, when, where), the check-in time, status, Check on me and alert times, and a SHA-256 hash of the link's token (never the token) | 7 days after the link expires (a day after the check-in time) |
+| `event_going` | Provider and event id, name and date, and whether the member shows themselves | The day after the event |
+| `external_cache` | Short-lived copies of OpenStreetMap and Ticketmaster answers (no member data) | 15 minutes (events), 7 days (venues), 30 days (areas) |
+| `group_plans` | Host, title, start, area label and point, exact address, cap, vibe, audience, status | 7 days after the start |
+| `group_plan_members` | Requests and members: status (host, requested, approved, declined, left, removed), note, last read message | The plan |
+| `group_messages` | Group chat messages (text, link flag) | The plan |
+
+Everything that belongs to a member is in their data export and goes with the account.
+
 ## 8.4 Phase 4 — Planner, commerce and advertising
 
 **Built so far (migration 0009, Planner Lite):** a smaller version of `outings`, `outing_options`

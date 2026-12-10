@@ -9,6 +9,7 @@ import {
   SendMessageInput,
   type ConversationSummaryDto,
   type MessageDto,
+  type MatchOrigin,
   type MessagesPageDto,
   type Reaction,
   type VoiceSetting,
@@ -173,6 +174,19 @@ export function voiceFirstApplies(r: Recipient): boolean {
 
 export const VOICE_FIRST_MESSAGE = 'They use Voice First: say hi with a voice note of 5 to 60 seconds. Text unlocks when they reply.';
 
+export const BLIND_PHOTOS_MESSAGE = 'It’s a blind date: photos unlock once you’ve both tapped reveal after the date.';
+
+/** A blind date whose photos haven't been revealed by both people yet, in this conversation. */
+export async function blindDateUnrevealed(db: Queryable, conversationId: string): Promise<boolean> {
+  const { rows } = await db.query<{ hidden: boolean }>(
+    `select exists (select 1 from conversations c join meetups bd on bd.match_id = c.match_id
+                     where c.id = $1 and bd.kind = 'blind_date'
+                       and (bd.low_reveal_at is null or bd.high_reveal_at is null)) as hidden`,
+    [conversationId],
+  );
+  return rows[0]?.hidden ?? false;
+}
+
 export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
   const { pool, config, limiter, pubsub, storage } = deps;
   const sign = signerFor(config);
@@ -189,11 +203,12 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
       conversation_id: string;
       match_id: string;
       matched_at: Date;
+      origin: MatchOrigin;
       other_id: string;
       unread: number;
       last: MessageRow | null;
     }>(
-      `select c.id as conversation_id, c.match_id, mt.created_at as matched_at, o.user_id as other_id,
+      `select c.id as conversation_id, c.match_id, mt.created_at as matched_at, mt.origin, o.user_id as other_id,
               (select count(*)::int from messages x
                 where x.conversation_id = c.id and x.id > me.last_read_message_id
                   and x.sender_id is distinct from me.user_id) as unread,
@@ -220,6 +235,7 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
         conversationId: r.conversation_id,
         matchId: r.match_id,
         matchedAt: r.matched_at.toISOString(),
+        origin: r.origin,
         other,
         lastMessage: r.last ? toMessageDto({ ...r.last, created_at: new Date(r.last.created_at) }, auth.userId, sign) : null,
         unreadCount: r.unread,
@@ -357,6 +373,10 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
       // Nobody gets a photo from someone they have never written to.
       if (!other.replied) {
         throw conflict('photos_after_reply', 'You can send photos once they’ve replied to you.');
+      }
+      // A blind date stays blind: photos unlock once you've both revealed after the date.
+      if (await blindDateUnrevealed(pool, req.params.id)) {
+        throw conflict('blind_date_photos', BLIND_PHOTOS_MESSAGE);
       }
 
       if (!req.isMultipart()) throw new HttpError(415, 'multipart_required', 'Upload the photo as multipart form data.');

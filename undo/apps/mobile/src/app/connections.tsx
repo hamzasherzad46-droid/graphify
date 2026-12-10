@@ -8,6 +8,7 @@ import { del, errorMessage, get, post } from '../lib/api';
 import { keys } from '../lib/cache';
 import { mediaUrl } from '../lib/config';
 import { useRealtimeEvent } from '../lib/realtime';
+import { useSession } from '../lib/session';
 import { Button, Field, Header, Loading, Notice, Screen, Section, Text } from '../ui/components';
 import { Icon } from '../ui/icons';
 import { ConfirmSheet } from '../ui/Sheet';
@@ -77,6 +78,7 @@ function PersonRow({ person, detail, children }: { person: ConnectionPersonDto; 
 
 export default function Connections() {
   const c = useColors();
+  const { capabilities } = useSession();
   const qc = useQueryClient();
   const data = useQuery({ queryKey: keys.connections, queryFn: () => get<ConnectionsDto>('/v1/connections') });
   const [code, setCode] = useState('');
@@ -214,6 +216,9 @@ export default function Connections() {
             </Section>
           ) : null}
 
+          {capabilities?.features.matchmaker && d.connections.length >= 2 ? (
+            <Button label="Introduce two friends" icon="people" kind="secondary" onPress={() => router.push('/introduce')} style={{ marginBottom: spacing.lg }} />
+          ) : null}
           <Section title={`Your connections (${d.connections.length})`}>
             {d.connections.length === 0 ? (
               <Text muted>No connections yet. Share your code, or add someone’s.</Text>

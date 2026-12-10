@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { DeleteAccountInput } from '@undo/shared';
+import { DeleteAccountInput, type MatchOrigin } from '@undo/shared';
 import type { AppDeps } from '../context';
 import { withTransaction } from '../db';
 import { HttpError } from '../errors';
@@ -15,6 +15,12 @@ import { exportCompanion } from '../companion/routes';
 import { exportPremium } from '../premium/routes';
 import { exportCoach } from '../coach/routes';
 import { exportSpark } from '../spark/routes';
+import { exportIntros } from '../matchmaker/routes';
+import { exportMeetups } from '../meetups/service';
+import { exportRightNow } from '../rightnow/routes';
+import { exportSafety } from '../safety/checkins';
+import { exportEvents } from '../irl/events-routes';
+import { exportGroupPlans } from '../irl/plans-routes';
 import { cancelLiveSubscriptions } from '../premium/service';
 import { stripeFromConfig } from '../premium/stripe';
 import { signMediaUrl } from '../media/signing';
@@ -123,6 +129,12 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guard
       // Spark: the questions you were asked and your answers. Profile Coach: your latest review.
       sparkAnswers: await exportSpark(pool, id),
       profileCoach: await exportCoach(pool, id),
+      intros: await exportIntros(pool, id),
+      meetups: await exportMeetups(pool, id),
+      rightNow: await exportRightNow(pool, id),
+      safety: await exportSafety(pool, id),
+      eventsGoing: await exportEvents(pool, id),
+      groupPlans: await exportGroupPlans(pool, id),
       aiBestFriend: await exportCompanion(pool, config, id),
       premium: await exportPremium(pool, id),
       blocks: await q(`select blocked_id, created_at from blocks where blocker_id = $1`),
@@ -178,8 +190,8 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guard
         `select storage_key, thumb_key from photos where user_id = $1`,
         [auth.userId],
       );
-      const m = await db.query<{ id: string; created_at: Date; conversation_id: string; other: string }>(
-        `select mt.id, mt.created_at, c.id as conversation_id,
+      const m = await db.query<{ id: string; created_at: Date; origin: MatchOrigin; conversation_id: string; other: string }>(
+        `select mt.id, mt.created_at, mt.origin, c.id as conversation_id,
                 case when mt.user_low = $1 then mt.user_high else mt.user_low end as other
            from matches mt join conversations c on c.match_id = mt.id
           where $1 in (mt.user_low, mt.user_high)`,
@@ -195,6 +207,7 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guard
           matchedAt: r.created_at,
           userA: auth.userId,
           userB: r.other,
+          origin: r.origin,
         })),
       };
     });

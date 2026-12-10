@@ -95,6 +95,17 @@ export interface Config {
     sparkModel: string;
     coachModel: string;
   };
+  /**
+   * OpenStreetMap services: Nominatim finds an area by name, Overpass suggests public venues for a
+   * first meet. Both are free services with usage policies (docs/05-partnerships.md); before launch,
+   * point these at a paid provider or UNDO's own servers. null switches each one off.
+   */
+  places: { nominatimUrl: string | null; overpassUrl: string | null; userAgent: string };
+  /**
+   * IRL event listings from the Ticketmaster Discovery API, on when TICKETMASTER_API_KEY is set.
+   * `apiBase` exists so tests can stand in for Ticketmaster; production refuses it.
+   */
+  events: { ticketmasterKey: string | null; ticketmasterBase: string };
   termsVersion: string;
   privacyVersion: string;
   trustProxy: boolean;
@@ -209,6 +220,15 @@ const EnvSchema = z.object({
   PROFILE_COACH: booleanString.default(true),
   SPARK_MODEL: z.string().min(3).default('claude-opus-5-5'),
   COACH_MODEL: z.string().min(3).default('claude-opus-5-5'),
+  PLACE_SEARCH: booleanString.default(true),
+  NOMINATIM_URL: z.url().default('https://nominatim.openstreetmap.org'),
+  VENUE_SUGGESTIONS: booleanString.default(true),
+  OVERPASS_URL: z.url().default('https://overpass.private.coffee/api/interpreter'),
+  TICKETMASTER_API_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{10,128}$/, 'TICKETMASTER_API_KEY must be the Consumer Key from developer.ticketmaster.com')
+    .optional(),
+  TICKETMASTER_API_BASE: z.url().default('https://app.ticketmaster.com'),
   TERMS_VERSION: z.string().default('2026-12-01'),
   PRIVACY_VERSION: z.string().default('2026-12-01'),
   TRUST_PROXY: booleanString.default(false),
@@ -287,6 +307,9 @@ export function productionProblems(config: Config): string[] {
   if (config.premium.stripe && config.premium.stripe.apiBase !== 'https://api.stripe.com') {
     problems.push('STRIPE_API_BASE is for tests only. Remove it in production.');
   }
+  if (config.events.ticketmasterKey && config.events.ticketmasterBase !== 'https://app.ticketmaster.com') {
+    problems.push('TICKETMASTER_API_BASE is for tests only. Remove it in production.');
+  }
   if (config.companion.enabled && !config.companion.dedicatedKey) {
     problems.push('AI Best Friend needs COMPANION_ENCRYPTION_KEY, a dedicated key held outside the database.');
   }
@@ -349,6 +372,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     STRIPE_PRICES: present(env.STRIPE_PRICES),
     STRIPE_PORTAL_CONFIGURATION: present(env.STRIPE_PORTAL_CONFIGURATION)?.trim(),
     STRIPE_API_BASE: present(env.STRIPE_API_BASE),
+    PLACE_SEARCH: present(env.PLACE_SEARCH),
+    NOMINATIM_URL: present(env.NOMINATIM_URL),
+    VENUE_SUGGESTIONS: present(env.VENUE_SUGGESTIONS),
+    OVERPASS_URL: present(env.OVERPASS_URL),
+    TICKETMASTER_API_KEY: present(env.TICKETMASTER_API_KEY)?.trim(),
+    TICKETMASTER_API_BASE: present(env.TICKETMASTER_API_BASE),
   });
   if (!parsed.success) {
     throw new ConfigError(parsed.error.issues.map((i) => `${i.path.join('.') || 'env'}: ${i.message}`));
@@ -455,6 +484,16 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       coach: e.PROFILE_COACH && e.ANTHROPIC_API_KEY !== undefined,
       sparkModel: e.SPARK_MODEL,
       coachModel: e.COACH_MODEL,
+    },
+    places: {
+      nominatimUrl: e.PLACE_SEARCH ? e.NOMINATIM_URL.replace(/\/+$/, '') : null,
+      overpassUrl: e.VENUE_SUGGESTIONS ? e.OVERPASS_URL : null,
+      // Identifies the application to OpenStreetMap's services, as their policies ask. Never a member.
+      userAgent: `UNDO/0.1 (+${e.PUBLIC_API_URL.replace(/\/+$/, '')})`,
+    },
+    events: {
+      ticketmasterKey: e.TICKETMASTER_API_KEY ?? null,
+      ticketmasterBase: e.TICKETMASTER_API_BASE.replace(/\/+$/, ''),
     },
     termsVersion: e.TERMS_VERSION,
     privacyVersion: e.PRIVACY_VERSION,

@@ -1,14 +1,13 @@
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
-import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { CompanionStateDto, ConversationSummaryDto } from '@undo/shared';
+import type { CompanionStateDto, ConversationSummaryDto, IntrosDto } from '@undo/shared';
 import { errorMessage, get } from '../../lib/api';
 import { keys } from '../../lib/cache';
-import { mediaUrl } from '../../lib/config';
 import { useMe, useSession } from '../../lib/session';
 import { CompanionAvatar } from '../../features/companion/CompanionAvatar';
+import { Avatar } from '../../features/meet/Avatar';
 import { Button, Loading, Notice, Text } from '../../ui/components';
 import { Icon } from '../../ui/icons';
 import { radii, spacing, useColors } from '../../ui/theme';
@@ -35,6 +34,7 @@ export default function Matches() {
           Matches
         </Text>
         <CompanionRow />
+        <IntrosRow />
         {q.isLoading ? (
           <Loading />
         ) : q.error ? (
@@ -68,10 +68,7 @@ export default function Matches() {
                         onPress={() => router.push(`/chat/${x.conversationId}`)}
                         style={{ alignItems: 'center', gap: spacing.xxs, width: 76 }}
                       >
-                        <Image
-                          source={x.other.photos[0] ? { uri: mediaUrl(x.other.photos[0].thumbUrl) } : undefined}
-                          style={{ width: 68, height: 68, borderRadius: 34, borderWidth: 2, borderColor: c.accent, backgroundColor: c.surface }}
-                        />
+                        <Avatar uri={x.other.photos[0]?.thumbUrl} size={68} hidden={!!x.other.photosHidden} ring />
                         <Text variant="caption" numberOfLines={1}>
                           {x.other.displayName}
                         </Text>
@@ -104,10 +101,7 @@ export default function Matches() {
                     backgroundColor: pressed ? c.surface : 'transparent',
                   })}
                 >
-                  <Image
-                    source={item.other.photos[0] ? { uri: mediaUrl(item.other.photos[0].thumbUrl) } : undefined}
-                    style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: c.surface }}
-                  />
+                  <Avatar uri={item.other.photos[0]?.thumbUrl} size={56} hidden={!!item.other.photosHidden} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm }}>
                       <Text variant="title" numberOfLines={1} style={{ flex: 1 }}>
@@ -181,6 +175,60 @@ function CompanionRow() {
       <View style={{ transform: [{ rotate: '180deg' }] }}>
         <Icon name="back" size={16} color={c.textSecondary} />
       </View>
+    </Pressable>
+  );
+}
+
+/** Intros from friends: how many are waiting for an answer. */
+function IntrosRow() {
+  const c = useColors();
+  const { capabilities } = useSession();
+  const on = !!capabilities?.features.matchmaker;
+  const intros = useQuery({ queryKey: keys.intros, queryFn: () => get<IntrosDto>('/v1/intros'), enabled: on });
+  if (!on) return null;
+  const waiting = intros.data?.received.filter((i) => i.state === 'waiting_for_you').length ?? 0;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={waiting ? `Intros: ${waiting} waiting for your answer` : 'Intros from friends, and introduce two friends'}
+      onPress={() => router.push('/intros')}
+      testID="intros-row"
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.md,
+        marginHorizontal: spacing.md,
+        marginBottom: spacing.sm,
+        paddingHorizontal: spacing.sm,
+        paddingVertical: spacing.sm,
+        borderRadius: radii.card,
+        borderWidth: 1,
+        borderColor: waiting ? c.accent : c.border,
+        backgroundColor: pressed ? c.surface : 'transparent',
+      })}
+    >
+      <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="people" color={c.accent} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text variant="title" numberOfLines={1}>
+          Intros
+        </Text>
+        <Text variant="secondary" muted numberOfLines={1}>
+          {waiting ? `${waiting} waiting for your answer` : 'Friends introducing people, and you introducing friends'}
+        </Text>
+      </View>
+      {waiting ? (
+        <View style={{ minWidth: 22, height: 22, borderRadius: radii.pill, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
+          <Text variant="caption" color={c.onAccent}>
+            {waiting}
+          </Text>
+        </View>
+      ) : (
+        <View style={{ transform: [{ rotate: '180deg' }] }}>
+          <Icon name="back" size={16} color={c.textSecondary} />
+        </View>
+      )}
     </Pressable>
   );
 }

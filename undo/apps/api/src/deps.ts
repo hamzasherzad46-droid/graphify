@@ -8,6 +8,8 @@ import { MemoryPubSub, RedisPubSub } from './realtime/pubsub';
 import { MemoryRateLimiter, RedisRateLimiter } from './rate-limit';
 import { HttpPushSender } from './push/sender';
 import { ClaudeDatingAi } from './ai/claude';
+import { OsmPlaces } from './places/osm';
+import { TicketmasterEvents } from './irl/ticketmaster';
 
 export interface RuntimeDeps extends AppDeps {
   close(): Promise<void>;
@@ -30,6 +32,13 @@ export function createDeps(config: Config): RuntimeDeps {
     config.ai.apiKey && (config.ai.spark || config.ai.coach)
       ? new ClaudeDatingAi({ apiKey: config.ai.apiKey, coachModel: config.ai.coachModel, sparkModel: config.ai.sparkModel })
       : null;
+  const places =
+    config.places.nominatimUrl || config.places.overpassUrl
+      ? new OsmPlaces({ ...config.places, db: pool })
+      : null;
+  const events = config.events.ticketmasterKey
+    ? new TicketmasterEvents({ apiKey: config.events.ticketmasterKey, apiBase: config.events.ticketmasterBase, db: pool })
+    : null;
 
   if (config.redisUrl) {
     const publisher = new Redis(config.redisUrl, { lazyConnect: false, maxRetriesPerRequest: 3 });
@@ -46,6 +55,8 @@ export function createDeps(config: Config): RuntimeDeps {
       push,
       companion,
       ai,
+      places,
+      events,
       async close() {
         await pubsub.close();
         subscriber.disconnect();
@@ -67,6 +78,8 @@ export function createDeps(config: Config): RuntimeDeps {
     push,
     companion,
     ai,
+    places,
+    events,
     async close() {
       await pubsub.close();
       await limiter.close();

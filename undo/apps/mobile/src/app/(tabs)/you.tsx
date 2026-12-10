@@ -116,6 +116,7 @@ export default function You() {
         <ListRow icon="shield" label="Privacy" detail="Visibility, distance, read receipts, typing, activity" onPress={() => router.push('/settings/privacy')} />
         <ListRow icon="close" label="Blocked people" onPress={() => router.push('/settings/blocked')} />
         <ListRow icon="info" label="Safety and help" detail="Reporting, meeting safely, urgent help" onPress={() => router.push('/settings/safety')} />
+        <ListRow icon="shield" label="Trusted contact" detail="Who gets your date details and check-in alerts" onPress={() => router.push('/settings/safety-contact')} />
       </Section>
 
       <Section title="Account">

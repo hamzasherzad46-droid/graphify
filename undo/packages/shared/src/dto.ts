@@ -2,6 +2,7 @@ import type { InterestCategory } from './interests';
 import type { CompanionTone, DiscoveryMode, Gender, IntentTag, Reaction, ReportCategory, VoiceSetting } from './schemas';
 import type { EthnicGroup, SkinTone } from './sensitive';
 import type { MusicMatch, SongDto } from './soundtrack';
+import type { MatchOrigin } from './irl';
 
 // Response shapes returned by the API. Kept as plain TypeScript types: the server builds them,
 // the client consumes them, and tests assert on them.
@@ -91,6 +92,8 @@ export interface PrivacyDto {
   showActiveStatus: boolean;
   /** Whether your connections can see you as a shared connection (and meet people through you). */
   showAsMutual: boolean;
+  /** Whether friends (your connections) can introduce you to someone (Matchmaker). */
+  allowIntros: boolean;
   /** Who can send you voice notes, and whether a new match must open with one (Voice First). */
   voiceMessages: VoiceSetting;
 }
@@ -148,6 +151,8 @@ export interface PersonCardDto {
   soundtrack: SongDto[];
   /** How close their soundtrack is to yours; null unless you both have at least one song. */
   musicMatch: MusicMatch | null;
+  /** A blind date: their photos stay hidden (photos is empty) until you both reveal them after the date. */
+  photosHidden?: boolean;
 }
 
 export interface DiscoveryCardDto extends PersonCardDto {
@@ -282,6 +287,8 @@ export interface MatchDto {
   matchId: string;
   conversationId: string;
   matchedAt: string;
+  /** How they matched: a mutual like, a friend's intro, a blind date or Right Now. */
+  origin: MatchOrigin;
   other: PersonCardDto;
 }
 
@@ -325,6 +332,7 @@ export interface ConversationSummaryDto {
   conversationId: string;
   matchId: string;
   matchedAt: string;
+  origin: MatchOrigin;
   other: PersonCardDto;
   lastMessage: MessageDto | null;
   unreadCount: number;
@@ -398,6 +406,20 @@ export interface CapabilitiesDto {
     /** Planner Lite: plan something with a match (ideas, votes, calendar file). No booking or payment. */
     planner: boolean;
     premium: boolean;
+    /** Matchmaker: introduce two of your connections. */
+    matchmaker: boolean;
+    /** Blind Date pool (verified people only). */
+    blindDate: boolean;
+    /** Right Now: available for the next 1 to 4 hours (verified people only). */
+    rightNow: boolean;
+    /** IRL events near you (needs an event listings key on the server). */
+    irlEvents: boolean;
+    /** IRL group plans: host a plan, others ask to join, a group chat for those approved. */
+    irlPlans: boolean;
+    /** Searching for an area by name (OpenStreetMap Nominatim). */
+    placeSearch: boolean;
+    /** Public venue suggestions for meeting (OpenStreetMap, through Overpass). */
+    venueSuggestions: boolean;
   };
 }
 

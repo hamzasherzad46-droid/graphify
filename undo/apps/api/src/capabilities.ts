@@ -49,6 +49,16 @@ export function capabilities(deps: AppDeps): CapabilitiesDto {
       // Premium can be bought (on the web) once Stripe is set up. Premium given by an admin works
       // either way; GET /v1/premium says whether this person has it.
       premium: deps.config.premium.stripe !== null,
+      // Meeting in person (docs/09): intros between your connections, the blind date pool, Right
+      // Now and group plans. Venues and area search come from OpenStreetMap; event listings need
+      // TICKETMASTER_API_KEY.
+      matchmaker: true,
+      blindDate: true,
+      rightNow: true,
+      irlPlans: true,
+      irlEvents: deps.events !== null,
+      placeSearch: !!deps.places?.search,
+      venueSuggestions: !!deps.places?.venues,
       // Later phases. Each needs work or contracts listed in docs/10-roadmap.md.
       strangerChat: false,
     },

@@ -181,6 +181,7 @@ describe('profile', () => {
       typingIndicators: true,
       showActiveStatus: true,
       showAsMutual: true,
+      allowIntros: true,
       voiceMessages: 'on',
     });
   });

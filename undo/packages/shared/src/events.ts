@@ -1,4 +1,5 @@
 import type { CompanionMessageDto, MatchDto, MessageDto, PlanDto } from './dto';
+import type { GroupMessageDto } from './irl';
 import type { Reaction } from './schemas';
 
 /** Messages the client sends over the realtime WebSocket. */
@@ -29,6 +30,18 @@ export type ServerEvent =
   | { type: 'plan.updated'; plan: PlanDto }
   /** Spark changed in this conversation (a new question, an answer, a reveal or a date idea): refetch it. */
   | { type: 'spark.updated'; conversationId: string }
+  /** An intro to you, or one you made, changed: refetch intros. */
+  | { type: 'intros.changed' }
+  /** A blind date or Right Now meet changed (venue found, reveal): refetch it. */
+  | { type: 'meetup.updated'; matchId: string; conversationId: string }
+  /** Your blind date pool entry or blind dates changed. */
+  | { type: 'blind.changed' }
+  /** Right Now: someone asked to meet you, or a request was answered or expired. */
+  | { type: 'right_now.changed' }
+  /** A group plan you host, asked to join or are in changed. */
+  | { type: 'group_plan.updated'; planId: string }
+  /** A new message in a group plan's chat. */
+  | { type: 'group_message.created'; message: GroupMessageDto }
   /** AI Best Friend is writing a reply: the text so far. */
   | { type: 'companion.delta'; replyId: string; text: string }
   /** A reply finished (complete) or couldn't be written (failed). */

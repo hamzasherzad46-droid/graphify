@@ -24,6 +24,24 @@ export async function blockUser(db: Queryable, blockerId: string, blockedId: str
     [blockerId, blockedId],
   );
   const removed = await removeMatchBetween(db, blockerId, blockedId);
+  // Intros between them, or made by one of them for the other, end; so do Right Now requests.
+  await db.query(
+    `update intros set closed_at = now()
+      where matched_at is null and closed_at is null
+        and ((user_low = least($1::uuid, $2::uuid) and user_high = greatest($1::uuid, $2::uuid))
+          or (matchmaker_id = $1 and $2 in (user_low, user_high))
+          or (matchmaker_id = $2 and $1 in (user_low, user_high)))`,
+    [blockerId, blockedId],
+  );
+  await db.query(`delete from right_now_requests where (from_id = $1 and to_id = $2) or (from_id = $2 and to_id = $1)`, [blockerId, blockedId]);
+  // Group plans: the blocked person leaves the blocker's plans, and the blocker leaves theirs.
+  await db.query(
+    `update group_plan_members gm set status = case when gp.host_id = $1 then 'removed' else 'left' end, decided_at = now()
+       from group_plans gp
+      where gp.id = gm.plan_id and gm.status in ('requested', 'approved')
+        and ((gp.host_id = $1 and gm.user_id = $2) or (gp.host_id = $2 and gm.user_id = $1))`,
+    [blockerId, blockedId],
+  );
   await audit(db, { actorKind: 'user', actorId: blockerId, action: 'user.blocked', targetKind: 'user', targetId: blockedId });
   return removed;
 }

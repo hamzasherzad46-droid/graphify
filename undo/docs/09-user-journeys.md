@@ -234,3 +234,63 @@ sold, and there are no listings yet: the steps below are the Phase 4 version.
 2. Purchase via App Store / Google Play (in the apps) or Stripe (web).
 3. Entitlements update within seconds via webhook; renewal reminders; cancel in two taps (store
    subscription management or web).
+
+## J16. Introduce two friends (Dating section, phase 4)
+
+1. A member with at least two Connections opens Connections → **Introduce two friends** (or
+   Matches → Intros → Introduce two friends), picks two and writes why they'd click (no links).
+2. Optionally **Set it up as a blind date**: a day and time 3 hours to 14 days ahead, a vibe and
+   an area. Both people must be verified.
+3. Each person sees the intro under Matches → **Intros** with the other's card (no photos for a
+   blind date) and the note, and taps **Yes, I'm in** or **No thanks**. Answers are private.
+4. Both yes: a match (and for a blind date, a meet-up with a suggested public venue). The friend
+   sees "Matched". A no is never shown: the friend and the other person see "waiting" until the
+   intro runs out (7 days, or 2 hours before a blind date), and the person who said no isn't asked
+   about the same person again for 90 days, by anyone.
+
+Edge cases: "Friends can introduce me" off, a block, an existing match or an open intro all give
+the friend one answer: "You can't introduce these two right now" (open intros by the same friend
+say so). The friend can withdraw. A block closes the intro.
+
+## J17. Blind Date (Dating section, phase 4)
+
+1. A verified member opens IRL → **Blind date**, picks a day, a time window, a vibe and an area
+   (near them, or found by name), and joins the pool.
+2. When someone else waiting fits (same vibe, at least an hour in common, areas within 10 km, both
+   people's filters, not a Connection), both get a match with no photos and a start time on the
+   half hour; the app suggests a public place near the middle.
+3. In the chat, the banner opens the details: time, place (**Open the map**), safety (share with
+   a trusted contact) and, from an hour after the start, **Reveal my photos**. Photos show only
+   when both have revealed.
+
+Edge cases: no venue found (retried, then "pick a busy public place"), at most 3 coming up, the
+pool entry ends 2 hours before the window ends, unverified members are told to complete the ID
+check.
+
+## J18. Right Now (Dating section, phase 5)
+
+1. A verified member opens the **Right Now** tab, picks coffee, food, drinks, a walk or casual
+   (casual needs the Casual tag), 1 to 4 hours, and their profile location or where they are now.
+2. They see people within 10 km free for the same thing, with rounded distance and until when,
+   and tap **Ask**. The other person sees the request and taps **Let's meet** or **No thanks**.
+3. A yes is a match, both availabilities end, and the chat opens with a suggested public place
+   between them and the safety tools. Otherwise it all ends by itself.
+
+## J19. Share a date with a trusted contact (Dating section, phases 4 and 5)
+
+1. Profile → **Trusted contact**: a name and email. They're told nothing until something is shared.
+2. In a Blind Date or Right Now chat, the banner → **Share with …**, pick a check-in time, confirm.
+   The contact gets an email with who, what, when and where and a private safety link.
+3. **I'm OK** (they're emailed that you're fine), **Give me 30 more minutes**, **Check on me** (they're
+   emailed to call or message you now) or **Stop sharing** (the link stops showing the details).
+   If the check-in time passes with nothing, they're emailed once.
+
+## J20. IRL events and plans (Dating section, phase 5)
+
+1. IRL → **Events**: listings near you (25 km) or with nearby cities (80 km) for the next 30 days.
+   Open one: Tickets (on Ticketmaster), **I'm going**, and **Show me to others going** (off by
+   default). People who show themselves see each other and can like.
+2. IRL → **Plans** → **Host a plan**: title, time, area, the exact address (private), cap, vibe and
+   who it's for. People within 50 km who fit ask to join with a note; the host approves.
+3. Approved people see the address and join the group chat; the host can remove people or cancel;
+   anyone can leave or report the host.

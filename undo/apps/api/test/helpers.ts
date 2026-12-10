@@ -13,6 +13,8 @@ import type { Config } from '../src/config';
 import type { AppDeps } from '../src/context';
 import type { CompanionModel } from '../src/companion/model';
 import type { DatingAi } from '../src/ai/model';
+import type { PlacesProvider } from '../src/places/provider';
+import type { EventsProvider } from '../src/irl/ticketmaster';
 import { createPool } from '../src/db';
 import { ConsoleMailer, MemoryMailer } from '../src/mail';
 import { DatabaseStorage, LocalDiskStorage } from '../src/media/storage';
@@ -77,6 +79,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
       signoff: null,
     },
     ai: { apiKey: null, spark: false, coach: false, sparkModel: 'test-spark-model', coachModel: 'test-coach-model' },
+    places: { nominatimUrl: null, overpassUrl: null, userAgent: 'UNDO-test' },
+    events: { ticketmasterKey: null, ticketmasterBase: 'http://127.0.0.1:1' },
     termsVersion: 'test',
     privacyVersion: 'test',
     trustProxy: false,
@@ -94,6 +98,10 @@ export interface TestOptions {
   companion?: CompanionModel;
   /** The AI behind Spark and Profile Coach (a scripted stand-in in tests). */
   ai?: DatingAi;
+  /** Area search and venues (a stand-in in tests). */
+  places?: PlacesProvider;
+  /** Event listings (a stand-in in tests). */
+  events?: EventsProvider;
 }
 
 export async function createTestContext(overrides: Partial<Config> = {}, options: TestOptions = {}): Promise<TestContext> {
@@ -116,7 +124,7 @@ export async function createTestContext(overrides: Partial<Config> = {}, options
   const storage = config.media.storage === 'database' ? new DatabaseStorage(pool) : new LocalDiskStorage(mediaDir);
   const appMailer = options.consoleMail ? new ConsoleMailer(() => undefined) : mailer;
   const push = new MemoryPushSender();
-  const deps: AppDeps = { config, pool, mailer: appMailer, pubsub, limiter, storage, push, companion: options.companion ?? null, ai: options.ai ?? null };
+  const deps: AppDeps = { config, pool, mailer: appMailer, pubsub, limiter, storage, push, companion: options.companion ?? null, ai: options.ai ?? null, places: options.places ?? null, events: options.events ?? null };
   const app = await buildApp(deps, { logger: false });
   await app.listen({ host: '127.0.0.1', port: 0 });
   const port = (app.server.address() as AddressInfo).port;

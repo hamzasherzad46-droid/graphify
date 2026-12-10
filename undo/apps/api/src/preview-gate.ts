@@ -109,7 +109,8 @@ export function registerPreviewGate(app: FastifyInstance, deps: AppDeps): void {
   app.addHook('onRequest', async (req, reply) => {
     reply.header('x-robots-tag', 'noindex, nofollow');
     const path = req.url.split('?')[0]!;
-    if (OPEN_PATHS.has(path) || hasAccess(req)) return;
+    // A trusted contact's safety page: they have no password, and the link itself is the key.
+    if (OPEN_PATHS.has(path) || path.startsWith('/safe/') || hasAccess(req)) return;
     if (path.startsWith('/v1/')) {
       return reply.code(403).send({
         error: { code: 'preview_locked', message: 'This test copy needs its password. Reload the page to enter it.' },

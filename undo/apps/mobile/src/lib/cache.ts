@@ -1,5 +1,15 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
-import type { CompanionMessageDto, CompanionMessagesPageDto, MessageDto, MessagesPageDto, PlanDto, Reaction, SparkDto } from '@undo/shared';
+import type {
+  CompanionMessageDto,
+  CompanionMessagesPageDto,
+  GroupMessageDto,
+  GroupMessagesPageDto,
+  MessageDto,
+  MessagesPageDto,
+  PlanDto,
+  Reaction,
+  SparkDto,
+} from '@undo/shared';
 
 export const keys = {
   conversations: ['conversations'] as const,
@@ -21,7 +31,32 @@ export const keys = {
   /** Spark in one conversation: the question, the answers and the chemistry bar. */
   spark: (conversationId: string) => ['spark', conversationId] as const,
   coach: ['coach'] as const,
+  /** Meeting in person. */
+  intros: ['intros'] as const,
+  blindDate: ['blind-date'] as const,
+  rightNow: ['right-now'] as const,
+  safety: ['safety'] as const,
+  /** The blind date or Right Now meet in one conversation. */
+  meetup: (conversationId: string) => ['meetup', conversationId] as const,
+  events: (scope: string) => ['irl-events', scope] as const,
+  whosGoing: (eventId: string) => ['irl-going', eventId] as const,
+  groupPlans: ['group-plans'] as const,
+  groupPlan: (planId: string) => ['group-plan', planId] as const,
+  groupMessages: (planId: string) => ['group-messages', planId] as const,
 };
+
+type GroupPages = InfiniteData<GroupMessagesPageDto, string | undefined>;
+
+/** Adds a group chat message (from a send or a live update) unless it's already there. */
+export function addGroupMessage(qc: QueryClient, message: GroupMessageDto): void {
+  qc.setQueryData<GroupPages>(keys.groupMessages(message.planId), (data) => {
+    if (!data || !data.pages[0]) return data;
+    if (data.pages.some((p) => p.messages.some((m) => m.id === message.id))) return data;
+    const [first, ...rest] = data.pages;
+    const messages = [...first!.messages, message].sort((a, b) => Number(a.id) - Number(b.id));
+    return { ...data, pages: [{ ...first!, messages }, ...rest] };
+  });
+}
 
 /**
  * Spark is paused while Voice First applies, which a message can end. Refreshes it then (and only

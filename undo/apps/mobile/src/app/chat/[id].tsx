@@ -22,6 +22,8 @@ import { VoicePlayer } from '../../features/voice/VoicePlayer';
 import { clock, MIN_VOICE_MS, RecorderError, spokenLength } from '../../features/voice/shared';
 import { chosenIdea, formatWhen } from '../../features/planner/format';
 import { SparkBar } from '../../features/spark/SparkBar';
+import { MeetupBanner } from '../../features/meet/MeetupBanner';
+import { Avatar } from '../../features/meet/Avatar';
 import { fonts, radii, spacing, typeScale, useColors } from '../../ui/theme';
 
 const TYPING_SEND_INTERVAL = 2500;
@@ -383,10 +385,7 @@ export default function Chat() {
               onPress={() => setProfileOpen(true)}
               style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}
             >
-              <Image
-                source={other?.photos[0] ? { uri: mediaUrl(other.photos[0].thumbUrl) } : undefined}
-                style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.surface }}
-              />
+              <Avatar uri={other?.photos[0]?.thumbUrl} size={40} hidden={!!other?.photosHidden} />
               <View style={{ flex: 1 }}>
                 <Text variant="title" numberOfLines={1}>
                   {other?.displayName ?? ' '}
@@ -399,6 +398,7 @@ export default function Chat() {
             <IconButton icon="more" label="Conversation options" tone="plain" onPress={() => setMenu(true)} />
           </View>
 
+          {!gone && summary && summary.origin !== 'swipe' ? <MeetupBanner conversationId={id} otherName={summary.other.displayName} /> : null}
           {!gone && summary && plan ? <PlanBanner plan={plan} onPress={() => openPlan(plan.id)} /> : null}
           {!gone && summary && capabilities?.features.spark ? <SparkBar conversationId={id} name={summary.other.displayName} /> : null}
 
@@ -549,7 +549,10 @@ export default function Chat() {
                 borderTopColor: c.border,
               }}
             >
-              <IconButton icon="image" label="Send a photo" tone="plain" onPress={() => void pickPhoto()} testID="send-photo" />
+              {/* A blind date stays blind: no photos until you've both revealed after the date. */}
+              {other?.photosHidden ? null : (
+                <IconButton icon="image" label="Send a photo" tone="plain" onPress={() => void pickPhoto()} testID="send-photo" />
+              )}
               <TextInput
                 value={draft}
                 onChangeText={onDraftChange}

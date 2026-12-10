@@ -1,4 +1,5 @@
 import { Linking, Platform, View } from 'react-native';
+import { router } from 'expo-router';
 import { Button, Header, Screen, Section, Text } from '../../ui/components';
 import { goBack } from '../../features/navigation';
 import { radii, spacing, useColors } from '../../ui/theme';
@@ -50,6 +51,14 @@ export default function Safety() {
           self-harm go to the front of the queue.
         </Text>
         <Text>Blocking is instant and silent. Safety features are always free.</Text>
+      </Section>
+
+      <Section title="Trusted contact">
+        <Text style={{ marginBottom: spacing.sm }}>
+          Add someone you trust. On a blind date or a Right Now meet, you can send them who you’re meeting, where and when, with a check-in
+          timer and a “Check on me” button.
+        </Text>
+        <Button label="Trusted contact" kind="secondary" icon="shield" onPress={() => router.push('/settings/safety-contact')} />
       </Section>
 
       <Section title="Meeting someone">

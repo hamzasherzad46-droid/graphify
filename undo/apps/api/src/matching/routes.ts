@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { SwipeInput, type MatchDto, type SwipeResultDto } from '@undo/shared';
+import { SwipeInput, type MatchDto, type MatchOrigin, type SwipeResultDto } from '@undo/shared';
 import type { AppDeps } from '../context';
 import { displayNameOf, inBackground, matchNotice, notify } from '../push/notify';
 import { withTransaction, type Queryable } from '../db';
@@ -17,6 +17,66 @@ export interface MatchRecord {
   matchedAt: Date;
   userA: string;
   userB: string;
+  origin: MatchOrigin;
+}
+
+/**
+ * Serialises everything that can match or unmatch two people (likes, intros, blind dates, Right
+ * Now), so two of them at once can never make two matches. Call inside a transaction.
+ */
+export async function lockPair(db: Queryable, a: string, b: string): Promise<void> {
+  await db.query(
+    `select pg_advisory_xact_lock(hashtextextended(least($1::text, $2::text) || ':' || greatest($1::text, $2::text), 0))`,
+    [a, b],
+  );
+}
+
+/** Creates the match, its conversation and both memberships. Call inside a transaction, after lockPair. */
+export async function createMatch(db: Queryable, a: string, b: string, origin: MatchOrigin): Promise<MatchRecord> {
+  const m = await db.query<{ id: string; created_at: Date }>(
+    `insert into matches (user_low, user_high, origin) values (least($1::uuid, $2::uuid), greatest($1::uuid, $2::uuid), $3)
+     returning id, created_at`,
+    [a, b, origin],
+  );
+  const match = m.rows[0]!;
+  const c = await db.query<{ id: string }>(`insert into conversations (match_id) values ($1) returning id`, [match.id]);
+  const conversationId = c.rows[0]!.id;
+  await db.query(`insert into conversation_members (conversation_id, user_id) values ($1, $2), ($1, $3)`, [conversationId, a, b]);
+  return { matchId: match.id, conversationId, matchedAt: match.created_at, userA: a, userB: b, origin };
+}
+
+/**
+ * Whether two people could be matched by a friend's intro or a meetup: both accounts active and
+ * verified with a profile, no block either way, not already matched, and neither unmatched the other.
+ * (Likes, the blind date pool and Right Now also apply both people's discovery filters.)
+ */
+export async function pairCanMatch(db: Queryable, a: string, b: string): Promise<boolean> {
+  const { rows } = await db.query<{ ok: boolean }>(
+    `select (select count(*) from users u join profiles p on p.user_id = u.id
+              where u.id in ($1, $2) and u.status = 'active'
+                and u.email_verified_at is not null and u.age_verified_at is not null) = 2
+        and not exists (select 1 from blocks
+                         where (blocker_id = $1 and blocked_id = $2) or (blocker_id = $2 and blocked_id = $1))
+        and not exists (select 1 from matches
+                         where user_low = least($1::uuid, $2::uuid) and user_high = greatest($1::uuid, $2::uuid))
+        and not exists (select 1 from swipes
+                         where ((actor_id = $1 and target_id = $2) or (actor_id = $2 and target_id = $1))
+                           and action = 'unmatched') as ok`,
+    [a, b],
+  );
+  return rows[0]?.ok ?? false;
+}
+
+/** Tells both people about a new match (each gets their own view of the other person). */
+export async function publishMatchCreated(deps: AppDeps, match: MatchRecord): Promise<Map<string, MatchDto>> {
+  const views = new Map<string, MatchDto>();
+  for (const userId of [match.userA, match.userB]) {
+    const dto = await matchDtoFor(deps.pool, deps, userId, match);
+    if (!dto) continue;
+    views.set(userId, dto);
+    await deps.pubsub.publish(userId, { kind: 'event', event: { type: 'match.created', match: dto } });
+  }
+  return views;
 }
 
 /** Builds the MatchDto each side of a match sees (the "other" person differs). */
@@ -34,6 +94,7 @@ export async function matchDtoFor(
     matchId: match.matchId,
     conversationId: match.conversationId,
     matchedAt: match.matchedAt.toISOString(),
+    origin: match.origin,
     other,
   };
 }
@@ -43,16 +104,16 @@ export async function matchDtoFor(
  * Callers record why (unmatch, block, ban).
  */
 export async function removeMatchBetween(db: Queryable, a: string, b: string): Promise<MatchRecord | null> {
-  const { rows } = await db.query<{ id: string; created_at: Date; conversation_id: string | null }>(
+  const { rows } = await db.query<{ id: string; created_at: Date; origin: MatchOrigin; conversation_id: string | null }>(
     `delete from matches m
       where m.user_low = least($1::uuid, $2::uuid) and m.user_high = greatest($1::uuid, $2::uuid)
-      returning m.id, m.created_at,
+      returning m.id, m.created_at, m.origin,
                 (select c.id from conversations c where c.match_id = m.id) as conversation_id`,
     [a, b],
   );
   const r = rows[0];
   if (!r) return null;
-  return { matchId: r.id, conversationId: r.conversation_id ?? '', matchedAt: r.created_at, userA: a, userB: b };
+  return { matchId: r.id, conversationId: r.conversation_id ?? '', matchedAt: r.created_at, userA: a, userB: b, origin: r.origin };
 }
 
 export const DEMO_GREETING =
@@ -82,10 +143,7 @@ export function registerMatchingRoutes(app: FastifyInstance, deps: AppDeps, guar
 
     const created = await withTransaction(pool, async (db) => {
       // Serialise the two people's swipes on each other so simultaneous likes create one match.
-      await db.query(
-        `select pg_advisory_xact_lock(hashtextextended(least($1::text, $2::text) || ':' || greatest($1::text, $2::text), 0))`,
-        [auth.userId, targetId],
-      );
+      await lockPair(db, auth.userId, targetId);
 
       const prior = await db.query<{ action: string }>(
         `select action from swipes where actor_id = $1 and target_id = $2`,
@@ -127,20 +185,8 @@ export function registerMatchingRoutes(app: FastifyInstance, deps: AppDeps, guar
       );
       if (!reciprocal.rows[0]) return { matched: false as const, match: null };
 
-      const m = await db.query<{ id: string; created_at: Date }>(
-        `insert into matches (user_low, user_high) values (least($1::uuid, $2::uuid), greatest($1::uuid, $2::uuid))
-         returning id, created_at`,
-        [auth.userId, targetId],
-      );
-      const match = m.rows[0]!;
-      const c = await db.query<{ id: string }>(`insert into conversations (match_id) values ($1) returning id`, [
-        match.id,
-      ]);
-      const conversationId = c.rows[0]!.id;
-      await db.query(
-        `insert into conversation_members (conversation_id, user_id) values ($1, $2), ($1, $3)`,
-        [conversationId, auth.userId, targetId],
-      );
+      const record = await createMatch(db, auth.userId, targetId, 'swipe');
+      const conversationId = record.conversationId;
       if (deps.config.demoAccountsLikeBack) {
         // Development only, like the like-back above: a demo account says hello, saying plainly
         // that it is a demo, so one person can also try receiving a message and sending photos
@@ -157,16 +203,7 @@ export function registerMatchingRoutes(app: FastifyInstance, deps: AppDeps, guar
         );
         if (hello.rows[0]) await db.query(`update conversations set last_message_at = now() where id = $1`, [conversationId]);
       }
-      return {
-        matched: true as const,
-        match: {
-          matchId: match.id,
-          conversationId,
-          matchedAt: match.created_at,
-          userA: auth.userId,
-          userB: targetId,
-        } satisfies MatchRecord,
-      };
+      return { matched: true as const, match: record };
     });
 
     if (!created.matched) return { matched: false, match: null };

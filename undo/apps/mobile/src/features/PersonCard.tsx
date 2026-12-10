@@ -38,6 +38,13 @@ export function PersonCard({ person }: { person: PersonCardDto | DiscoveryCardDt
             transition={180}
             accessibilityLabel={`Photo ${photoIndex + 1} of ${photos.length} of ${person.displayName}`}
           />
+        ) : person.photosHidden ? (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, padding: spacing.xl }} testID="photos-hidden">
+            <Icon name="eyeOff" size={40} color={c.textSecondary} />
+            <Text muted style={{ textAlign: 'center' }}>
+              Blind date: photos stay hidden until after you meet, and only if you both choose to reveal them.
+            </Text>
+          </View>
         ) : null}
         {photos.length > 1 ? (
           <>

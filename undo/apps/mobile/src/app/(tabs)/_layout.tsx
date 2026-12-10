@@ -21,6 +21,8 @@ export default function TabsLayout() {
   const [toast, setToast] = useState<MatchDto | null>(null);
   const qc = useQueryClient();
   const mutualsOn = !!capabilities?.features.mutuals;
+  const f = capabilities?.features;
+  const irlOn = !!(f?.irlEvents || f?.irlPlans || f?.blindDate);
   // Shared with the Connections screen; drives the badge for new connection requests.
   const connections = useQuery({
     queryKey: keys.connections,
@@ -79,6 +81,9 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen name="chats" options={{ title: 'Matches', tabBarIcon: icon('chat'), href: capabilities?.features.messaging === false ? null : undefined }} />
+        {/* IRL holds Events, Plans and Blind date, switched at the top. */}
+        <Tabs.Screen name="irl" options={{ title: 'IRL', tabBarIcon: icon('pin'), href: irlOn ? undefined : null }} />
+        <Tabs.Screen name="right-now" options={{ title: 'Right Now', tabBarIcon: icon('bolt'), href: capabilities?.features.rightNow ? undefined : null }} />
         <Tabs.Screen name="you" options={{ title: 'Profile', tabBarIcon: icon('user') }} />
       </Tabs>
       {toast ? <MatchToast match={toast} onDismiss={() => setToast(null)} /> : null}

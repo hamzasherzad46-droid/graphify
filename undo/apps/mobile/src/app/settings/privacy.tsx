@@ -79,6 +79,13 @@ export default function Privacy() {
           onChange={(v) => update({ showAsMutual: v })}
           disabled={busy}
         />
+        <ToggleRow
+          label="Friends can introduce me"
+          description="Your connections can introduce you to someone they know. You always choose yes or no, privately."
+          value={me.privacy.allowIntros}
+          onChange={(v) => update({ allowIntros: v })}
+          disabled={busy}
+        />
       </Section>
       <Section title="Messages">
         <ToggleRow

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { REALTIME_PATH, type ServerEvent } from '@undo/shared';
 import { API_URL } from './config';
 import {
+  addGroupMessage,
   applyPlan,
   hasCompanionMessage,
   keys,
@@ -85,6 +86,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           qc.removeQueries({ queryKey: keys.messages(event.conversationId) });
           qc.removeQueries({ queryKey: keys.chatPlan(event.conversationId) });
           qc.removeQueries({ queryKey: keys.spark(event.conversationId) });
+          qc.removeQueries({ queryKey: keys.meetup(event.conversationId) });
+          void qc.invalidateQueries({ queryKey: keys.blindDate });
           void qc.invalidateQueries({ queryKey: keys.conversations });
           void qc.invalidateQueries({ queryKey: keys.plans });
           void qc.invalidateQueries({ queryKey: ['plan'] });
@@ -94,6 +97,29 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           break;
         case 'spark.updated':
           void qc.invalidateQueries({ queryKey: keys.spark(event.conversationId) });
+          break;
+        case 'intros.changed':
+          void qc.invalidateQueries({ queryKey: keys.intros });
+          break;
+        case 'meetup.updated':
+          void qc.invalidateQueries({ queryKey: keys.meetup(event.conversationId) });
+          // A reveal changes which photos the chat list shows.
+          void qc.invalidateQueries({ queryKey: keys.conversations });
+          void qc.invalidateQueries({ queryKey: keys.blindDate });
+          break;
+        case 'blind.changed':
+          void qc.invalidateQueries({ queryKey: keys.blindDate });
+          break;
+        case 'right_now.changed':
+          void qc.invalidateQueries({ queryKey: keys.rightNow });
+          break;
+        case 'group_plan.updated':
+          void qc.invalidateQueries({ queryKey: keys.groupPlans });
+          void qc.invalidateQueries({ queryKey: keys.groupPlan(event.planId) });
+          break;
+        case 'group_message.created':
+          addGroupMessage(qc, event.message);
+          void qc.invalidateQueries({ queryKey: keys.groupPlans });
           break;
         case 'companion.reply':
           if (hasCompanionMessage(qc, event.message.id)) upsertCompanionMessages(qc, [event.message]);
@@ -135,6 +161,13 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           void qc.invalidateQueries({ queryKey: keys.plans });
           void qc.invalidateQueries({ queryKey: keys.companionMessages });
           void qc.invalidateQueries({ queryKey: ['spark'] });
+          void qc.invalidateQueries({ queryKey: ['meetup'] });
+          void qc.invalidateQueries({ queryKey: keys.intros });
+          void qc.invalidateQueries({ queryKey: keys.blindDate });
+          void qc.invalidateQueries({ queryKey: keys.rightNow });
+          void qc.invalidateQueries({ queryKey: keys.groupPlans });
+          void qc.invalidateQueries({ queryKey: ['group-plan'] });
+          void qc.invalidateQueries({ queryKey: ['group-messages'] });
           return;
         }
         handle(event);

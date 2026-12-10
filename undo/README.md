@@ -160,6 +160,52 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   other person's account is suspended. The other person gets a notification for a new question,
   your answer, the reveal and the date idea (under Messages). Revealed answers are kept in a
   report's evidence; everything goes with the match and is in the data export.
+- **Matchmaker** (Matches → Intros, or Connections → Introduce two friends): pick two of your
+  Connections and write why they'd click (up to 300 characters, no links). Each gets the intro
+  with the other's card and says yes or no privately. Both yes is a match. A no is never shown to
+  anyone: the friend and the other person keep seeing
+  "waiting" until the intro runs out (7 days), and for 90 days nobody can put that person forward
+  to the same person again (a new intro is quietly answered no for them). Anyone can turn off
+  **Friends can introduce me** (Profile → Privacy); the friend is told only "You can't introduce
+  these two right now", whatever the reason (setting off, a block, already matched). Optionally
+  set it up as a **blind date** (both must be verified): a day and time 3 hours to 14 days ahead,
+  a vibe and an area, with no photos and a public place suggested, as below. 10 intros a day.
+- **Blind Date** (IRL → Blind date; verified members only): choose a time window, an area (near
+  you or found by name) and a vibe (coffee, drinks, food, museum or gallery, a walk). You're
+  matched with someone waiting who fits (same vibe, at least an hour in common, areas within
+  10 km, both people's usual filters, and never one of your Connections), with no photos on either
+  side: their card and the chat show a placeholder, and photos can't be sent in the chat.
+  The app suggests a named public place near the middle (from OpenStreetMap; a suggestion, not a
+  booking). From an hour after the start, each can tap **Reveal my photos**; photos show only once
+  both have. At most 3 coming up.
+- **Right Now** (its own tab; verified members only): say you're free for 1 to 4 hours for coffee,
+  food, drinks, a walk or casual (casual only if Casual is one of your intent tags), from your
+  profile location or where you are now. You see people within 10 km free for the same thing (who
+  pass both people's filters) and can ask to meet. Both must say yes; a no is never shown. A yes is
+  a match with a public place suggested between you. It ends by itself (or tap Stop). 10 asks an
+  hour.
+- **Safety for meeting** (Profile → Trusted contact, then the banner in a Blind Date or Right Now
+  chat): add someone you trust (name and email). **Share with them** emails who you're meeting
+  (first name and age), what, when and where, with a private safety link that shows the latest
+  and needs no account, plus the time you'll check in by. **I'm OK** tells them you're fine;
+  **Give me 30 more minutes** moves it on; **Check on me** emails them straight away to call or
+  message you; if you don't check in on time, they're emailed once. **Stop sharing** emails them
+  and hides the details from the link; the link expires a day after the check-in time. The email
+  and page give the emergency number.
+  Real emails need a mail provider (SMTP); on the test copy they go to the test inbox.
+- **IRL events** (IRL → Events; needs `TICKETMASTER_API_KEY`): concerts, raves, club nights and
+  parties within 25 km, or 80 km with **Nearby cities too**, for the next 30 days, from
+  Ticketmaster's Discovery API. **I'm going** is private unless you also turn on **Show me to
+  others going** (off by default); people who show themselves see each other and can like from
+  there. Tickets open on Ticketmaster; UNDO sells nothing. Skiddle is not connected (see
+  docs/05).
+- **IRL plans** (IRL → Plans): anyone can host a plan or party with a title, a time (up to 60 days
+  ahead), an area, a private exact address, a cap (2 to 30), a vibe and who it's for (friends,
+  dating or both). People within 50 km who fit the audience ask to join, with a note; the host
+  approves or declines (a decline is just "not this time"). Approved people see the address and
+  join a group chat that's made automatically and stays open until 72 hours after the start. The
+  host can remove people or cancel; anyone can leave or report the host. 3 new plans a day, 10 a
+  week, at most 5 coming up.
 - **Notifications** (web app): **Profile → Notifications** turns them on for the device you're on and
   sends a test. They cover new messages, matches (sent to the person who liked first; the other
   sees the match on screen) and plans (started, a new idea, confirmed, changed or cancelled), plus
@@ -216,7 +262,8 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
 - **Safety**: Report and Block under every profile card (Discover, Wheel, Mutuals, Likes) and in
   every chat's menu (with Unmatch); reporting has block on by default; a blocked list with unblock,
   a safety page with UK emergency numbers, and privacy controls.
-- **Layout and look**: three tabs, Discover, Matches and Profile. Discover has a switch at the top
+- **Layout and look**: five tabs, Discover, Matches, IRL, Right Now and Profile (IRL and Right Now
+  hide themselves if a copy switches them off). Discover has a switch at the top
   for People, Wheel and Mutuals (older /wheel and /mutuals links still work). Dark by default, with
   an Appearance setting on the Profile tab: Dark, Light or Match phone.
 - **Account**: edit profile, photos and preferences, download your data, sign out everywhere, and
@@ -259,7 +306,7 @@ need Xcode or Android Studio (or EAS) on a machine that has them.
 ### Not built yet
 
 Phone and Sign in with Apple/Google, notifications in the iPhone and Android apps (web notifications are built), voice message transcripts, automated image scanning and hash matching, Stranger Chat, contact discovery for Mutuals, AI Best
-Friend's connection to the AI model (everything else in it is built), Premium purchases in the iPhone and Android apps (web purchases through Stripe are built), group outings, venue listings and bookings (Planner Lite is built: plans only), the business dashboard and sponsored placements, and
+Friend's connection to the AI model (everything else in it is built), Premium purchases in the iPhone and Android apps (web purchases through Stripe are built), venue listings and bookings (Planner Lite and IRL plans are built: plans only, nothing booked), Skiddle event listings (its API terms are non-commercial without Skiddle's written approval), the business dashboard and sponsored placements, and
 company single sign-on for staff (it needs an identity provider such as Google Workspace or
 Microsoft Entra; staff use their UNDO account plus an authenticator app for now). These are planned in [docs/10-roadmap.md](docs/10-roadmap.md); several need
 commercial agreements listed in [docs/05-partnerships.md](docs/05-partnerships.md). The capabilities
@@ -293,6 +340,44 @@ text). Limits: 5 coach reviews a day per person; 12 Spark questions per match, a
 and 5 date ideas a day per match. Answers that can't be used (wrong shape, links, a photo
 missed) are retried once, then reported as "didn't work"; refusals are reported as such.
 Setting the key does not switch on AI Best Friend (that also needs `COMPANION=true`).
+
+### Places and events for meeting in person (OpenStreetMap, Ticketmaster)
+
+All three are called from UNDO's server only; the app never talks to them, and the server can be
+pointed at another provider by changing a setting, with no app update.
+
+- **Area search** (finding an area by name for Blind Date, blind intros and IRL plans) uses
+  OpenStreetMap's **Nominatim** service (`NOMINATIM_URL`, on by default; `PLACE_SEARCH=false`
+  turns it off). **Please read the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/)
+  before relying on it.** It is a free service on donated servers with very limited capacity. It
+  allows an absolute maximum of 1 request per second, needs each request to name the application,
+  needs results cached, forbids autocomplete-as-you-type and discourages bulk or periodic lookups,
+  may block clients that repeat the same query, and says the policy can change and access be
+  withdrawn without notice (with a specific warning for commercial apps serving paying customers). How UNDO keeps to it:
+  one request at a time with at least 1.1 seconds between them (per server), the name
+  `UNDO/0.1 (+your address)`, answers cached for 30 days and shared between members, a search
+  only when someone taps Search (never as they type), 30 searches an hour per member, and the
+  credit "© OpenStreetMap contributors" wherever results show. With more than one server, or real
+  traffic, it must move to a paid geocoding provider or UNDO's own Nominatim before launch.
+- **Venue suggestions** (a named public place for a Blind Date or Right Now meet) use an
+  **Overpass API** server that reads OpenStreetMap data (`OVERPASS_URL`, by default the
+  private.coffee instance; `VENUE_SUGGESTIONS=false` turns it off). Public Overpass servers are
+  free and community-run with fair-use expectations (the main instance asks for at most about
+  10,000 requests and 1 GB a day per user); UNDO asks once per meet-up, caches answers for 7 days
+  and retries a few times if the server is busy, then tells both people to pick a busy public place
+  themselves. For launch, run UNDO's own Overpass server or use a paid places provider.
+- **Event listings** use the **Ticketmaster Discovery API** (`TICKETMASTER_API_KEY`: the Consumer
+  Key of an app made at developer.ticketmaster.com; IRL → Events is hidden without it). The free
+  key allows 5,000 calls a day and 5 a second; UNDO caches each area's results for 15 minutes.
+  **Before launch:** Ticketmaster's API terms forbid deriving revenue from the API "for direct
+  commercial or monetary gain or otherwise" (UNDO sells subscriptions), and require removing
+  content within 24 hours on request and a privacy notice covering it, so get Ticketmaster's
+  written agreement (for example through its partner or affiliate programme) and a legal view
+  first. **Skiddle is not connected**: its API is for non-commercial use unless Skiddle approves
+  commercial use in writing, and its event data format could not be checked from here.
+
+Data: venues and areas are © OpenStreetMap contributors, under the Open Database Licence
+(ODbL); the app shows the credit with a link to openstreetmap.org/copyright.
 
 ### Age check with Stripe Identity
 
@@ -351,6 +436,30 @@ Using it:
   everyone stays in the middle band, so the range changes nothing yet. Demo accounts haven't shared
   an ethnicity or skin tone, so the filters never hide them: try them with two accounts of your own,
   and use made-up choices.
+- **Meeting in person** needs two or three accounts of your own (use a private tab, or another
+  browser or phone, for each). On this copy the development age check counts as verified, so
+  Blind Date and Right Now are open to every account.
+  - **Matchmaker**: account A connects with B and with C (Discover → Mutuals → Connections, swap
+    codes), then Connections → **Introduce two friends**, picks B and C and writes a note. B and C
+    each see it under Matches → **Intros**; both tapping **Yes, I'm in** makes a match. Try a no
+    from one of them: nobody else is ever told.
+  - **Blind Date**: in two accounts that aren't connected, IRL → **Blind date** → choose the same
+    day, overlapping times (at least an hour in common), the same vibe and nearby areas (search
+    for the same area by name, or **Near me** once the account has a location), then **Join the
+    blind date pool**. The second
+    to join is matched: a chat with no photos and a suggested public place. Tap the banner for
+    the details, reveal (from an hour after the start) and safety.
+  - **Right Now**: in two accounts near each other (Profile → Discovery preferences → **Use my
+    location**, or **Where I am now** on the Right Now tab), pick the same thing and tap **I'm
+    available**. One taps **Ask**, the other **Let's meet**.
+  - **Trusted contact**: Profile → **Trusted contact**, then **Share with …** in a Blind Date or
+    Right Now chat. Email isn't connected here, so use the email address of another of your test
+    accounts as the contact and read the message in that account's test inbox (Profile → This
+    build → Open test inbox); it has the safety link.
+  - **IRL plans**: IRL → Plans → **Host a plan**; another account asks to join, the host approves,
+    and the address and group chat appear for them.
+  - **IRL events** appear only once `TICKETMASTER_API_KEY` is set on the service (Render → the
+    service → Environment).
 - To try the staff console, sign in as `moderator@undo.test` or `admin@undo.test` (the admin can
   also manage staff and read the audit log) with the same password, then go to Profile → Moderation.
   The first visit sets up two-step sign-in: you need an authenticator app on your phone (Google

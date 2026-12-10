@@ -32,6 +32,7 @@ interface PersonRow {
   photos: Array<{ id: string; key: string; thumb: string }>;
   prompts: Array<{ promptId: string; answer: string }>;
   voice_first: boolean;
+  photos_hidden: boolean;
   songs: SongDto[];
   viewer_songs: SongDto[];
 }
@@ -80,6 +81,11 @@ export async function loadPersonCards(
             ), '[]'::json) as photos,
             ${promptsJson('u.id')} as prompts,
             coalesce(ps.voice_messages, 'on') = 'voice_first' as voice_first,
+            -- A blind date: no photos either way until both have revealed (after the date).
+            exists (select 1 from meetups bd
+                     where bd.kind = 'blind_date' and u.id <> $1
+                       and bd.user_low = least($1::uuid, u.id) and bd.user_high = greatest($1::uuid, u.id)
+                       and (bd.low_reveal_at is null or bd.high_reveal_at is null)) as photos_hidden,
             ${songsJson('u.id')} as songs,
             viewer.songs as viewer_songs
        from viewer, users u
@@ -105,11 +111,14 @@ export async function loadPersonCards(
       countryCode: r.country_code,
       distanceKm: r.show_distance && r.km !== null ? displayDistanceKm(r.km) : null,
       activeRecently: r.show_active ? now - r.last_active_at.getTime() < ACTIVE_RECENTLY_MS : null,
-      photos: r.photos.map((ph) => ({
-        id: ph.id,
-        url: signMediaUrl(config.publicApiUrl, config.appSecret, ph.key),
-        thumbUrl: signMediaUrl(config.publicApiUrl, config.appSecret, ph.thumb),
-      })),
+      photos: r.photos_hidden
+        ? []
+        : r.photos.map((ph) => ({
+            id: ph.id,
+            url: signMediaUrl(config.publicApiUrl, config.appSecret, ph.key),
+            thumbUrl: signMediaUrl(config.publicApiUrl, config.appSecret, ph.thumb),
+          })),
+      ...(r.photos_hidden ? { photosHidden: true } : {}),
       voiceFirst: r.voice_first,
       soundtrack: songs,
       musicMatch: r.user_id === viewerId ? null : musicMatch(toSongDtos(r.viewer_songs), songs),

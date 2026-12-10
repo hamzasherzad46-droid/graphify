@@ -27,8 +27,7 @@ const validProfile = {
   displayName: 'Sam',
   bio: 'Climbing on weekends.',
   gender: 'man',
-  intent: 'dating',
-  relationshipGoal: 'long_term',
+  intents: ['casual', 'relationship'],
   languages: ['en', 'fr'],
   interests: ['climbing', 'jazz', 'coffee'],
   countryCode: 'GB',
@@ -134,23 +133,22 @@ describe('profile', () => {
       ageMax: 40,
       maxDistanceKm: 25,
       sharedLanguageOnly: false,
-      relationshipGoals: [],
     });
   });
 
-  it('rejects links in bios, unknown interests and mismatched goals', async () => {
+  it('rejects links in bios, unknown interests and no intent tags', async () => {
     const m = await verifiedMember();
     const res = await t.app.inject({
       method: 'PUT',
       url: '/v1/me/profile',
       headers: auth(m.token),
-      payload: { ...validProfile, bio: 'add me www.example.com', interests: ['coffee', 'jazz', 'nope'], intent: 'friendship' },
+      payload: { ...validProfile, bio: 'add me www.example.com', interests: ['coffee', 'jazz', 'nope'], intents: [] },
     });
     expect(res.statusCode).toBe(400);
     const fields = json<ApiErrorBody>(res).error.fields ?? {};
     expect(fields.bio).toMatch(/Links/);
     expect(fields['interests.2']).toMatch(/Unknown interest/);
-    expect(fields.relationshipGoal).toMatch(/only apply to dating/);
+    expect(fields.intents).toMatch(/at least 1/i);
   });
 
   it('rejects an age range that starts under 18', async () => {

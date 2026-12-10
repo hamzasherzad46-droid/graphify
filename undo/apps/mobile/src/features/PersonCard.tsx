@@ -3,9 +3,8 @@ import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import {
   COUNTRIES,
-  INTENT_LABELS,
+  INTENT_TAG_LABELS,
   LANGUAGES,
-  RELATIONSHIP_GOAL_LABELS,
   interestLabel,
   type DiscoveryCardDto,
   type PersonCardDto,
@@ -82,8 +81,7 @@ export function PersonCard({ person }: { person: PersonCardDto | DiscoveryCardDt
           ) : null}
         </View>
         <Text variant="secondary" muted>
-          {INTENT_LABELS[person.intent]}
-          {person.relationshipGoal ? ` · ${RELATIONSHIP_GOAL_LABELS[person.relationshipGoal]}` : ''}
+          {person.intents.map((tag) => INTENT_TAG_LABELS[tag]).join(' · ')}
         </Text>
       </View>
 

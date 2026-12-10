@@ -38,8 +38,8 @@ export default function HowDiscoveryWorks() {
       <Part title="Who you can see">
         <Para>
           Everyone you see has passed an age check and has a photo approved by our team. You see people who fit your preferences
-          (who you want to see, age, distance, and any extra filters you set) and whose preferences you fit. It works both ways, so
-          nobody is shown to people they’ve ruled out.
+          (who you want to see, age, distance, and any extra filters you set) and whose preferences you fit, and who share at least
+          one of your tags: Relationship, Casual or Friends. It works both ways, so nobody is shown to people they’ve ruled out.
         </Para>
         <Para>
           Passing on someone hides them for 30 days. Blocking hides you from each other for good. If someone passes on you, you
@@ -58,7 +58,7 @@ export default function HowDiscoveryWorks() {
 
       <Part title="The order">
         <Para>
-          Compatibility puts people first who share your interests and languages, want the same kind of relationship, are nearer,
+          Compatibility puts people first who share your interests, languages and tags, are nearer,
           and have been active recently. Random shows the same people in a genuinely random order.
         </Para>
         <Para>We never rate looks, and nobody can pay to be shown higher.</Para>

@@ -4,18 +4,17 @@ import {
   COUNTRIES,
   GENDERS,
   GENDER_LABELS,
-  INTENTS,
-  INTENT_LABELS,
+  INTENT_TAG_DETAILS,
+  INTENT_TAG_LABELS,
+  INTENT_TAGS,
   INTEREST_CATEGORIES,
   INTERESTS,
   LANGUAGES,
-  RELATIONSHIP_GOALS,
-  RELATIONSHIP_GOAL_LABELS,
+  sortIntents,
   type Gender,
-  type Intent,
+  type IntentTag,
   type MeDto,
   type ProfileDto,
-  type RelationshipGoal,
 } from '@undo/shared';
 import { errorMessage, fieldErrors, put } from '../lib/api';
 import { Button, Chip, ChipRow, Field, Notice, Section, Text } from '../ui/components';
@@ -36,8 +35,7 @@ export function ProfileForm({
   const [displayName, setDisplayName] = useState(initial?.displayName ?? '');
   const [bio, setBio] = useState(initial?.bio ?? '');
   const [gender, setGender] = useState<Gender | null>(initial?.gender ?? null);
-  const [intent, setIntent] = useState<Intent | null>(initial?.intent ?? null);
-  const [goal, setGoal] = useState<RelationshipGoal | null>(initial?.relationshipGoal ?? null);
+  const [intents, setIntents] = useState<IntentTag[]>(initial?.intents ?? []);
   const [languages, setLanguages] = useState<string[]>(initial?.languages ?? ['en']);
   const [interests, setInterests] = useState<string[]>(initial?.interests ?? []);
   const [countryCode, setCountryCode] = useState(initial?.countryCode ?? 'GB');
@@ -77,8 +75,7 @@ export function ProfileForm({
         displayName,
         bio,
         gender,
-        intent,
-        relationshipGoal: intent === 'friendship' ? null : goal,
+        intents: sortIntents(intents),
         languages,
         interests,
         countryCode,
@@ -121,25 +118,25 @@ export function ProfileForm({
         {fields.gender ? <Text variant="caption" color={c.danger}>Choose one</Text> : null}
       </Section>
 
-      <Section title="I’m here for">
+      <Section title="I’m here for (choose any)">
         <ChipRow>
-          {INTENTS.map((i) => (
-            <Chip key={i} label={INTENT_LABELS[i]} selected={intent === i} onPress={() => setIntent(i)} />
+          {INTENT_TAGS.map((tag) => (
+            <Chip
+              key={tag}
+              label={INTENT_TAG_LABELS[tag]}
+              selected={intents.includes(tag)}
+              onPress={() => setIntents(intents.includes(tag) ? intents.filter((x) => x !== tag) : [...intents, tag])}
+              testID={`intent-${tag}`}
+            />
           ))}
         </ChipRow>
-        {fields.intent ? <Text variant="caption" color={c.danger}>Choose one</Text> : null}
+        <Text variant="caption" muted style={{ marginTop: spacing.xxs }}>
+          {intents.length
+            ? sortIntents(intents).map((tag) => INTENT_TAG_DETAILS[tag]).join(' · ')
+            : 'You’ll see people who picked at least one of the same.'}
+        </Text>
+        {fieldError('intents') ? <Text variant="caption" color={c.danger}>{fieldError('intents')}</Text> : null}
       </Section>
-
-      {intent && intent !== 'friendship' ? (
-        <Section title={intent === 'dating' ? 'Looking for' : 'If it’s dating, I’m looking for (optional)'}>
-          <ChipRow>
-            {RELATIONSHIP_GOALS.map((g) => (
-              <Chip key={g} label={RELATIONSHIP_GOAL_LABELS[g]} selected={goal === g} onPress={() => setGoal(goal === g ? null : g)} />
-            ))}
-          </ChipRow>
-          {fields.relationshipGoal ? <Text variant="caption" color={c.danger}>{fields.relationshipGoal}</Text> : null}
-        </Section>
-      ) : null}
 
       <Section title={`Interests · ${interests.length}/10 (choose at least 3)`}>
         {INTEREST_CATEGORIES.map((cat) => (

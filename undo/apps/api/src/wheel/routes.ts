@@ -30,7 +30,7 @@ export const WHEEL_SIZE = 8;
 
 export const WHEEL_EXPLANATIONS: Record<DiscoveryMode, string> = {
   compatibility:
-    'For you: the wheel holds up to 8 of the people who fit you best right now, ranked the same way as Discover: shared interests, shared languages, matching relationship goals, distance and recent activity. Where it stops is drawn at random, and better fits are more likely. Looks are never rated, and nobody can pay to be on the wheel.',
+    'For you: the wheel holds up to 8 of the people who fit you best right now, ranked the same way as Discover: shared interests, shared languages, shared intent tags (relationship, casual, friends), distance and recent activity. Where it stops is drawn at random, and better fits are more likely. Looks are never rated, and nobody can pay to be on the wheel.',
   random:
     'Random: the wheel holds up to 8 people picked at random from everyone who matches your filters and whose filters you match. Where it stops is random too, with every slice equally likely. No ranking is used.',
 };

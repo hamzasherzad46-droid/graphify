@@ -250,8 +250,8 @@ export interface PersonOptions {
   name?: string;
   dateOfBirth?: string;
   gender?: 'woman' | 'man' | 'nonbinary';
-  intent?: 'dating' | 'friendship' | 'both';
-  relationshipGoal?: 'long_term' | 'short_term' | 'open' | 'figuring_out' | null;
+  /** What they're here for. Default: relationship. */
+  intents?: Array<'relationship' | 'casual' | 'friends'>;
   interests?: string[];
   languages?: string[];
   city?: string;
@@ -276,7 +276,6 @@ export async function createPerson(t: TestContext, o: PersonOptions = {}): Promi
   const r = await register(t, { dateOfBirth: o.dateOfBirth });
   await verifyEmail(t, r.token, r.email);
   await passAgeCheck(t, r.token);
-  const intent = o.intent ?? 'dating';
   const profile = await t.app.inject({
     method: 'PUT',
     url: '/v1/me/profile',
@@ -285,8 +284,7 @@ export async function createPerson(t: TestContext, o: PersonOptions = {}): Promi
       displayName: o.name ?? 'Alex',
       bio: 'Here for good conversation.',
       gender: o.gender ?? 'woman',
-      intent,
-      relationshipGoal: o.relationshipGoal !== undefined ? o.relationshipGoal : intent === 'friendship' ? null : 'long_term',
+      intents: o.intents ?? ['relationship'],
       languages: o.languages ?? ['en'],
       interests: o.interests ?? ['coffee', 'hiking', 'cinema'],
       countryCode: o.countryCode ?? 'GB',

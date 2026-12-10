@@ -21,22 +21,23 @@ export const GENDER_PLURAL_LABELS: Record<Gender, string> = {
   nonbinary: 'Non-binary people',
 };
 
-export const INTENTS = ['dating', 'friendship', 'both'] as const;
-export type Intent = (typeof INTENTS)[number];
-export const INTENT_LABELS: Record<Intent, string> = {
-  dating: 'Dating',
-  friendship: 'Friendship',
-  both: 'Dating and friendship',
+/** What someone is here for: any of these, at least one. Two people must share one to be shown to each other. */
+export const INTENT_TAGS = ['relationship', 'casual', 'friends'] as const;
+export type IntentTag = (typeof INTENT_TAGS)[number];
+export const INTENT_TAG_LABELS: Record<IntentTag, string> = {
+  relationship: 'Relationship',
+  casual: 'Casual',
+  friends: 'Friends',
 };
-
-export const RELATIONSHIP_GOALS = ['long_term', 'short_term', 'open', 'figuring_out'] as const;
-export type RelationshipGoal = (typeof RELATIONSHIP_GOALS)[number];
-export const RELATIONSHIP_GOAL_LABELS: Record<RelationshipGoal, string> = {
-  long_term: 'A long-term relationship',
-  short_term: 'Something short-term',
-  open: 'Open to either',
-  figuring_out: 'Still figuring it out',
+export const INTENT_TAG_DETAILS: Record<IntentTag, string> = {
+  relationship: 'Looking for a relationship',
+  casual: 'Up for something casual',
+  friends: 'Looking for friends',
 };
+/** Tags in the usual order, without repeats. */
+export function sortIntents(tags: readonly string[]): IntentTag[] {
+  return INTENT_TAGS.filter((t) => tags.includes(t));
+}
 
 export const REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🔥'] as const;
 export type Reaction = (typeof REACTIONS)[number];
@@ -151,8 +152,7 @@ export const ProfileInput = z
       .refine((v) => !LINK_PATTERN.test(v), 'Links are not allowed in your bio')
       .default(''),
     gender: z.enum(GENDERS),
-    intent: z.enum(INTENTS),
-    relationshipGoal: z.enum(RELATIONSHIP_GOALS).nullable().default(null),
+    intents: uniqueArray(z.enum(INTENT_TAGS), 1, INTENT_TAGS.length, 'option', 'options'),
     languages: uniqueArray(
       z.string().refine((c) => LANGUAGE_CODES.has(c), 'Unknown language'),
       1,
@@ -169,18 +169,6 @@ export const ProfileInput = z
     ),
     countryCode: z.string().refine((c) => COUNTRY_CODES.has(c), 'Choose a country'),
     city: z.string().trim().min(1, 'Enter your town or city').max(80),
-  })
-  .superRefine((p, ctx) => {
-    if (p.intent === 'friendship' && p.relationshipGoal !== null) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['relationshipGoal'],
-        message: 'Relationship goals only apply to dating',
-      });
-    }
-    if (p.intent === 'dating' && p.relationshipGoal === null) {
-      ctx.addIssue({ code: 'custom', path: ['relationshipGoal'], message: 'Choose what you are looking for' });
-    }
   });
 export type ProfileInput = z.infer<typeof ProfileInput>;
 
@@ -197,8 +185,6 @@ export const PreferencesInput = z
     maxDistanceKm: z.number().int().min(1).max(300),
     /** Only people who speak at least one of your languages. Left out = keep the saved value. */
     sharedLanguageOnly: z.boolean().optional(),
-    /** Only people looking for one of these (people who haven't said are still shown). Empty = anyone. */
-    relationshipGoals: uniqueArray(z.enum(RELATIONSHIP_GOALS), 0, RELATIONSHIP_GOALS.length, 'goal', 'goals').optional(),
   })
   .refine((p) => p.ageMin <= p.ageMax, { path: ['ageMax'], message: 'Maximum age must be at least the minimum' });
 export type PreferencesInput = z.infer<typeof PreferencesInput>;

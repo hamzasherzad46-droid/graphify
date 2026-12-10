@@ -217,41 +217,12 @@ describe('more discovery preferences', () => {
     expect(new Set(await seen(viewer))).toEqual(new Set([french.userId, both.userId]));
 
     const me = await setPrefs(viewer, { sharedLanguageOnly: true });
-    expect(me.preferences).toMatchObject({ sharedLanguageOnly: true, relationshipGoals: [] });
+    expect(me.preferences).toMatchObject({ sharedLanguageOnly: true });
     expect(await seen(viewer)).toEqual([both.userId]);
     expect(await seen(french)).not.toContain(viewer.userId);
     expect(await seen(both)).toContain(viewer.userId);
 
     // Leaving the field out (as onboarding does) keeps the saved value.
     expect((await setPrefs(viewer, {})).preferences?.sharedLanguageOnly).toBe(true);
-  });
-
-  it('can ask for relationship goals; people who haven’t said are still shown', async () => {
-    const where = town();
-    const viewer = await createPerson(t, woman({ ...where, relationshipGoal: 'long_term' }));
-    const shortTerm = await createPerson(t, man({ ...where, relationshipGoal: 'short_term' }));
-    const longTerm = await createPerson(t, man({ ...where, relationshipGoal: 'long_term' }));
-    // Only people open to friendship can leave the goal out.
-    const unsaid = await createPerson(t, man({ ...where, intent: 'both', relationshipGoal: null }));
-
-    await setPrefs(viewer, { relationshipGoals: ['long_term', 'open'] });
-    expect(new Set(await seen(viewer))).toEqual(new Set([longTerm.userId, unsaid.userId]));
-    expect(await seen(shortTerm)).not.toContain(viewer.userId);
-
-    // Choosing every goal is the same as no preference.
-    const me = await setPrefs(viewer, { relationshipGoals: ['long_term', 'short_term', 'open', 'figuring_out'] });
-    expect(me.preferences?.relationshipGoals).toEqual([]);
-    expect(await seen(viewer)).toContain(shortTerm.userId);
-  });
-
-  it('rejects unknown goals', async () => {
-    const p = await createPerson(t, woman(town()));
-    const res = await t.app.inject({
-      method: 'PUT',
-      url: '/v1/me/preferences',
-      headers: auth(p.token),
-      payload: { seekGenders: ['man'], ageMin: 18, ageMax: 99, maxDistanceKm: 50, relationshipGoals: ['forever'] },
-    });
-    expect(res.statusCode).toBe(400);
   });
 });

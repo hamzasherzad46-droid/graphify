@@ -1,4 +1,4 @@
-import type { DiscoveryMode, Intent, PremiumTier, RelationshipGoal } from '@undo/shared';
+import type { DiscoveryMode, IntentTag, PremiumTier } from '@undo/shared';
 import type { Config } from '../config';
 import type { Queryable } from '../db';
 import { eligibleCandidatesSql } from './eligibility';
@@ -11,8 +11,7 @@ const COMPATIBILITY_POOL = 200;
 interface CandidateRow {
   id: string;
   last_active_at: Date;
-  intent: Intent;
-  relationship_goal: RelationshipGoal | null;
+  intents: IntentTag[];
   languages: string[];
   interests: string[];
   km: number | null;
@@ -20,8 +19,7 @@ interface CandidateRow {
 }
 
 export interface Viewer {
-  intent: Intent;
-  relationshipGoal: RelationshipGoal | null;
+  intents: IntentTag[];
   languages: string[];
   interests: string[];
   maxDistanceKm: number;
@@ -50,20 +48,18 @@ export function candidateFilters(config: Config, tier: PremiumTier | null): Cand
 
 export async function loadViewer(db: Queryable, userId: string): Promise<Viewer> {
   const { rows } = await db.query<{
-    intent: Intent;
-    relationship_goal: RelationshipGoal | null;
+    intents: IntentTag[];
     languages: string[];
     interests: string[];
     max_distance_km: number;
   }>(
-    `select p.intent, p.relationship_goal, p.languages, p.interests, d.max_distance_km
+    `select p.intents, p.languages, p.interests, d.max_distance_km
        from profiles p join discovery_preferences d on d.user_id = p.user_id where p.user_id = $1`,
     [userId],
   );
   const r = rows[0]!;
   return {
-    intent: r.intent,
-    relationshipGoal: r.relationship_goal,
+    intents: r.intents,
     languages: r.languages,
     interests: r.interests,
     maxDistanceKm: r.max_distance_km,
@@ -111,8 +107,7 @@ export async function pickCandidates(
       id: r.id,
       interests: r.interests,
       ...scoreCandidate(viewer, {
-        intent: r.intent,
-        relationshipGoal: r.relationship_goal,
+        intents: r.intents,
         languages: r.languages,
         interests: r.interests,
         km: r.km,

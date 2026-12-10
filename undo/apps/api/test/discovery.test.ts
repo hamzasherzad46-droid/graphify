@@ -92,16 +92,20 @@ describe('discovery filters', () => {
     expect(card.distanceKm).toBeNull();
   });
 
-  it('only pairs compatible intents', async () => {
+  it('only pairs people who share at least one intent tag', async () => {
     const c = city();
-    const viewer = await createPerson(t, woman({ ...c, intent: 'friendship', seekGenders: ['woman', 'man'] }));
-    const friend = await createPerson(t, woman({ ...c, intent: 'friendship', seekGenders: ['woman'] }));
-    const either = await createPerson(t, man({ ...c, intent: 'both', relationshipGoal: 'open' }));
-    const datingOnly = await createPerson(t, man({ ...c, intent: 'dating' }));
+    const viewer = await createPerson(t, woman({ ...c, intents: ['friends', 'casual'], seekGenders: ['woman', 'man'] }));
+    const friend = await createPerson(t, woman({ ...c, intents: ['friends'], seekGenders: ['woman'] }));
+    const casual = await createPerson(t, man({ ...c, intents: ['relationship', 'casual'] }));
+    const relationshipOnly = await createPerson(t, man({ ...c, intents: ['relationship'] }));
     const found = await ids(viewer);
     expect(found).toContain(friend.userId);
-    expect(found).toContain(either.userId);
-    expect(found).not.toContain(datingOnly.userId);
+    expect(found).toContain(casual.userId);
+    expect(found).not.toContain(relationshipOnly.userId);
+    expect(await ids(relationshipOnly)).not.toContain(viewer.userId);
+    const card = (await discover(t, viewer)).cards.find((x) => x.userId === casual.userId)!;
+    expect(card.intents).toEqual(['relationship', 'casual']);
+    expect(card.reasons).toContain("You're both up for something casual");
   });
 
   it('hides hidden profiles, people without an approved photo, and unverified accounts', async () => {
@@ -163,7 +167,7 @@ describe('ranking modes', () => {
     const c = city();
     const viewer = await createPerson(t, woman({ ...c, interests: ['jazz', 'climbing', 'coffee', 'chess'], languages: ['en', 'es'] }));
     const lots = await createPerson(t, man({ ...c, interests: ['jazz', 'climbing', 'coffee'], languages: ['es'] }));
-    const none = await createPerson(t, man({ ...c, interests: ['football', 'gym', 'techno'], relationshipGoal: 'short_term' }));
+    const none = await createPerson(t, man({ ...c, interests: ['football', 'gym', 'techno'], intents: ['relationship', 'casual'] }));
     const res = await discover(t, viewer);
     expect(res.mode).toBe('compatibility');
     expect(res.explanation).toMatch(/never rate looks/);
@@ -171,7 +175,7 @@ describe('ranking modes', () => {
     const top = res.cards[0]!;
     expect(top.sharedInterests.sort()).toEqual(['climbing', 'coffee', 'jazz']);
     expect(top.reasons).toContain('You both like jazz, climbing and coffee');
-    expect(top.reasons).toContain('You both want something long-term');
+    expect(top.reasons).toContain("You're both looking for a relationship");
     expect(top.reasons).toContain('You both speak Spanish');
   });
 

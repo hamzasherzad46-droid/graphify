@@ -4,9 +4,9 @@ import {
   PreferencesInput,
   PrivacyInput,
   ProfileInput,
-  RELATIONSHIP_GOALS,
   VisibilityInput,
   snapLocation,
+  sortIntents,
 } from '@undo/shared';
 import type { AppDeps } from '../context';
 import { audit } from '../audit';
@@ -25,12 +25,12 @@ export function registerProfileRoutes(app: FastifyInstance, deps: AppDeps, guard
     await limiter.hit('profile', auth.userId, 60, 3600);
     const p = parse(ProfileInput, req.body);
     await pool.query(
-      `insert into profiles (user_id, display_name, bio, gender, intent, relationship_goal, languages, interests,
+      `insert into profiles (user_id, display_name, bio, gender, intents, languages, interests,
                              country_code, city)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        on conflict (user_id) do update set
          display_name = excluded.display_name, bio = excluded.bio, gender = excluded.gender,
-         intent = excluded.intent, relationship_goal = excluded.relationship_goal,
+         intents = excluded.intents,
          languages = excluded.languages, interests = excluded.interests,
          country_code = excluded.country_code, city = excluded.city, updated_at = now()`,
       [
@@ -38,8 +38,7 @@ export function registerProfileRoutes(app: FastifyInstance, deps: AppDeps, guard
         p.displayName,
         p.bio,
         p.gender,
-        p.intent,
-        p.relationshipGoal,
+        sortIntents(p.intents),
         p.languages,
         p.interests,
         p.countryCode,
@@ -77,20 +76,16 @@ export function registerProfileRoutes(app: FastifyInstance, deps: AppDeps, guard
   app.put('/v1/me/preferences', { preHandler: guards.member }, async (req) => {
     const auth = authOf(req);
     const p = parse(PreferencesInput, req.body);
-    // Choosing every goal is the same as no preference, so it is stored as none.
-    const goals =
-      p.relationshipGoals === undefined ? null : p.relationshipGoals.length === RELATIONSHIP_GOALS.length ? [] : p.relationshipGoals;
-    // The optional filters keep their saved values when left out (onboarding does not send them).
+    // The optional filter keeps its saved value when left out (onboarding does not send it).
     await pool.query(
       `insert into discovery_preferences
-         (user_id, seek_genders, age_min, age_max, max_distance_km, shared_language_only, relationship_goals)
-       values ($1, $2::gender[], $3, $4, $5, coalesce($6, false), coalesce($7::text[], '{}'))
+         (user_id, seek_genders, age_min, age_max, max_distance_km, shared_language_only)
+       values ($1, $2::gender[], $3, $4, $5, coalesce($6, false))
        on conflict (user_id) do update set seek_genders = excluded.seek_genders, age_min = excluded.age_min,
          age_max = excluded.age_max, max_distance_km = excluded.max_distance_km,
          shared_language_only = coalesce($6, discovery_preferences.shared_language_only),
-         relationship_goals = coalesce($7::text[], discovery_preferences.relationship_goals),
          updated_at = now()`,
-      [auth.userId, p.seekGenders, p.ageMin, p.ageMax, p.maxDistanceKm, p.sharedLanguageOnly ?? null, goals],
+      [auth.userId, p.seekGenders, p.ageMin, p.ageMax, p.maxDistanceKm, p.sharedLanguageOnly ?? null],
     );
     return loadMe(pool, config, auth.userId);
   });

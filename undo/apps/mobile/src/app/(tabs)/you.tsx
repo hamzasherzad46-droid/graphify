@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
-import { GENDER_LABELS, INTENT_LABELS, type PremiumStateDto } from '@undo/shared';
+import { GENDER_LABELS, INTENT_TAG_LABELS, type PremiumStateDto } from '@undo/shared';
 import { get } from '../../lib/api';
 import { keys } from '../../lib/cache';
 import { mediaUrl } from '../../lib/config';
@@ -36,7 +36,9 @@ export default function You() {
             {me.profile?.displayName}, {me.user.age}
           </Text>
           <Text muted>
-            {me.profile ? `${GENDER_LABELS[me.profile.gender]} · ${INTENT_LABELS[me.profile.intent]}` : ''}
+            {me.profile
+              ? [GENDER_LABELS[me.profile.gender], ...me.profile.intents.map((tag) => INTENT_TAG_LABELS[tag])].join(' · ')
+              : ''}
           </Text>
         </View>
       </View>

@@ -6,11 +6,8 @@ import {
   GENDER_PLURAL_LABELS,
   MAXIMUM_AGE,
   MINIMUM_AGE,
-  RELATIONSHIP_GOALS,
-  RELATIONSHIP_GOAL_LABELS,
   type Gender,
   type MeDto,
-  type RelationshipGoal,
 } from '@undo/shared';
 import { del, errorMessage, fieldErrors, put } from '../lib/api';
 import { Button, Chip, ChipRow, Notice, Section, Text, ToggleRow } from '../ui/components';
@@ -27,7 +24,7 @@ export function PreferencesForm({
 }: {
   me: MeDto;
   submitLabel: string;
-  /** Show the optional filters (shared language, relationship goals). Onboarding leaves them out. */
+  /** Show the optional filters (shared language). Onboarding leaves them out. */
   moreFilters?: boolean;
   onSaved: (me: MeDto) => void;
   /** Called when the location changes, without leaving the screen. */
@@ -40,7 +37,6 @@ export function PreferencesForm({
   const [ageMax, setAgeMax] = useState(p?.ageMax ?? Math.min(MAXIMUM_AGE, me.user.age + 8));
   const [distance, setDistance] = useState(p?.maxDistanceKm ?? 25);
   const [sharedLanguageOnly, setSharedLanguageOnly] = useState(p?.sharedLanguageOnly ?? false);
-  const [goals, setGoals] = useState<RelationshipGoal[]>(p?.relationshipGoals ?? []);
   const [busy, setBusy] = useState(false);
   const [locBusy, setLocBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +86,7 @@ export function PreferencesForm({
         ageMin,
         ageMax,
         maxDistanceKm: distance,
-        ...(moreFilters ? { sharedLanguageOnly, relationshipGoals: goals } : {}),
+        ...(moreFilters ? { sharedLanguageOnly } : {}),
       });
       onSaved(next);
     } catch (err) {
@@ -102,7 +98,6 @@ export function PreferencesForm({
   }
 
   const hasLocation = me.profile?.hasLocation ?? false;
-  const dating = me.profile?.intent !== 'friendship';
 
   return (
     <View>
@@ -162,27 +157,6 @@ export function PreferencesForm({
             value={sharedLanguageOnly}
             onChange={setSharedLanguageOnly}
           />
-          {dating ? (
-            <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
-              <Text variant="title">Looking for</Text>
-              <ChipRow>
-                {RELATIONSHIP_GOALS.map((g) => (
-                  <Chip
-                    key={g}
-                    label={RELATIONSHIP_GOAL_LABELS[g]}
-                    selected={goals.includes(g)}
-                    onPress={() => setGoals(goals.includes(g) ? goals.filter((x) => x !== g) : [...goals, g])}
-                    testID={`goal-${g}`}
-                  />
-                ))}
-              </ChipRow>
-              <Text variant="caption" muted>
-                {goals.length === 0
-                  ? 'Anyone, whatever they’re looking for. Choose one or more to narrow it down.'
-                  : 'Only people looking for one of these. People who haven’t said, such as those here for friendship, are still shown.'}
-              </Text>
-            </View>
-          ) : null}
         </Section>
       ) : null}
 

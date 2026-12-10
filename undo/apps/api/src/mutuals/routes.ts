@@ -277,8 +277,7 @@ export function registerMutualsRoutes(app: FastifyInstance, deps: AppDeps, guard
     const { rows: eligible } = await pool.query<{
       id: string;
       last_active_at: Date;
-      intent: MutualCardDto['intent'];
-      relationship_goal: MutualCardDto['relationshipGoal'];
+      intents: MutualCardDto['intents'];
       languages: string[];
       interests: string[];
       km: number | null;
@@ -297,8 +296,7 @@ export function registerMutualsRoutes(app: FastifyInstance, deps: AppDeps, guard
         id: r.id,
         bridges: bridgesOf.get(r.id) ?? [],
         ...scoreCandidate(viewer, {
-          intent: r.intent,
-          relationshipGoal: r.relationship_goal,
+          intents: r.intents,
           languages: r.languages,
           interests: r.interests,
           km: r.km,

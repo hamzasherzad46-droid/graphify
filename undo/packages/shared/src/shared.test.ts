@@ -13,6 +13,7 @@ import {
   ProfileInput,
   RegisterInput,
   snapLocation,
+  sortIntents,
   themes,
 } from './index';
 
@@ -68,8 +69,7 @@ describe('schemas', () => {
     displayName: 'Anne-Marie',
     bio: 'Bouldering, bad puns, better coffee.',
     gender: 'woman',
-    intent: 'dating',
-    relationshipGoal: 'long_term',
+    intents: ['relationship', 'friends'],
     languages: ['en', 'fr'],
     interests: ['climbing', 'coffee', 'jazz'],
     countryCode: 'GB',
@@ -83,10 +83,15 @@ describe('schemas', () => {
     expect(ProfileInput.safeParse({ ...profile, interests: ['climbing', 'coffee', 'not_real'] }).success).toBe(false);
     expect(ProfileInput.safeParse({ ...profile, languages: ['en', 'en'] }).success).toBe(false);
   });
-  it('requires a relationship goal for dating and forbids one for friendship', () => {
-    expect(ProfileInput.safeParse({ ...profile, relationshipGoal: null }).success).toBe(false);
-    expect(ProfileInput.safeParse({ ...profile, intent: 'friendship' }).success).toBe(false);
-    expect(ProfileInput.safeParse({ ...profile, intent: 'friendship', relationshipGoal: null }).success).toBe(true);
+  it('takes one to three of the intent tags, without repeats', () => {
+    expect(ProfileInput.safeParse({ ...profile, intents: ['casual'] }).success).toBe(true);
+    expect(ProfileInput.safeParse({ ...profile, intents: ['relationship', 'casual', 'friends'] }).success).toBe(true);
+    expect(ProfileInput.safeParse({ ...profile, intents: [] }).success).toBe(false);
+    expect(ProfileInput.safeParse({ ...profile, intents: ['casual', 'casual'] }).success).toBe(false);
+    expect(ProfileInput.safeParse({ ...profile, intents: ['dating'] }).success).toBe(false);
+  });
+  it('puts intent tags in the usual order', () => {
+    expect(sortIntents(['friends', 'relationship', 'friends'])).toEqual(['relationship', 'friends']);
   });
   it('normalises email and enforces password length and terms', () => {
     const r = RegisterInput.safeParse({

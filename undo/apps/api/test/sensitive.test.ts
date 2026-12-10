@@ -224,8 +224,8 @@ describe('fairness audit', () => {
       );
       const id = rows[0]!.id;
       await t.pool.query(
-        `insert into profiles (user_id, display_name, gender, intent, relationship_goal, languages, interests, country_code, city)
-         values ($1, 'F', 'woman', 'dating', 'long_term', '{en}', '{coffee,hiking,cinema}', 'GB', 'Faircity')`,
+        `insert into profiles (user_id, display_name, gender, intents, languages, interests, country_code, city)
+         values ($1, 'F', 'woman', '{relationship}', '{en}', '{coffee,hiking,cinema}', 'GB', 'Faircity')`,
         [id],
       );
       await t.pool.query(`insert into discovery_stats (user_id, impressions, likes, expected_likes, score, band) values ($1, 30, 10, 10, 1, $2)`, [

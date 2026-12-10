@@ -39,7 +39,7 @@ erDiagram
 | `sessions` | Opaque session tokens | Only the SHA-256 of the token is stored; idle and absolute expiry; `revoked_at` |
 | `one_time_codes` | Email verification and password reset codes | Code stored as a keyed hash; expiry; attempt counter |
 | `age_checks` | Age assurance attempts and outcomes | Outcome only — no images, no document data |
-| `profiles` | Public profile | Display name, bio, gender, intent (dating / friendship / both), relationship goal, languages, interests (catalogue slugs), country, city, **snapped** coordinates, visibility |
+| `profiles` | Public profile | Display name, bio, gender, `intents` (one or more of relationship / casual / friends, migration 0015), languages, interests (catalogue slugs), country, city, **snapped** coordinates, visibility |
 | `photos` | Profile photos | Re-encoded, metadata-free; `moderation_status` (`pending` / `approved` / `rejected`); only `approved` photos are shown to others; max 6 |
 | `discovery_preferences` | Who the user wants to see | Genders sought, age range (18+), max distance |
 | `privacy_settings` | Privacy controls | Show distance, read receipts, typing indicators, active status |
@@ -73,7 +73,8 @@ create table discovery_stats (
   band            smallint not null default 5 check (band between 1 and 10),
   updated_at      timestamptz not null default now()
 );
--- Also added: discovery_preferences.shared_language_only and .relationship_goals.
+-- Also added: discovery_preferences.shared_language_only. (.relationship_goals was added here and
+-- removed in 0015, when profiles.intent and .relationship_goal became profiles.intents.)
 
 -- Wheel
 create table wheel_spins (

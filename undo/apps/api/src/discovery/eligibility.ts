@@ -33,15 +33,15 @@ const SENSITIVE_FILTERS_SQL = `${sensitiveMismatch('me', 'c')}${sensitiveMismatc
 export function eligibleCandidatesSql(options: EligibilityOptions): string {
   return `
     with me as (
-      select u.id, u.date_of_birth, p.gender, p.intent, p.lat_snapped as lat, p.lng_snapped as lng,
-             p.country_code, lower(p.city) as city, p.languages, p.relationship_goal,
-             d.seek_genders, d.age_min, d.age_max, d.max_distance_km, d.shared_language_only, d.relationship_goals
+      select u.id, u.date_of_birth, p.gender, p.intents, p.lat_snapped as lat, p.lng_snapped as lng,
+             p.country_code, lower(p.city) as city, p.languages,
+             d.seek_genders, d.age_min, d.age_max, d.max_distance_km, d.shared_language_only
         from users u
         join profiles p on p.user_id = u.id
         join discovery_preferences d on d.user_id = u.id
        where u.id = $1
     )
-    select c.id, c.last_active_at, cp.intent, cp.relationship_goal, cp.languages, cp.interests, dist.km,
+    select c.id, c.last_active_at, cp.intents, cp.languages, cp.interests, dist.km,
            cd.max_distance_km as their_max_distance_km
       from me
       join users c on c.id <> me.id
@@ -69,15 +69,10 @@ export function eligibleCandidatesSql(options: EligibilityOptions): string {
        and c.date_of_birth > current_date - make_interval(years => me.age_max::int + 1)
        and me.date_of_birth <= current_date - make_interval(years => cd.age_min::int)
        and me.date_of_birth > current_date - make_interval(years => cd.age_max::int + 1)
-       -- Compatible intent: dating with dating, friendship with friendship, "both" with either.
-       and (me.intent = 'both' or cp.intent = 'both' or me.intent = cp.intent)
+       -- Here for the same thing: at least one intent tag (relationship, casual, friends) in common.
+       and cp.intents && me.intents
        -- "Only people who share a language", if either person asked for it.
        and ((not me.shared_language_only and not cd.shared_language_only) or cp.languages && me.languages)
-       -- Relationship goals, both ways. Someone who hasn't chosen a goal is not filtered out.
-       and (cardinality(me.relationship_goals) = 0 or cp.relationship_goal is null
-            or cp.relationship_goal = any(me.relationship_goals))
-       and (cardinality(cd.relationship_goals) = 0 or me.relationship_goal is null
-            or me.relationship_goal = any(cd.relationship_goals))
        -- Within both people's distance limits; same town when either has not shared a location.
        and (
          (dist.km is not null and dist.km <= least(me.max_distance_km, cd.max_distance_km))

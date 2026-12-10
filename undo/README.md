@@ -26,15 +26,15 @@ Phase 1 of the backend is implemented and tested end to end against PostgreSQL a
   sign-in, sign-out, sign-out everywhere, password reset. People under 18 are refused at
   registration and the database rejects any date of birth under 18.
 - **Age check gate**: no member feature works until the age check is passed.
-- **Profiles**: name, bio (no links), gender, intent (dating, friendship or both), relationship goal,
+- **Profiles**: name, bio (no links), gender, intent tags (any of Relationship, Casual, Friends),
   languages, interests, country and town, optional location snapped to a ~1 km grid, visibility
   toggle, privacy settings (distance, read receipts, typing, active status).
 - **Photos**: up to six; decoded and re-encoded so EXIF and GPS data are removed; duplicates and tiny
   images refused; served only through signed, expiring links; manual moderation queue.
-- **Discovery**: two modes. *Compatibility* ranks people by shared interests, languages, goals,
+- **Discovery**: two modes. *Compatibility* ranks people by shared interests, languages, intent tags,
   distance and recent activity and says why each person is shown. *Random* is genuinely random among
   people who pass both people's filters. Filters apply in both directions (gender, age, distance,
-  intent), and blocks, passes and existing matches are excluded.
+  at least one shared intent tag), and blocks, passes and existing matches are excluded.
 - **Matching**: a match needs two likes; simultaneous likes create exactly one match. Unmatching
   removes the conversation for both people.
 - **Messaging**: real-time over WebSocket; reactions, read receipts and typing indicators that are

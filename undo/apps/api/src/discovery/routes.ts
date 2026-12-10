@@ -10,9 +10,9 @@ import { premiumTier } from '../premium/service';
 
 export const DISCOVERY_EXPLANATIONS: Record<DiscoveryMode, string> = {
   compatibility:
-    'Compatibility shows people who match your filters and whose filters you match. They are ordered by shared interests, shared languages, matching relationship goals, distance and recent activity. We never rate looks, and nobody can pay to be shown higher.',
+    'Compatibility shows people who match your filters and whose filters you match, and who share at least one of your intent tags (relationship, casual, friends). They are ordered by shared interests, shared languages, shared intent tags, distance and recent activity. We never rate looks, and nobody can pay to be shown higher.',
   random:
-    'Random shows people who match your filters and whose filters you match, in a genuinely random order. No ranking signals are used.',
+    'Random shows people who match your filters and whose filters you match, and who share at least one of your intent tags, in a genuinely random order. No ranking signals are used.',
 };
 
 /** Added to every explanation while the private discovery range is switched on. */

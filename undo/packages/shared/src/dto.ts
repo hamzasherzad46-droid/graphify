@@ -1,5 +1,5 @@
 import type { InterestCategory } from './interests';
-import type { CompanionTone, DiscoveryMode, Gender, Intent, Reaction, RelationshipGoal, ReportCategory } from './schemas';
+import type { CompanionTone, DiscoveryMode, Gender, IntentTag, Reaction, ReportCategory } from './schemas';
 import type { EthnicGroup, SkinTone } from './sensitive';
 
 // Response shapes returned by the API. Kept as plain TypeScript types: the server builds them,
@@ -53,8 +53,8 @@ export interface ProfileDto {
   displayName: string;
   bio: string;
   gender: Gender;
-  intent: Intent;
-  relationshipGoal: RelationshipGoal | null;
+  /** What they're here for: any of relationship, casual and friends. */
+  intents: IntentTag[];
   languages: string[];
   interests: string[];
   countryCode: string;
@@ -70,8 +70,6 @@ export interface PreferencesDto {
   maxDistanceKm: number;
   /** Only people who speak at least one of your languages. */
   sharedLanguageOnly: boolean;
-  /** Only people looking for one of these; empty means anyone. People who haven't said are still shown. */
-  relationshipGoals: RelationshipGoal[];
 }
 
 export interface PrivacyDto {
@@ -120,8 +118,7 @@ export interface PersonCardDto {
   displayName: string;
   age: number;
   gender: Gender;
-  intent: Intent;
-  relationshipGoal: RelationshipGoal | null;
+  intents: IntentTag[];
   bio: string;
   interests: string[];
   languages: string[];

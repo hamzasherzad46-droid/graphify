@@ -1,12 +1,11 @@
 import {
   ageOn,
   type AgeStatus,
+  sortIntents,
   type Gender,
-  type Intent,
   type MeDto,
   type OnboardingStep,
   type PhotoDto,
-  type RelationshipGoal,
 } from '@undo/shared';
 import type { Config } from '../config';
 import type { Queryable } from '../db';
@@ -64,8 +63,7 @@ export async function loadMe(db: Queryable, config: Config, userId: string): Pro
         displayName: p.display_name as string,
         bio: p.bio as string,
         gender: p.gender as Gender,
-        intent: p.intent as Intent,
-        relationshipGoal: (p.relationship_goal ?? null) as RelationshipGoal | null,
+        intents: sortIntents(p.intents as string[]),
         languages: p.languages as string[],
         interests: p.interests as string[],
         countryCode: p.country_code as string,
@@ -82,7 +80,6 @@ export async function loadMe(db: Queryable, config: Config, userId: string): Pro
         ageMax: d.age_max as number,
         maxDistanceKm: d.max_distance_km as number,
         sharedLanguageOnly: (d.shared_language_only as boolean | undefined) ?? false,
-        relationshipGoals: (d.relationship_goals as RelationshipGoal[] | undefined) ?? [],
       }
     : null;
 

@@ -46,8 +46,15 @@ const likeEmail = arg('like');
 const NAMES = ['Ava', 'Ben', 'Chloe', 'Dev', 'Ema', 'Femi', 'Grace', 'Hugo', 'Isla', 'Jay', 'Kemi', 'Leo', 'Maya', 'Nico',
   'Omar', 'Priya', 'Quinn', 'Rosa', 'Sami', 'Tara', 'Uma', 'Vik', 'Wren', 'Yusuf', 'Zara', 'Alex', 'Robin', 'Sasha'];
 const GENDERS = ['woman', 'man', 'nonbinary'] as const;
-const INTENTS = ['dating', 'friendship', 'both'] as const;
-const GOALS = ['long_term', 'short_term', 'open', 'figuring_out'] as const;
+/** A mix of what demo accounts are here for, so whatever tags you pick, some of them match. */
+const INTENT_MIXES = [
+  ['relationship', 'casual', 'friends'],
+  ['relationship'],
+  ['relationship', 'friends'],
+  ['casual'],
+  ['relationship', 'casual'],
+  ['friends'],
+] as const;
 const PALETTE = ['#3A3DFF', '#FF5A3C', '#D4F25C', '#121216', '#9A9DFF', '#F6F3EE'];
 
 function pick<T>(items: readonly T[], i: number): T {
@@ -94,7 +101,7 @@ try {
     const age = 21 + ((i * 7) % 24);
     const now = new Date();
     const dob = new Date(Date.UTC(now.getUTCFullYear() - age, (i * 5) % 12, 1 + ((i * 3) % 27))).toISOString().slice(0, 10);
-    const intent = pick(INTENTS, i);
+    const intents = [...pick(INTENT_MIXES, i)];
     const gender = pick(GENDERS, i * 2 + (i % 3));
     // Scatter within roughly 8 km.
     const spot = snapLocation(lat + (((i * 37) % 15) - 7) * 0.01, lng + (((i * 53) % 21) - 10) * 0.01);
@@ -115,16 +122,15 @@ try {
       );
       await db.query(`insert into privacy_settings (user_id) values ($1)`, [id]);
       await db.query(
-        `insert into profiles (user_id, display_name, bio, gender, intent, relationship_goal, languages, interests,
+        `insert into profiles (user_id, display_name, bio, gender, intents, languages, interests,
                                country_code, city, lat_snapped, lng_snapped, location_updated_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, 'GB', $9, $10, $11, now())`,
+         values ($1, $2, $3, $4, $5, $6, $7, 'GB', $8, $9, $10, now())`,
         [
           id,
           displayName,
           `Demo account created by the development seed script. Not a real person. To reply as them, sign in as ${email} (password ${password}).`, // code added below
           gender,
-          intent,
-          intent === 'friendship' ? null : pick(GOALS, i),
+          intents,
           i % 4 === 0 ? ['en', 'es'] : ['en'],
           interests,
           city,

@@ -1,4 +1,4 @@
-import { ageOn, displayDistanceKm, type Gender, type Intent, type PersonCardDto, type RelationshipGoal } from '@undo/shared';
+import { ageOn, displayDistanceKm, sortIntents, type Gender, type IntentTag, type PersonCardDto } from '@undo/shared';
 import type { Queryable } from './db';
 import { signMediaUrl } from './media/signing';
 import type { Config } from './config';
@@ -10,8 +10,7 @@ interface PersonRow {
   display_name: string;
   bio: string;
   gender: Gender;
-  intent: Intent;
-  relationship_goal: RelationshipGoal | null;
+  intents: IntentTag[];
   languages: string[];
   interests: string[];
   city: string;
@@ -47,7 +46,7 @@ export async function loadPersonCards(
         where u.id = $1
      )
      select u.id as user_id, u.date_of_birth, u.last_active_at,
-            p.display_name, p.bio, p.gender, p.intent, p.relationship_goal, p.languages, p.interests,
+            p.display_name, p.bio, p.gender, p.intents, p.languages, p.interests,
             p.city, p.country_code,
             case when viewer.lat is not null and p.lat_snapped is not null then
               2 * 6371.0088 * asin(least(1, sqrt(
@@ -76,8 +75,7 @@ export async function loadPersonCards(
       displayName: r.display_name,
       age: ageOn(r.date_of_birth),
       gender: r.gender,
-      intent: r.intent,
-      relationshipGoal: r.relationship_goal,
+      intents: sortIntents(r.intents),
       bio: r.bio,
       interests: r.interests,
       languages: r.languages,

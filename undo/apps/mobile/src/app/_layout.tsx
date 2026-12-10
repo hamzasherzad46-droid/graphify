@@ -104,6 +104,7 @@ function AppNavigator() {
         <Stack.Protected guard={onboarded}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="chat/[id]" />
+          <Stack.Screen name="spark/[id]" />
           <Stack.Screen name="plan/[id]" />
           <Stack.Screen name="plans" />
           <Stack.Screen name="companion" />

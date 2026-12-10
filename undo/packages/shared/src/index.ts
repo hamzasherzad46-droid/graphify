@@ -1,4 +1,5 @@
 export * from './age';
+export * from './coach';
 export * from './dto';
 export * from './events';
 export * from './geo';
@@ -7,4 +8,5 @@ export * from './interests';
 export * from './schemas';
 export * from './sensitive';
 export * from './soundtrack';
+export * from './spark';
 export * from './tokens';

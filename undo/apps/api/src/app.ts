@@ -21,6 +21,8 @@ import { registerMessagingRoutes } from './messaging/routes';
 import { registerPlannerRoutes } from './planner/routes';
 import { registerPushRoutes } from './push/routes';
 import { registerCompanionRoutes } from './companion/routes';
+import { registerCoachRoutes } from './coach/routes';
+import { registerSparkRoutes } from './spark/routes';
 import { registerSafetyRoutes } from './safety/routes';
 import { registerAdminRoutes } from './admin/routes';
 import { registerConsoleRoutes } from './admin/console';
@@ -121,6 +123,8 @@ export async function buildApp(deps: AppDeps, options: BuildOptions = {}): Promi
   registerLikesRoutes(app, deps, guards);
   registerMessagingRoutes(app, deps, guards);
   registerPlannerRoutes(app, deps, guards);
+  registerSparkRoutes(app, deps, guards);
+  registerCoachRoutes(app, deps, guards);
   registerPushRoutes(app, deps, guards);
   registerCompanionRoutes(app, deps, guards);
   registerPremiumRoutes(app, deps, guards);

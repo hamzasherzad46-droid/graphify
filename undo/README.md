@@ -138,6 +138,28 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   **Profile → Your plans** lists them. Nothing is booked or paid for, and the place isn't checked.
   Plans end with the match, are kept with the messages in a report, and are in the data export.
   With notifications on, both of you get a reminder 2 hours before a confirmed plan.
+- **Profile Coach** (Profile → Profile Coach; on when `ANTHROPIC_API_KEY` is set): you describe
+  yourself (20 to 1,000 characters), and Claude, Anthropic's AI, called from UNDO's server only,
+  reviews each photo honestly (a score out of 10 for how well it works on a dating profile, never a
+  score of you; what works; what to try; labels such as Lighting, Sunglasses or hat, Group shot,
+  Might not show you), suggests the best order with the reason, writes three bios in your own voice
+  from your own facts and helps with prompt answers. **Use this order**, **Use this bio** and
+  **Use this answer** apply them (bios and prompts ask first); nothing changes otherwise. What's
+  sent: your photos (shrunk to 1024 px, metadata removed), what you wrote, and your bio, prompt
+  answers, interests, languages, intent tags and songs; never your name, age, gender or location.
+  Five reviews a day. The latest review is kept for you alone (in the data export, deletable, gone
+  with the account). The server checks every answer the AI gives (each photo scored once, no
+  links, prompts only from the list) and tries once more if it doesn't fit.
+- **Spark** (in every chat; on when `ANTHROPIC_API_KEY` is set): a bar at the top of the chat with
+  a chemistry bar. Opening it asks you both the same question, written by Claude from your two
+  public profiles (Spark never reads the chat): light "this or that" questions first, then open
+  ones that go deeper. Each of you answers privately; both answers show to both, live, once you've
+  both answered, and the bar moves on. After six, Spark suggests a first-date idea that suits you
+  both (public, low-cost, easy to leave, never a named business), with **Another idea**. Up to 12
+  questions per match. It is paused while Voice First applies (until the first reply) and when the
+  other person's account is suspended. The other person gets a notification for a new question,
+  your answer, the reveal and the date idea (under Messages). Revealed answers are kept in a
+  report's evidence; everything goes with the match and is in the data export.
 - **Notifications** (web app): **Profile → Notifications** turns them on for the device you're on and
   sends a test. They cover new messages, matches (sent to the person who liked first; the other
   sees the match on screen) and plans (started, a new idea, confirmed, changed or cancelled), plus
@@ -243,7 +265,8 @@ Microsoft Entra; staff use their UNDO account plus an authenticator app for now)
 commercial agreements listed in [docs/05-partnerships.md](docs/05-partnerships.md). The capabilities
 endpoint reports all of them as `false` (its `planner` flag is `true`, for Planner Lite, and
 `push.web` is `true`, with the key browsers subscribe with). `aiBestFriend` turns `true` only once
-the model connection is in and `ANTHROPIC_API_KEY` is set. `premium` turns `true` once Stripe is set
+its model connection is in and `COMPANION=true` is set. `spark` and `profileCoach` turn `true` when
+`ANTHROPIC_API_KEY` is set (see below). `premium` turns `true` once Stripe is set
 up:
 
 1. In Stripe, create two products, "UNDO+" and "UNDUX", with the recurring prices you choose. Give
@@ -258,6 +281,18 @@ up:
    happens when renewal payments keep failing (cancel, or mark unpaid).
 4. Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PRICES` (up to 6 price ids, comma
    separated, from both products) on the server. Production refuses a test key.
+
+### Spark and Profile Coach (Claude)
+
+Both call Anthropic's Claude API from the server with the official package (`@anthropic-ai/sdk`);
+the app never talks to Anthropic. Set `ANTHROPIC_API_KEY` on the server (in Render: the service →
+Environment). Optional: `SPARK=false` or `PROFILE_COACH=false` turns one off; `SPARK_MODEL` and
+`COACH_MODEL` choose the model (the defaults are in `apps/api/src/config.ts`). Without the key both stay off
+and the app hides them. The server logs the model and the tokens used for every call (no member
+text). Limits: 5 coach reviews a day per person; 12 Spark questions per match, at most 12 a day,
+and 5 date ideas a day per match. Answers that can't be used (wrong shape, links, a photo
+missed) are retried once, then reported as "didn't work"; refusals are reported as such.
+Setting the key does not switch on AI Best Friend (that also needs `COMPANION=true`).
 
 ### Age check with Stripe Identity
 

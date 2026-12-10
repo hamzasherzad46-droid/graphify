@@ -1,5 +1,5 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
-import type { CompanionMessageDto, CompanionMessagesPageDto, MessageDto, MessagesPageDto, PlanDto, Reaction } from '@undo/shared';
+import type { CompanionMessageDto, CompanionMessagesPageDto, MessageDto, MessagesPageDto, PlanDto, Reaction, SparkDto } from '@undo/shared';
 
 export const keys = {
   conversations: ['conversations'] as const,
@@ -18,7 +18,19 @@ export const keys = {
   companionMemories: ['companion-memories'] as const,
   premium: ['premium'] as const,
   likes: ['likes'] as const,
+  /** Spark in one conversation: the question, the answers and the chemistry bar. */
+  spark: (conversationId: string) => ['spark', conversationId] as const,
+  coach: ['coach'] as const,
 };
+
+/**
+ * Spark is paused while Voice First applies, which a message can end. Refreshes it then (and only
+ * then, so ordinary messages don't each fetch Spark again).
+ */
+export function refreshPausedSpark(qc: QueryClient, conversationId: string): void {
+  const spark = qc.getQueryData<SparkDto>(keys.spark(conversationId));
+  if (spark?.lock) void qc.invalidateQueries({ queryKey: keys.spark(conversationId) });
+}
 
 /** Puts a plan the server sent (in a response or a live update) everywhere it's shown. */
 export function applyPlan(qc: QueryClient, plan: PlanDto): void {

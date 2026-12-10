@@ -22,7 +22,7 @@ enforces that.
 | Activities (bowling, karting, escape rooms, mini golf) | Operators and activity marketplaces | Direct venue partners via our dashboard; GetYourGuide / Viator partner programmes for attractions | Venue self-serve on UNDO; marketplace partner programmes | Business dashboard, availability, Stripe Connect | Plan only |
 | Venue data enrichment | Places APIs | Google Places, Foursquare | Self-serve, billed | Import + attribution display | Manual listings |
 | Calendar integration | Device calendars, iCalendar | `.ics` files; device calendar access (EventKit / Android Calendar Provider via Expo) | No partnership needed | Built in Phase 4 | — |
-| AI Best Friend | Model provider | Anthropic (Claude API) | Self-serve | — | — |
+| Spark, Profile Coach, AI Best Friend | Model provider | Anthropic (Claude API) | Self-serve | — | — |
 | Sponsored placements (ODEON, Vue, venues) | Advertisers | Direct sales first, self-serve dashboard later | Contract per advertiser (insertion order) until self-serve billing exists | Campaigns, placements, reporting | — |
 | Push notifications | Platform services | APNs, FCM (via Expo push service) | Self-serve | — | — |
 | SMS and email | Messaging providers | Twilio Verify, Amazon SES / Postmark | Self-serve | `Mailer` / `SmsSender` interfaces | Email-only sign-up |

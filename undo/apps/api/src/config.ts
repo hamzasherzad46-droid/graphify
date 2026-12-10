@@ -69,7 +69,7 @@ export interface Config {
    */
   push: { keys: VapidKeys; subject: string; dedicatedKey: boolean; allowLocalEndpoints: boolean };
   /**
-   * AI Best Friend. On when ANTHROPIC_API_KEY is set (unless COMPANION=false). Production also needs
+   * AI Best Friend. Off unless COMPANION=true and ANTHROPIC_API_KEY is set. Production also needs
    * a dedicated encryption key and the reference of the §10.5 sign-off (crisis protocol tested,
    * disclosures in place, red-team results reviewed). Daily limits reset at midnight in `timeZone`.
    */
@@ -83,6 +83,17 @@ export interface Config {
     encryptionKey: Buffer;
     dedicatedKey: boolean;
     signoff: string | null;
+  };
+  /**
+   * Spark and Profile Coach, which call Claude from this server only (never from the app). Each is
+   * on when ANTHROPIC_API_KEY is set, unless SPARK=false or PROFILE_COACH=false.
+   */
+  ai: {
+    apiKey: string | null;
+    spark: boolean;
+    coach: boolean;
+    sparkModel: string;
+    coachModel: string;
   };
   termsVersion: string;
   privacyVersion: string;
@@ -185,7 +196,7 @@ const EnvSchema = z.object({
     .refine((v) => v === undefined || /^(mailto:\S+@\S+|https:\/\/\S+)$/.test(v), 'WEB_PUSH_SUBJECT must be a mailto: or https: address'),
   WEB_PUSH_ALLOW_LOCAL_ENDPOINTS: booleanString.default(false),
   ANTHROPIC_API_KEY: z.string().min(10).optional(),
-  COMPANION: booleanString.default(true),
+  COMPANION: booleanString.default(false),
   COMPANION_MODEL: z.string().min(3).default('claude-opus-5-5'),
   COMPANION_UTILITY_MODEL: z.string().min(3).default('claude-haiku-5-5'),
   COMPANION_DAILY_MESSAGES: z.coerce.number().int().min(1).max(1000).default(40),
@@ -194,6 +205,10 @@ const EnvSchema = z.object({
     .optional()
     .refine((v) => v === undefined || decodeKey(v) !== null, 'COMPANION_ENCRYPTION_KEY must be at least 32 random bytes, as hex or base64'),
   COMPANION_SIGNOFF: z.string().min(3).optional(),
+  SPARK: booleanString.default(true),
+  PROFILE_COACH: booleanString.default(true),
+  SPARK_MODEL: z.string().min(3).default('claude-opus-5-5'),
+  COACH_MODEL: z.string().min(3).default('claude-opus-5-5'),
   TERMS_VERSION: z.string().default('2026-12-01'),
   PRIVACY_VERSION: z.string().default('2026-12-01'),
   TRUST_PROXY: booleanString.default(false),
@@ -277,7 +292,7 @@ export function productionProblems(config: Config): string[] {
   }
   if (config.companion.enabled && !config.companion.signoff) {
     problems.push(
-      'AI Best Friend needs COMPANION_SIGNOFF, the reference of the sign-off that the crisis protocol was tested, disclosures are in place and red-team results were reviewed (docs/10-roadmap.md §10.5). Set COMPANION=false to run without it.',
+      'AI Best Friend needs COMPANION_SIGNOFF, the reference of the sign-off that the crisis protocol was tested, disclosures are in place and red-team results were reviewed (docs/10-roadmap.md §10.5). Leave COMPANION unset to run without it.',
     );
   }
   return problems;
@@ -323,6 +338,10 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     COMPANION_DAILY_MESSAGES: present(env.COMPANION_DAILY_MESSAGES),
     COMPANION_ENCRYPTION_KEY: present(env.COMPANION_ENCRYPTION_KEY),
     COMPANION_SIGNOFF: present(env.COMPANION_SIGNOFF),
+    SPARK: present(env.SPARK),
+    PROFILE_COACH: present(env.PROFILE_COACH),
+    SPARK_MODEL: present(env.SPARK_MODEL),
+    COACH_MODEL: present(env.COACH_MODEL),
     PREMIUM_WHEEL_DAILY_SPINS: present(env.PREMIUM_WHEEL_DAILY_SPINS),
     STRIPE_SECRET_KEY: present(env.STRIPE_SECRET_KEY)?.trim(),
     STRIPE_IDENTITY_KEY: present(env.STRIPE_IDENTITY_KEY)?.trim(),
@@ -429,6 +448,13 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       encryptionKey: e.COMPANION_ENCRYPTION_KEY ? decodeKey(e.COMPANION_ENCRYPTION_KEY)! : developmentCompanionKey(e.APP_SECRET),
       dedicatedKey: e.COMPANION_ENCRYPTION_KEY !== undefined,
       signoff: e.COMPANION_SIGNOFF ?? null,
+    },
+    ai: {
+      apiKey: e.ANTHROPIC_API_KEY ?? null,
+      spark: e.SPARK && e.ANTHROPIC_API_KEY !== undefined,
+      coach: e.PROFILE_COACH && e.ANTHROPIC_API_KEY !== undefined,
+      sparkModel: e.SPARK_MODEL,
+      coachModel: e.COACH_MODEL,
     },
     termsVersion: e.TERMS_VERSION,
     privacyVersion: e.PRIVACY_VERSION,

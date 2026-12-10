@@ -7,6 +7,7 @@ import { createStorage } from './media/storage';
 import { MemoryPubSub, RedisPubSub } from './realtime/pubsub';
 import { MemoryRateLimiter, RedisRateLimiter } from './rate-limit';
 import { HttpPushSender } from './push/sender';
+import { ClaudeDatingAi } from './ai/claude';
 
 export interface RuntimeDeps extends AppDeps {
   close(): Promise<void>;
@@ -24,6 +25,11 @@ export function createDeps(config: Config): RuntimeDeps {
   // AI Best Friend's model adapter is not wired in yet (it needs Anthropic's SDK), so the feature
   // stays off and its screens stay hidden, whatever the configuration says.
   const companion = null;
+  // Spark and Profile Coach: Claude, called from this server only.
+  const ai =
+    config.ai.apiKey && (config.ai.spark || config.ai.coach)
+      ? new ClaudeDatingAi({ apiKey: config.ai.apiKey, coachModel: config.ai.coachModel, sparkModel: config.ai.sparkModel })
+      : null;
 
   if (config.redisUrl) {
     const publisher = new Redis(config.redisUrl, { lazyConnect: false, maxRetriesPerRequest: 3 });
@@ -39,6 +45,7 @@ export function createDeps(config: Config): RuntimeDeps {
       limiter,
       push,
       companion,
+      ai,
       async close() {
         await pubsub.close();
         subscriber.disconnect();
@@ -59,6 +66,7 @@ export function createDeps(config: Config): RuntimeDeps {
     limiter,
     push,
     companion,
+    ai,
     async close() {
       await pubsub.close();
       await limiter.close();

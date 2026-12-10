@@ -3,7 +3,17 @@ import { AppState, Platform } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { REALTIME_PATH, type ServerEvent } from '@undo/shared';
 import { API_URL } from './config';
-import { applyPlan, hasCompanionMessage, keys, replaceMessage, setOtherLastRead, setReaction, upsertCompanionMessages, upsertMessage } from './cache';
+import {
+  applyPlan,
+  hasCompanionMessage,
+  keys,
+  refreshPausedSpark,
+  replaceMessage,
+  setOtherLastRead,
+  setReaction,
+  upsertCompanionMessages,
+  upsertMessage,
+} from './cache';
 import { useSession } from './session';
 
 type Listener = (event: ServerEvent) => void;
@@ -55,6 +65,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         case 'message.created':
           upsertMessage(qc, event.message);
           void qc.invalidateQueries({ queryKey: keys.conversations });
+          refreshPausedSpark(qc, event.message.conversationId);
           break;
         case 'message.updated':
           replaceMessage(qc, event.message);
@@ -73,12 +84,16 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         case 'match.removed':
           qc.removeQueries({ queryKey: keys.messages(event.conversationId) });
           qc.removeQueries({ queryKey: keys.chatPlan(event.conversationId) });
+          qc.removeQueries({ queryKey: keys.spark(event.conversationId) });
           void qc.invalidateQueries({ queryKey: keys.conversations });
           void qc.invalidateQueries({ queryKey: keys.plans });
           void qc.invalidateQueries({ queryKey: ['plan'] });
           break;
         case 'plan.updated':
           applyPlan(qc, event.plan);
+          break;
+        case 'spark.updated':
+          void qc.invalidateQueries({ queryKey: keys.spark(event.conversationId) });
           break;
         case 'companion.reply':
           if (hasCompanionMessage(qc, event.message.id)) upsertCompanionMessages(qc, [event.message]);
@@ -119,6 +134,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           void qc.invalidateQueries({ queryKey: ['plan'] });
           void qc.invalidateQueries({ queryKey: keys.plans });
           void qc.invalidateQueries({ queryKey: keys.companionMessages });
+          void qc.invalidateQueries({ queryKey: ['spark'] });
           return;
         }
         handle(event);

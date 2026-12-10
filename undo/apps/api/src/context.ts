@@ -6,6 +6,7 @@ import type { PubSub } from './realtime/pubsub';
 import type { PushSender } from './push/sender';
 import type { RateLimiter } from './rate-limit';
 import type { CompanionModel } from './companion/model';
+import type { DatingAi } from './ai/model';
 
 /** Everything the app needs from the outside world. Tests substitute in-memory versions. */
 export interface AppDeps {
@@ -18,6 +19,8 @@ export interface AppDeps {
   push: PushSender;
   /** The AI behind AI Best Friend; null when this server has none. */
   companion: CompanionModel | null;
+  /** The AI behind Spark and Profile Coach (Claude); null when no ANTHROPIC_API_KEY is set. */
+  ai: DatingAi | null;
 }
 
 export interface AuthContext {

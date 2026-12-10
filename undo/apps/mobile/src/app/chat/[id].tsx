@@ -21,6 +21,7 @@ import { useVoiceRecorder } from '../../features/voice/recorder';
 import { VoicePlayer } from '../../features/voice/VoicePlayer';
 import { clock, MIN_VOICE_MS, RecorderError, spokenLength } from '../../features/voice/shared';
 import { chosenIdea, formatWhen } from '../../features/planner/format';
+import { SparkBar } from '../../features/spark/SparkBar';
 import { fonts, radii, spacing, typeScale, useColors } from '../../ui/theme';
 
 const TYPING_SEND_INTERVAL = 2500;
@@ -399,6 +400,7 @@ export default function Chat() {
           </View>
 
           {!gone && summary && plan ? <PlanBanner plan={plan} onPress={() => openPlan(plan.id)} /> : null}
+          {!gone && summary && capabilities?.features.spark ? <SparkBar conversationId={id} name={summary.other.displayName} /> : null}
 
           {gone ? (
             <View style={{ padding: spacing.xl, gap: spacing.md }}>

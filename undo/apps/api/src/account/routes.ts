@@ -13,6 +13,8 @@ import { RANGE } from '../discovery/range';
 import { exportSensitive } from '../sensitive/routes';
 import { exportCompanion } from '../companion/routes';
 import { exportPremium } from '../premium/routes';
+import { exportCoach } from '../coach/routes';
+import { exportSpark } from '../spark/routes';
 import { cancelLiveSubscriptions } from '../premium/service';
 import { stripeFromConfig } from '../premium/stripe';
 import { signMediaUrl } from '../media/signing';
@@ -118,6 +120,9 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AppDeps, guard
         `select op.outing_id as plan_id, op.title as idea, case when v.value = 1 then 'yes' else 'no' end as vote, v.updated_at
            from outing_votes v join outing_options op on op.id = v.option_id where v.user_id = $1 order by v.updated_at`,
       ),
+      // Spark: the questions you were asked and your answers. Profile Coach: your latest review.
+      sparkAnswers: await exportSpark(pool, id),
+      profileCoach: await exportCoach(pool, id),
       aiBestFriend: await exportCompanion(pool, config, id),
       premium: await exportPremium(pool, id),
       blocks: await q(`select blocked_id, created_at from blocks where blocker_id = $1`),

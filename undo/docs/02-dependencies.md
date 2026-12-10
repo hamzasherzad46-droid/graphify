@@ -101,7 +101,7 @@ flowchart LR
 | LiveKit Cloud | Stranger Chat | Yes | Days |
 | RevenueCat + App Store Connect / Play subscriptions | Premium | Yes; store products need review | 1–2 weeks |
 | Stripe (Billing) and Stripe Connect | Web Premium, Planner bookings | Yes; Connect platform profile needs review | 1–4 weeks |
-| Anthropic API | AI Best Friend | Yes; usage tier limits rise with spend | Days |
+| Anthropic API | Spark, Profile Coach, AI Best Friend | Yes; usage tier limits rise with spend | Days |
 | Ticketmaster Discovery API + affiliate (Impact) | Planner redirects | API key self-serve; affiliate needs approval | 1–4 weeks |
 | Cinema showtimes (MovieGlu or UK Cinema API) | Planner cinema | Quote / subscription | 1–4 weeks |
 | Skiddle API | Planner nightlife | Non-commercial by default; commercial use needs written approval | Unknown |

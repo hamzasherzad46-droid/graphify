@@ -6,6 +6,7 @@ import { audit } from '../audit';
 import { promptsJson } from '../profiles/prompts';
 import { songLine, songsJson } from '../profiles/soundtrack';
 import { removeMatchBetween, type MatchRecord } from '../matching/routes';
+import { sparkEvidence } from '../spark/routes';
 
 /**
  * Blocks `blockedId` for `blockerId` and removes any match between them. The blocked person
@@ -50,6 +51,8 @@ export interface EvidenceMessage {
   audioKey?: string;
   /** A plan one of them started, or an idea one of them suggested (Planner Lite), written out as text. */
   plan?: boolean;
+  /** A Spark answer (with its question), written out as text. */
+  spark?: boolean;
 }
 
 /**
@@ -131,6 +134,10 @@ export async function captureEvidence(
   );
   for (const pl of plans.rows) {
     copied.push({ id: pl.id, senderId: pl.sender_id, body: pl.body, createdAt: pl.created_at.toISOString(), plan: true });
+  }
+  // Spark answers both of them could see (questions both had answered).
+  for (const sp of await sparkEvidence(db, reporterId, reportedId)) {
+    copied.push({ ...sp, spark: true });
   }
   copied.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const p = profile.rows[0];

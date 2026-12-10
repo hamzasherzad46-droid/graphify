@@ -27,6 +27,8 @@ export type ServerEvent =
   | { type: 'connections.changed' }
   /** A plan was started, changed, confirmed or cancelled (each person gets their own view). */
   | { type: 'plan.updated'; plan: PlanDto }
+  /** Spark changed in this conversation (a new question, an answer, a reveal or a date idea): refetch it. */
+  | { type: 'spark.updated'; conversationId: string }
   /** AI Best Friend is writing a reply: the text so far. */
   | { type: 'companion.delta'; replyId: string; text: string }
   /** A reply finished (complete) or couldn't be written (failed). */

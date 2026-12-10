@@ -391,6 +391,10 @@ export interface CapabilitiesDto {
     /** Consented ethnicity and skin-tone filters. Off until the gate in docs/10-roadmap.md §10.5 is met. */
     sensitiveFilters: boolean;
     aiBestFriend: boolean;
+    /** Spark: an AI host asks two matches the same question (needs Claude connected on the server). */
+    spark: boolean;
+    /** Profile Coach: AI feedback on photos, bio and prompt answers (needs Claude connected on the server). */
+    profileCoach: boolean;
     /** Planner Lite: plan something with a match (ideas, votes, calendar file). No booking or payment. */
     planner: boolean;
     premium: boolean;
@@ -455,6 +459,8 @@ export interface ReportEvidenceMessage {
   audioUrl: string | null;
   /** True for a plan they started or an idea they suggested (shown in the message list in time order). */
   plan?: boolean;
+  /** True for a Spark answer (both of them could see it), written out with its question. */
+  spark?: boolean;
   createdAt: string;
 }
 

@@ -88,6 +88,45 @@ pending moderation (not shown to others).
 Edge cases: Apple busy or offline (the app says so and nothing is saved); a preview that won't
 play (the row says so); 15 searches in a minute (the app asks to wait a few seconds).
 
+## J5c. Profile Coach (Dating section, phase 3)
+
+1. **Profile → Profile Coach** → **Describe yourself** (20 to 1,000 characters: personality,
+   interests, niche). The screen says what is sent to Claude (Anthropic's AI): the photos, this
+   text, bio, prompt answers, interests, languages, what they're looking for and songs; never name,
+   age, gender or location.
+2. **Review my profile** (up to a minute; 5 a day). Each photo gets a score out of 10 for how well
+   it works on a dating profile (never a score of the person), what works, what to try, and labels
+   such as Lighting, Sunglasses or hat, Group shot or Might not show you.
+3. **Suggested order** with the reason → **Use this order** puts the photos in that order (photos
+   added since the review keep their place after them).
+4. Three **bio options** in their own voice → **Use this bio** (asks first; replaces the bio).
+5. **Prompt help**: a better answer for prompts they've answered, or a new prompt if they have room
+   → **Use this answer** / **Add this prompt** (asks first).
+6. **Delete this review** removes it. Nothing changes on the profile unless they choose it.
+
+Edge cases: no photos (the screen asks for one first); photos changed since the review (it says
+so and suggests a new review); the AI busy (try again in a minute); the AI declines (the screen
+says so and nothing is saved); the daily limit (try tomorrow).
+
+## J5d. Spark (Dating section, phase 3)
+
+1. After a match, a **Spark** bar sits at the top of the chat with the chemistry bar (6 steps). It
+   is hidden while Voice First applies, until the first reply.
+2. Opening it asks the first question for both people (light, "this or that"). Questions are
+   written by Claude from both public profiles; Spark never reads the chat.
+3. Each answers privately (pick an option and maybe say why, or write an answer). Until the other
+   answers, they see "Waiting for Kim" and can change their answer; the other person's chat bar
+   says "Sam answered. Answer to see theirs".
+4. When both have answered, both answers show for both, live, and the bar moves one step.
+   **Next question** asks the next one, getting deeper: rounds 1–3 are choices, 4–6 open questions.
+5. When the bar fills (6 answered together), Spark suggests a first-date idea somewhere public,
+   low-cost and easy to leave, with why it suits them; **Another idea** asks again. Spark keeps
+   asking up to 12 questions per match.
+
+Edge cases: the other person's account is suspended (Spark pauses); unmatch or block (all Spark
+rounds go with the match); a report includes the revealed answers; the AI busy or declining
+(the screen says so, try again).
+
 ## J6. Block, report, unmatch (P1)
 
 1. Report: choose a reason (underage, sexual content, harassment, hate, threats, self-harm,

@@ -165,9 +165,11 @@ describe('AI Best Friend: building blocks', () => {
     const off = loadConfig(base);
     expect(off.companion).toMatchObject({ enabled: false, apiKey: null, dailyMessages: 40, timeZone: 'Europe/London' });
     expect(off.companion.encryptionKey).toHaveLength(32);
-    const on = loadConfig({ ...base, ANTHROPIC_API_KEY: 'sk-test-0123456789' });
+    // An AI key alone (for Spark and Profile Coach) leaves AI Best Friend off: it has to be switched on.
+    expect(loadConfig({ ...base, ANTHROPIC_API_KEY: 'sk-test-0123456789' }).companion.enabled).toBe(false);
+    const on = loadConfig({ ...base, ANTHROPIC_API_KEY: 'sk-test-0123456789', COMPANION: 'true' });
     expect(on.companion.enabled).toBe(true);
-    expect(loadConfig({ ...base, ANTHROPIC_API_KEY: 'sk-test-0123456789', COMPANION: 'false' }).companion.enabled).toBe(false);
+    expect(loadConfig({ ...base, COMPANION: 'true' }).companion.enabled).toBe(false);
 
     const problemsFor = (env: Record<string, string>) => {
       try {
@@ -177,11 +179,13 @@ describe('AI Best Friend: building blocks', () => {
       }
       return '';
     };
-    const missing = problemsFor({ ANTHROPIC_API_KEY: 'sk-test-0123456789' });
+    expect(problemsFor({ ANTHROPIC_API_KEY: 'sk-test-0123456789' })).not.toMatch(/COMPANION/);
+    const missing = problemsFor({ ANTHROPIC_API_KEY: 'sk-test-0123456789', COMPANION: 'true' });
     expect(missing).toMatch(/COMPANION_ENCRYPTION_KEY/);
     expect(missing).toMatch(/COMPANION_SIGNOFF/);
     const ready = problemsFor({
       ANTHROPIC_API_KEY: 'sk-test-0123456789',
+      COMPANION: 'true',
       COMPANION_ENCRYPTION_KEY: Buffer.alloc(32, 3).toString('base64'),
       COMPANION_SIGNOFF: 'SAFETY-2026-12',
     });

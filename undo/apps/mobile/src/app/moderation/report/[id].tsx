@@ -154,7 +154,7 @@ export default function ReportDetail() {
             ) : null}
           </Section>
 
-          <Section title={r.messages.some((m) => m.plan) ? `Messages and plans (${r.messages.length})` : `Messages (${r.messages.length})`}>
+          <Section title={r.messages.some((m) => m.plan || m.spark) ? `Messages, plans and Spark (${r.messages.length})` : `Messages (${r.messages.length})`}>
             {r.messages.length ? (
               r.messages.map((m) => (
                 <View
@@ -171,7 +171,7 @@ export default function ReportDetail() {
                   }}
                 >
                   <Text variant="caption" muted>
-                    {m.fromReporter ? 'Reporter' : 'Reported account'} · {m.plan ? 'Plan · ' : ''}{formatDateTime(m.createdAt)}
+                    {m.fromReporter ? 'Reporter' : 'Reported account'} · {m.plan ? 'Plan · ' : m.spark ? 'Spark · ' : ''}{formatDateTime(m.createdAt)}
                   </Text>
                   {m.imageUrl ? (
                     <Image

@@ -75,6 +75,14 @@ export default function You() {
           detail={`${me.profile?.soundtrack.length ?? 0} of ${MAX_SOUNDTRACK_SONGS} songs`}
           onPress={() => router.push('/settings/soundtrack')}
         />
+        {capabilities?.features.profileCoach ? (
+          <ListRow
+            icon="spark"
+            label="Profile Coach"
+            detail="Honest photo feedback, the best order, bio and prompt ideas"
+            onPress={() => router.push('/settings/coach')}
+          />
+        ) : null}
         <ListRow icon="compass" label="Discovery preferences" detail="Who you see and how far" onPress={() => router.push('/settings/preferences')} />
         <ListRow
           icon="info"

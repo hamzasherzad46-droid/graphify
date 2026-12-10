@@ -17,6 +17,12 @@ import {
   PROFILE_PROMPTS,
   promptQuestion,
   themes,
+  isAppleArtworkUrl,
+  isAppleMusicUrl,
+  isApplePreviewUrl,
+  itunesSearchUrl,
+  musicMatch,
+  songFromItunes,
 } from './index';
 
 describe('age', () => {
@@ -161,5 +167,101 @@ describe('profile prompts', () => {
       expect(promptQuestion(p.id)).toBe(p.text);
     }
     expect(promptQuestion('nope')).toBeNull();
+  });
+});
+
+describe('soundtrack', () => {
+  // Trimmed from a real iTunes Search API result (GB store, December 2026).
+  const result = {
+    wrapperType: 'track',
+    kind: 'song',
+    artistId: 62820413,
+    collectionId: 663097964,
+    trackId: 663097965,
+    artistName: 'Arctic Monkeys',
+    collectionName: 'AM',
+    trackName: 'Do I Wanna Know?',
+    trackViewUrl: 'https://music.apple.com/gb/album/do-i-wanna-know/663097964?i=663097965&uo=4',
+    previewUrl:
+      'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/71/cb/ba/71cbbaa1-016b-0e73-dfc2-9f4ede9ddfc0/mzaf_16266777024198047150.plus.aac.p.m4a',
+    artworkUrl100:
+      'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/69/9c/b5/699cb5d6-115c-ff73-9d26-e57ea4350d72/887828031795.png/100x100bb.jpg',
+    primaryGenreName: 'Alternative',
+    trackPrice: 0.99,
+  };
+
+  it('reads a song from an iTunes search result, with larger cover art', () => {
+    expect(songFromItunes(result)).toEqual({
+      trackId: 663097965,
+      artistId: 62820413,
+      title: 'Do I Wanna Know?',
+      artist: 'Arctic Monkeys',
+      album: 'AM',
+      genre: 'Alternative',
+      artworkUrl:
+        'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/69/9c/b5/699cb5d6-115c-ff73-9d26-e57ea4350d72/887828031795.png/300x300bb.jpg',
+      previewUrl: result.previewUrl,
+      appleMusicUrl: result.trackViewUrl,
+    });
+  });
+
+  it('skips results that are not songs, have no preview, or link anywhere but Apple', () => {
+    expect(songFromItunes({ ...result, kind: 'music-video' })).toBeNull();
+    expect(songFromItunes({ ...result, previewUrl: undefined })).toBeNull();
+    expect(songFromItunes({ ...result, previewUrl: 'https://example.com/a.m4a' })).toBeNull();
+    expect(songFromItunes({ ...result, trackName: 'Free at www.example.com' })).toBeNull();
+    expect(songFromItunes(null)).toBeNull();
+    expect(songFromItunes('song')).toBeNull();
+  });
+
+  it('checks Apple links by host, without being fooled by look-alikes', () => {
+    expect(isApplePreviewUrl(result.previewUrl)).toBe(true);
+    expect(isApplePreviewUrl('https://audio-ssl.itunes.apple.com.evil.test/a.m4a')).toBe(false);
+    expect(isApplePreviewUrl('https://audio-ssl.itunes.apple.com@evil.test/a.m4a')).toBe(false);
+    expect(isApplePreviewUrl('https://audio-ssl.itunes.apple.com:444/a.m4a')).toBe(false);
+    expect(isApplePreviewUrl('http://audio-ssl.itunes.apple.com/a.m4a')).toBe(false);
+    expect(isAppleArtworkUrl('https://is5-ssl.mzstatic.com/image/x.jpg')).toBe(true);
+    expect(isAppleArtworkUrl('https://mzstatic.com.evil.test/x.jpg')).toBe(false);
+    expect(isAppleMusicUrl('https://music.apple.com/gb/album/x/1?i=2')).toBe(true);
+    expect(isAppleMusicUrl('https://apple.com.evil.test/')).toBe(false);
+  });
+
+  it('builds the search address with the store country', () => {
+    expect(itunesSearchUrl('  arctic monkeys & co ', 'GB')).toBe(
+      'https://itunes.apple.com/search?term=arctic%20monkeys%20%26%20co&media=music&entity=song&limit=25&country=gb',
+    );
+    expect(itunesSearchUrl('x', '??', 5)).toContain('&limit=5&country=us');
+  });
+
+  const s = (trackId: number, artistId: number | null, artist: string, genre: string | null, title = `T${trackId}`) => ({
+    trackId,
+    artistId,
+    title,
+    artist,
+    genre,
+  });
+
+  it('works out a music match the same way round both ways', () => {
+    expect(musicMatch([], [s(1, 1, 'A', 'Pop')])).toBeNull();
+    expect(musicMatch([s(1, 1, 'A', 'Pop')], [s(1, 1, 'A', 'Pop')])).toEqual({
+      percent: 100,
+      sharedSongs: ['T1'],
+      sharedArtists: [],
+      sharedGenres: [],
+    });
+    expect(musicMatch([s(1, 1, 'A', 'Pop')], [s(2, 2, 'B', 'Jazz')])?.percent).toBe(0);
+    // Same genre only: 0.25 each way.
+    expect(musicMatch([s(1, 1, 'A', 'Pop')], [s(2, 2, 'B', 'pop')])).toEqual({
+      percent: 25,
+      sharedSongs: [],
+      sharedArtists: [],
+      sharedGenres: ['Pop'],
+    });
+    // Same artist by name when Apple gave no artist id: 0.6.
+    expect(musicMatch([s(1, null, 'Kai', 'Pop')], [s(2, null, ' kai ', 'Rock')])?.percent).toBe(60);
+    const a = [s(1, 1, 'A', 'Pop'), s(2, 2, 'B', 'Rock')];
+    const b = [s(1, 1, 'A', 'Pop'), s(3, 2, 'B', 'Rock'), s(4, 4, 'D', 'Jazz')];
+    expect(musicMatch(a, b)?.percent).toBe(musicMatch(b, a)?.percent);
+    expect(musicMatch(a, b)?.percent).toBe(67);
   });
 });

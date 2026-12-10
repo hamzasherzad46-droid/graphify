@@ -71,6 +71,23 @@ export function promptQuestion(id: string): string | null {
   return OFFERED_QUESTIONS.get(id) ?? null;
 }
 
+/**
+ * Who can send you voice notes. On: matches can, once you've written to them. Voice First: a new
+ * match can only send you a voice note (5 to 60 seconds) until you reply; then text and photos
+ * unlock for them too. Off: nobody can.
+ */
+export const VOICE_SETTINGS = ['off', 'on', 'voice_first'] as const;
+export type VoiceSetting = (typeof VOICE_SETTINGS)[number];
+export const VOICE_SETTING_LABELS: Record<VoiceSetting, string> = {
+  off: 'Off',
+  on: 'On',
+  voice_first: 'Voice First',
+};
+/** Shortest voice note a match can open with when you use Voice First. */
+export const VOICE_FIRST_MIN_MS = 5_000;
+/** Longest voice note anyone can send (Voice First openers included). */
+export const VOICE_MAX_MS = 60_000;
+
 export const REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🔥'] as const;
 export type Reaction = (typeof REACTIONS)[number];
 
@@ -115,7 +132,7 @@ function uniqueArray<T extends z.ZodType>(item: T, min: number, max: number, one
 }
 
 const NAME_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M}' .-]*$/u;
-const LINK_PATTERN = /(https?:\/\/|www\.)/i;
+export const LINK_PATTERN = /(https?:\/\/|www\.)/i;
 
 export const dateOfBirthSchema = z
   .string()
@@ -244,7 +261,7 @@ export const PrivacyInput = z
     typingIndicators: z.boolean(),
     showActiveStatus: z.boolean(),
     showAsMutual: z.boolean(),
-    voiceMessages: z.boolean(),
+    voiceMessages: z.enum(VOICE_SETTINGS),
   })
   .partial();
 export type PrivacyInput = z.infer<typeof PrivacyInput>;

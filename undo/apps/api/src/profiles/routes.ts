@@ -4,6 +4,7 @@ import {
   PreferencesInput,
   PrivacyInput,
   ProfileInput,
+  SoundtrackInput,
   VisibilityInput,
   snapLocation,
   sortIntents,
@@ -16,6 +17,7 @@ import { authOf, type Guards } from '../auth/guards';
 import { withTransaction } from '../db';
 import { loadMe } from './me';
 import { replacePrompts } from './prompts';
+import { replaceSongs } from './soundtrack';
 
 export function registerProfileRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
   const { pool, config, limiter } = deps;
@@ -50,6 +52,19 @@ export function registerProfileRoutes(app: FastifyInstance, deps: AppDeps, guard
       );
       // Left out (as older app versions do): the saved prompts stay as they are.
       if (p.prompts !== undefined) await replacePrompts(tx, auth.userId, p.prompts);
+    });
+    return loadMe(pool, config, auth.userId);
+  });
+
+  // Soundtrack: the songs the app found with Apple's search. Every link must point at Apple.
+  app.put('/v1/me/soundtrack', { preHandler: guards.member }, async (req) => {
+    const auth = authOf(req);
+    await limiter.hit('soundtrack', auth.userId, 60, 3600);
+    const { songs } = parse(SoundtrackInput, req.body);
+    await withTransaction(pool, async (tx) => {
+      const profile = await tx.query(`select 1 from profiles where user_id = $1 for update`, [auth.userId]);
+      if (!profile.rows[0]) throw new HttpError(409, 'profile_required', 'Create your profile first.');
+      await replaceSongs(tx, auth.userId, songs);
     });
     return loadMe(pool, config, auth.userId);
   });

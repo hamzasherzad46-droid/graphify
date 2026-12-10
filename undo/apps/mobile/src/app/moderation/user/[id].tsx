@@ -123,6 +123,16 @@ export default function MemberDetail() {
                   <Text>{p.answer}</Text>
                 </View>
               ))}
+              {u.profile.songs.length ? (
+                <View style={{ marginTop: spacing.sm }}>
+                  <Text variant="caption" muted>
+                    Soundtrack
+                  </Text>
+                  {u.profile.songs.map((line, i) => (
+                    <Text key={i}>{line}</Text>
+                  ))}
+                </View>
+              ) : null}
             </Section>
           ) : null}
 

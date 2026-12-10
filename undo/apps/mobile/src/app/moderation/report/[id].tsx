@@ -142,6 +142,16 @@ export default function ReportDetail() {
                 <Text>{p.answer}</Text>
               </View>
             ))}
+            {r.snapshot.songs.length ? (
+              <View style={{ marginTop: spacing.sm }}>
+                <Text variant="caption" muted>
+                  Soundtrack
+                </Text>
+                {r.snapshot.songs.map((line, i) => (
+                  <Text key={i}>{line}</Text>
+                ))}
+              </View>
+            ) : null}
           </Section>
 
           <Section title={r.messages.some((m) => m.plan) ? `Messages and plans (${r.messages.length})` : `Messages (${r.messages.length})`}>

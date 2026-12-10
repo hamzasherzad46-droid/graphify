@@ -115,6 +115,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AppDeps, guards:
           displayName: r.snapshot.displayName,
           bio: r.snapshot.bio,
           prompts: r.snapshot.prompts ?? [],
+          songs: r.snapshot.songs ?? [],
           city: r.snapshot.city,
           photos: r.snapshot.photoKeys.map((k) => ({ url: sign(k) })),
         },

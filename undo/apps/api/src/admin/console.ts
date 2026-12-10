@@ -18,6 +18,7 @@ import { audit } from '../audit';
 import { authOf, type Guards } from '../auth/guards';
 import { signMediaUrl } from '../media/signing';
 import { promptsJson } from '../profiles/prompts';
+import { songLine, songsJson } from '../profiles/soundtrack';
 import { applyAccountAction, notifyAccountAction } from './actions';
 import { adminPremium } from '../premium/routes';
 import { REPORT_SELECT, toSummary, type ReportRow } from './routes';
@@ -149,8 +150,8 @@ export function registerConsoleRoutes(app: FastifyInstance, deps: AppDeps, guard
       );
       const u = rows[0];
       if (!u) throw notFound('Account not found.');
-      const prompts = await pool.query<{ prompts: Array<{ promptId: string; answer: string }> }>(
-        `select ${promptsJson('$1')} as prompts`,
+      const prompts = await pool.query<{ prompts: Array<{ promptId: string; answer: string }>; songs: Array<{ title: string; artist: string }> }>(
+        `select ${promptsJson('$1')} as prompts, ${songsJson('$1')} as songs`,
         [u.id],
       );
       const photos = await pool.query<{ storage_key: string; moderation_status: 'pending' | 'approved' | 'rejected' }>(
@@ -185,6 +186,7 @@ export function registerConsoleRoutes(app: FastifyInstance, deps: AppDeps, guard
                   question: promptQuestion(x.promptId) ?? x.promptId,
                   answer: x.answer,
                 })),
+                songs: (prompts.rows[0]?.songs ?? []).map(songLine),
                 city: u.city ?? '',
                 photos: photos.rows.map((p) => ({ url: sign(p.storage_key), status: p.moderation_status })),
               }

@@ -144,12 +144,16 @@ export function registerMatchingRoutes(app: FastifyInstance, deps: AppDeps, guar
       if (deps.config.demoAccountsLikeBack) {
         // Development only, like the like-back above: a demo account says hello, saying plainly
         // that it is a demo, so one person can also try receiving a message and sending photos
-        // (which need a reply first).
+        // (which need a reply first). Not when either of them uses Voice First: a text hello
+        // would skip the voice-note opener that is there to be tried.
         const hello = await db.query(
           `insert into messages (conversation_id, sender_id, client_id, body)
-           select $1, id, gen_random_uuid(), $3 from users where id = $2 and email like 'demo%@undo.test'
+           select $1, u.id, gen_random_uuid(), $3 from users u
+            where u.id = $2 and u.email like 'demo%@undo.test'
+              and not exists (select 1 from privacy_settings ps
+                               where ps.user_id in ($2, $4) and ps.voice_messages = 'voice_first')
            returning id`,
-          [conversationId, targetId, DEMO_GREETING],
+          [conversationId, targetId, DEMO_GREETING, auth.userId],
         );
         if (hello.rows[0]) await db.query(`update conversations set last_message_at = now() where id = $1`, [conversationId]);
       }

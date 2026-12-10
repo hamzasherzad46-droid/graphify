@@ -1,14 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { Platform, Pressable, View } from 'react-native';
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, type AudioPlayer } from 'expo-audio';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { mediaUrl } from '../../lib/config';
 import { Icon } from '../../ui/icons';
 import { Text } from '../../ui/components';
 import { spacing, useColors } from '../../ui/theme';
+import { claimPlayback, releasePlayback } from '../audio/exclusive';
 import { clock, spokenLength } from './shared';
 
-/** Only one voice message plays at a time. */
-let current: AudioPlayer | null = null;
 const BARS = 32;
 
 /**
@@ -40,12 +39,7 @@ export function VoicePlayer({
   const position = status.currentTime * 1000;
   const progress = total ? Math.min(1, position / total) : 0;
 
-  useEffect(
-    () => () => {
-      if (current === player) current = null;
-    },
-    [player],
-  );
+  useEffect(() => () => releasePlayback(player), [player]);
 
   useEffect(() => {
     if (!status.didJustFinish) return;
@@ -58,8 +52,7 @@ export function VoicePlayer({
       player.pause();
       return;
     }
-    if (current && current !== player) current.pause();
-    current = player;
+    claimPlayback(player);
     if (Platform.OS !== 'web') void setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => undefined);
     const source = mediaUrl(url);
     if (loaded.current !== source) {

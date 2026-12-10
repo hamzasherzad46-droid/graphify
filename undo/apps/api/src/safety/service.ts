@@ -4,6 +4,7 @@ import type { Queryable } from '../db';
 import { promptQuestion } from '@undo/shared';
 import { audit } from '../audit';
 import { promptsJson } from '../profiles/prompts';
+import { songLine, songsJson } from '../profiles/soundtrack';
 import { removeMatchBetween, type MatchRecord } from '../matching/routes';
 
 /**
@@ -31,6 +32,8 @@ export interface EvidenceSnapshot {
   bio: string | null;
   /** Their prompt answers, with the question as worded at the time. Missing on reports made before prompts. */
   prompts?: Array<{ question: string; answer: string }>;
+  /** Their soundtrack as "Title by Artist". Missing on reports made before soundtracks. */
+  songs?: string[];
   city: string | null;
   /** Copies of the reported person's photos, stored under evidence/<reportId>/. */
   photoKeys: string[];
@@ -66,8 +69,8 @@ export async function captureEvidence(
     `select display_name, bio, city from profiles where user_id = $1`,
     [reportedId],
   );
-  const prompts = await db.query<{ prompts: Array<{ promptId: string; answer: string }> }>(
-    `select ${promptsJson('$1')} as prompts`,
+  const prompts = await db.query<{ prompts: Array<{ promptId: string; answer: string }>; songs: Array<{ title: string; artist: string }> }>(
+    `select ${promptsJson('$1')} as prompts, ${songsJson('$1')} as songs`,
     [reportedId],
   );
   const photos = await db.query<{ id: string; storage_key: string }>(
@@ -137,6 +140,7 @@ export async function captureEvidence(
       bio: p?.bio ?? null,
       // Every saved answer, even to a prompt no longer offered.
       prompts: (prompts.rows[0]?.prompts ?? []).map((x) => ({ question: promptQuestion(x.promptId) ?? x.promptId, answer: x.answer })),
+      songs: (prompts.rows[0]?.songs ?? []).map(songLine),
       city: p?.city ?? null,
       photoKeys,
     },

@@ -14,6 +14,7 @@ import { withTransaction, type Queryable } from '../db';
 import { badRequest, conflict, forbidden, HttpError, notFound } from '../errors';
 import { containsLink, isUuid, parse } from '../lib/validate';
 import { authOf, type Guards } from '../auth/guards';
+import { recipientOf, voiceFirstApplies } from '../messaging/routes';
 import { buildIcs, signCalendarUrl, verifyCalendarSignature } from './calendar';
 import { notifyLater, planNotice, type PlanChange } from '../push/notify';
 
@@ -191,6 +192,10 @@ export function registerPlannerRoutes(app: FastifyInstance, deps: AppDeps, guard
       const match = m.rows[0];
       if (!match) throw notFound('Conversation not found.');
       if (match.other_status !== 'active') throw forbidden('recipient_unavailable', 'This person can’t make plans right now.');
+      const other = await recipientOf(db, match.other_id, req.params.id);
+      if (other && voiceFirstApplies(other)) {
+        throw conflict('voice_first', 'They use Voice First: say hi with a voice note first. Plans unlock when they reply.');
+      }
       const current = await db.query(`select 1 from outings o where o.match_id = $1 and ${CURRENT}`, [match.match_id]);
       if (current.rows[0]) throw conflict('plan_exists', 'You already have a plan going. Change or cancel it first.');
       const ins = await db.query<{ id: string }>(

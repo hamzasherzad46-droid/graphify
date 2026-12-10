@@ -6,12 +6,15 @@ import {
   type MeDto,
   type OnboardingStep,
   type PhotoDto,
+  type SongDto,
+  type VoiceSetting,
 } from '@undo/shared';
 import type { Config } from '../config';
 import type { Queryable } from '../db';
 import { notFound } from '../errors';
 import { signMediaUrl } from '../media/signing';
 import { promptsJson, toPromptDtos } from './prompts';
+import { songsJson, toSongDtos } from './soundtrack';
 
 export async function loadMe(db: Queryable, config: Config, userId: string): Promise<MeDto> {
   const { rows } = await db.query(
@@ -19,7 +22,8 @@ export async function loadMe(db: Queryable, config: Config, userId: string): Pro
             exists (select 1 from staff_members s where s.user_id = u.id) as is_staff,
             (select status from age_checks a where a.user_id = u.id order by created_at desc limit 1) as last_age_check,
             to_jsonb(p) as profile, to_jsonb(d) as prefs, to_jsonb(ps) as privacy,
-            ${promptsJson('u.id')} as prompts
+            ${promptsJson('u.id')} as prompts,
+            ${songsJson('u.id')} as songs
        from users u
        left join profiles p on p.user_id = u.id
        left join discovery_preferences d on d.user_id = u.id
@@ -67,6 +71,7 @@ export async function loadMe(db: Queryable, config: Config, userId: string): Pro
         gender: p.gender as Gender,
         intents: sortIntents(p.intents as string[]),
         prompts: toPromptDtos(r.prompts as Array<{ promptId: string; answer: string }>),
+        soundtrack: toSongDtos(r.songs as SongDto[]),
         languages: p.languages as string[],
         interests: p.interests as string[],
         countryCode: p.country_code as string,
@@ -92,7 +97,7 @@ export async function loadMe(db: Queryable, config: Config, userId: string): Pro
     typingIndicators: (ps?.typing_indicators as boolean | undefined) ?? true,
     showActiveStatus: (ps?.show_active_status as boolean | undefined) ?? true,
     showAsMutual: ((ps?.mutuals_visibility as string | undefined) ?? 'connections') === 'connections',
-    voiceMessages: (ps?.voice_messages as boolean | undefined) ?? true,
+    voiceMessages: (ps?.voice_messages as VoiceSetting | undefined) ?? 'on',
   };
 
   const emailVerified = r.email_verified_at !== null;

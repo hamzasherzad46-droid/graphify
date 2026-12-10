@@ -11,6 +11,8 @@ import {
   type MessageDto,
   type MessagesPageDto,
   type Reaction,
+  type VoiceSetting,
+  VOICE_FIRST_MIN_MS,
 } from '@undo/shared';
 import type { AppDeps } from '../context';
 import { withTransaction, type Queryable } from '../db';
@@ -142,6 +144,35 @@ export async function membershipOf(db: Queryable, userId: string, conversationId
   return r ? { conversationId, otherId: r.other_id, receipts: r.receipts, typing: r.typing } : null;
 }
 
+export interface Recipient {
+  status: string;
+  voice: VoiceSetting;
+  /** They have sent at least one message in this conversation. */
+  replied: boolean;
+}
+
+/** What the sender needs to know about the other person before sending them something. */
+export async function recipientOf(db: Queryable, otherId: string, conversationId: string): Promise<Recipient | null> {
+  const { rows } = await db.query<Recipient>(
+    `select u.status, coalesce(ps.voice_messages, 'on') as voice,
+            exists (select 1 from messages where conversation_id = $2 and sender_id = $1) as replied
+       from users u left join privacy_settings ps on ps.user_id = u.id
+      where u.id = $1`,
+    [otherId, conversationId],
+  );
+  return rows[0] ?? null;
+}
+
+/**
+ * Voice First: they want a new match to say hi with a voice note, and they haven't written back
+ * yet. Until they do, only voice notes of 5 to 60 seconds can be sent to them.
+ */
+export function voiceFirstApplies(r: Recipient): boolean {
+  return r.voice === 'voice_first' && !r.replied;
+}
+
+export const VOICE_FIRST_MESSAGE = 'They use Voice First: say hi with a voice note of 5 to 60 seconds. Text unlocks when they reply.';
+
 export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
   const { pool, config, limiter, pubsub, storage } = deps;
   const sign = signerFor(config);
@@ -223,11 +254,14 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
         );
         otherLastRead = r.rows[0]?.id ?? null;
       }
-      const voice = await pool.query<{ on: boolean }>(
-        `select coalesce((select voice_messages from privacy_settings where user_id = $1), true) as on`,
-        [membership.otherId],
-      );
-      return { messages: page, otherLastReadMessageId: otherLastRead, hasMore, otherAcceptsVoice: voice.rows[0]!.on };
+      const other = await recipientOf(pool, membership.otherId, req.params.id);
+      return {
+        messages: page,
+        otherLastReadMessageId: otherLastRead,
+        hasMore,
+        otherAcceptsVoice: other ? other.voice !== 'off' : false,
+        voiceFirst: other ? voiceFirstApplies(other) : false,
+      };
     },
   );
 
@@ -241,9 +275,21 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
       const membership = await requireMembership(auth.userId, req.params.id);
       const input = parse(SendMessageInput, req.body);
 
-      const other = await pool.query<{ status: string }>(`select status from users where id = $1`, [membership.otherId]);
-      if (other.rows[0]?.status !== 'active') {
+      const other = await recipientOf(pool, membership.otherId, req.params.id);
+      if (other?.status !== 'active') {
         throw forbidden('recipient_unavailable', 'This person cannot receive messages right now.');
+      }
+      if (voiceFirstApplies(other)) {
+        // A retry of a message that arrived before they turned Voice First on still gets its answer.
+        const sent = await pool.query<MessageRow>(
+          `select ${MESSAGE_COLUMNS} from messages m where m.conversation_id = $1 and m.sender_id = $2 and m.client_id = $3`,
+          [req.params.id, auth.userId, input.clientId],
+        );
+        if (sent.rows[0]) {
+          reply.code(200);
+          return toMessageDto(sent.rows[0], auth.userId, sign);
+        }
+        throw conflict('voice_first', VOICE_FIRST_MESSAGE);
       }
 
       const inserted = await pool.query<MessageRow>(
@@ -304,16 +350,12 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
         return toMessageDto(existing.rows[0], auth.userId, sign);
       }
 
-      const other = await pool.query<{ status: string; replied: boolean }>(
-        `select status, exists (select 1 from messages where conversation_id = $2 and sender_id = $1) as replied
-           from users where id = $1`,
-        [membership.otherId, req.params.id],
-      );
-      if (other.rows[0]?.status !== 'active') {
+      const other = await recipientOf(pool, membership.otherId, req.params.id);
+      if (other?.status !== 'active') {
         throw forbidden('recipient_unavailable', 'This person cannot receive messages right now.');
       }
       // Nobody gets a photo from someone they have never written to.
-      if (!other.rows[0].replied) {
+      if (!other.replied) {
         throw conflict('photos_after_reply', 'You can send photos once they’ve replied to you.');
       }
 
@@ -408,19 +450,15 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
         return toMessageDto(existing, auth.userId, sign);
       }
 
-      const other = await pool.query<{ status: string; replied: boolean; accepts: boolean }>(
-        `select u.status,
-                exists (select 1 from messages where conversation_id = $2 and sender_id = $1) as replied,
-                coalesce(ps.voice_messages, true) as accepts
-           from users u left join privacy_settings ps on ps.user_id = u.id
-          where u.id = $1`,
-        [membership.otherId, req.params.id],
-      );
-      const o = other.rows[0];
+      const o = await recipientOf(pool, membership.otherId, req.params.id);
       if (o?.status !== 'active') throw forbidden('recipient_unavailable', 'This person cannot receive messages right now.');
-      if (!o.accepts) throw forbidden('voice_off', 'They’ve turned off voice messages.');
-      // Nobody gets a voice message from someone they have never written to.
-      if (!o.replied) throw conflict('voice_after_reply', 'You can send voice messages once they’ve replied to you.');
+      if (o.voice === 'off') throw forbidden('voice_off', 'They’ve turned off voice messages.');
+      // Nobody gets a voice message from someone they have never written to, unless they asked
+      // for one first (Voice First).
+      const opener = voiceFirstApplies(o);
+      if (!o.replied && !opener) {
+        throw conflict('voice_after_reply', 'You can send voice messages once they’ve replied to you.');
+      }
 
       if (!req.isMultipart()) throw new HttpError(415, 'multipart_required', 'Upload the recording as multipart form data.');
       const file = await req.file({ limits: { fileSize: MAX_VOICE_UPLOAD_BYTES, files: 1, fields: 0 } });
@@ -432,6 +470,9 @@ export function registerMessagingRoutes(app: FastifyInstance, deps: AppDeps, gua
         throw new HttpError(413, 'voice_too_large', 'That recording is too large.');
       }
       const voice = processVoice(buffer);
+      if (opener && voice.durationMs < VOICE_FIRST_MIN_MS) {
+        throw new HttpError(400, 'voice_first_too_short', 'They use Voice First: your voice note needs to be at least 5 seconds long.');
+      }
       const storageKey = `chat/${req.params.id}/${randomUUID()}.wav`;
       await storage.put(storageKey, voice.wav);
 

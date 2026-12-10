@@ -12,6 +12,7 @@ import {
 import { mediaUrl } from '../lib/config';
 import { Chip, ChipRow, Text } from '../ui/components';
 import { Icon } from '../ui/icons';
+import { SongRow } from './soundtrack/SongRow';
 import { radii, spacing, useColors } from '../ui/theme';
 
 const languageNames = new Map(LANGUAGES.map((l) => [l.code, l.name]));
@@ -83,6 +84,14 @@ export function PersonCard({ person }: { person: PersonCardDto | DiscoveryCardDt
         <Text variant="secondary" muted>
           {person.intents.map((tag) => INTENT_TAG_LABELS[tag]).join(' · ')}
         </Text>
+        {person.voiceFirst ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }} testID="card-voice-first">
+            <Icon name="mic" size={16} color={c.textSecondary} />
+            <Text variant="secondary" muted>
+              Voice First: say hi with a voice note
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {reasons.length ? (
@@ -113,6 +122,34 @@ export function PersonCard({ person }: { person: PersonCardDto | DiscoveryCardDt
         </View>
       ))}
 
+      {person.soundtrack.length ? (
+        <View style={{ gap: spacing.sm }} testID="card-soundtrack">
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+            <Text variant="overline" muted>
+              Soundtrack
+            </Text>
+            {person.musicMatch ? (
+              <View
+                style={{ backgroundColor: c.highlight, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 }}
+                testID="card-music-match"
+              >
+                <Text variant="caption" color={c.onHighlight}>
+                  Music match {person.musicMatch.percent}%
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          {musicReasons(person.musicMatch).map((line) => (
+            <Text key={line} variant="secondary" muted>
+              {line}
+            </Text>
+          ))}
+          {person.soundtrack.map((song) => (
+            <SongRow key={song.trackId} song={song} testID={`card-song-${song.trackId}`} />
+          ))}
+        </View>
+      ) : null}
+
       <View style={{ gap: spacing.xs }}>
         <Text variant="overline" muted>
           Interests
@@ -132,4 +169,16 @@ export function PersonCard({ person }: { person: PersonCardDto | DiscoveryCardDt
       </View>
     </View>
   );
+}
+
+/** Plain words for what the music match found, at most two lines. */
+function musicReasons(m: PersonCardDto['musicMatch']): string[] {
+  if (!m) return [];
+  const list = (xs: string[]) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, 2).join(', ')} and ${xs.length - 2} more`);
+  const out: string[] = [];
+  if (m.sharedSongs.length) out.push(`You both picked ${list(m.sharedSongs.map((t) => `“${t}”`))}`);
+  if (m.sharedArtists.length) out.push(`You both like ${list(m.sharedArtists)}`);
+  if (out.length < 2 && m.sharedGenres.length) out.push(`You both like ${list(m.sharedGenres)} music`);
+  if (!out.length) out.push('No songs, artists or genres in common yet');
+  return out.slice(0, 2);
 }

@@ -31,7 +31,18 @@ Phase 1 of the backend is implemented and tested end to end against PostgreSQL a
 - **Profiles**: name, bio (no links), gender, intent tags (any of Relationship, Casual, Friends),
   up to three prompts from a fixed list with short answers (no links), languages, interests,
   country and town, optional location snapped to a ~1 km grid, visibility toggle, privacy settings
-  (distance, read receipts, typing, active status).
+  (distance, read receipts, typing, active status, voice messages Off / On / Voice First).
+- **Soundtrack**: Profile → Soundtrack adds up to six songs found with Apple's iTunes Search API.
+  The app searches Apple directly (never through UNDO's server, because Apple limits searches per
+  address, about 20 a minute), waits until typing pauses, remembers each search for a day, and
+  keeps itself to 15 searches a minute. The server stores only Apple's ids, the names and three
+  links (cover art, Apple's 30-second preview clip, the Apple Music page) and refuses any link that
+  isn't Apple's, so nobody can attach their own audio. On a profile card each song plays 10 seconds
+  of Apple's preview (one sound at a time in the whole app) and has a **Listen on Apple Music** link.
+  When both people have songs, the card shows a **music match**: each song scores 1 for the same
+  song, 0.6 for the same artist and 0.25 for the same genre, each list is averaged against the
+  other, and the two averages are averaged (so it reads the same both ways), with the reason in
+  words ("You both picked …").
 - **Photos**: up to six; decoded and re-encoded so EXIF and GPS data are removed; duplicates and tiny
   images refused; served only through signed, expiring links; manual moderation queue.
 - **Discovery**: two modes. *Compatibility* ranks people by shared interests, languages, intent tags,
@@ -107,11 +118,17 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   with "Tap to view", and open full screen with a Report button. With the message box empty, the
   microphone button records a voice message (tap to start, then send or delete; up to a minute),
   which plays with a waveform. Like photos, it can only be sent once the other person has written,
-  and anyone can turn voice messages off in Privacy. The server rewrites every recording as plain
+  and anyone can turn voice messages off in Privacy. **Voice First** (Privacy → Voice messages →
+  Voice First) turns that round for the person who chooses it: a new match can *only* send them a
+  voice note of 5 to 60 seconds until they reply, and text, photos and plans unlock for the match
+  the moment they do. Their card says "Voice First: say hi with a voice note", and the chat shows a
+  voice-note button instead of the text box, with the reason. Off, On and Voice First are one
+  setting, so they can't contradict each other. The server rewrites every recording as plain
   16 kHz mono WAV from its samples alone, so nothing else in the upload is kept, and serves it
   with byte ranges for Safari. Voice messages are delivered straight away like text (not held for
   review); a report keeps a copy for the moderator, and they're deleted when the match ends.
-  There are no transcripts yet (that needs a speech-to-text provider).
+  There are no transcripts yet. When they're added, they'll use the phone's own speech
+  recognition (no paid service, nothing sent to another company by UNDO).
 - **Plans (Planner Lite)**: in a chat, the menu → **Plan something** starts a plan with that
   match. Either of you suggests ideas (what, optionally where, and a day and time; links aren't
   allowed) and votes yes or no; once you've both said yes to one, either of you can confirm it.

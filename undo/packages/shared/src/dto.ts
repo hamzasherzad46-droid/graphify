@@ -1,6 +1,7 @@
 import type { InterestCategory } from './interests';
-import type { CompanionTone, DiscoveryMode, Gender, IntentTag, Reaction, ReportCategory } from './schemas';
+import type { CompanionTone, DiscoveryMode, Gender, IntentTag, Reaction, ReportCategory, VoiceSetting } from './schemas';
 import type { EthnicGroup, SkinTone } from './sensitive';
+import type { MusicMatch, SongDto } from './soundtrack';
 
 // Response shapes returned by the API. Kept as plain TypeScript types: the server builds them,
 // the client consumes them, and tests assert on them.
@@ -64,6 +65,8 @@ export interface ProfileDto {
   intents: IntentTag[];
   /** Up to three, in the order chosen. */
   prompts: ProfilePromptDto[];
+  /** Up to six songs, in the order chosen. */
+  soundtrack: SongDto[];
   languages: string[];
   interests: string[];
   countryCode: string;
@@ -88,8 +91,8 @@ export interface PrivacyDto {
   showActiveStatus: boolean;
   /** Whether your connections can see you as a shared connection (and meet people through you). */
   showAsMutual: boolean;
-  /** Whether matches can send you voice messages. */
-  voiceMessages: boolean;
+  /** Who can send you voice notes, and whether a new match must open with one (Voice First). */
+  voiceMessages: VoiceSetting;
 }
 
 export interface MeDto {
@@ -139,6 +142,12 @@ export interface PersonCardDto {
   /** Coarse activity hint; null when the person hides active status. */
   activeRecently: boolean | null;
   photos: PublicPhotoDto[];
+  /** They use Voice First: a new match says hi to them with a voice note. */
+  voiceFirst: boolean;
+  /** Up to six songs, in the order they chose. */
+  soundtrack: SongDto[];
+  /** How close their soundtrack is to yours; null unless you both have at least one song. */
+  musicMatch: MusicMatch | null;
 }
 
 export interface DiscoveryCardDto extends PersonCardDto {
@@ -328,6 +337,11 @@ export interface MessagesPageDto {
   hasMore: boolean;
   /** Whether the other person accepts voice messages (their privacy setting). */
   otherAcceptsVoice: boolean;
+  /**
+   * The other person uses Voice First and hasn't written to you yet: until they reply you can only
+   * send them voice notes of 5 to 60 seconds (no text, photos or plans).
+   */
+  voiceFirst: boolean;
 }
 
 export interface BlockedUserDto {
@@ -450,6 +464,8 @@ export interface ReportDetailDto extends ReportSummaryDto {
     bio: string | null;
     /** Their prompt answers when the report was made (empty for reports made before prompts existed). */
     prompts: Array<{ question: string; answer: string }>;
+    /** Their soundtrack when the report was made, as "Title by Artist" (empty before soundtracks existed). */
+    songs: string[];
     city: string | null;
     photos: Array<{ url: string }>;
   };
@@ -561,6 +577,8 @@ export interface AdminUserDetailDto extends AdminUserSummaryDto {
     displayName: string;
     bio: string;
     prompts: Array<{ question: string; answer: string }>;
+    /** "Title by Artist", in order. */
+    songs: string[];
     city: string;
     photos: Array<{ url: string; status: 'pending' | 'approved' | 'rejected' }>;
   } | null;

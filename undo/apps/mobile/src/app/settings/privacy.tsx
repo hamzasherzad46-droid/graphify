@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import type { MeDto, PrivacyDto, SensitiveDto } from '@undo/shared';
+import { View } from 'react-native';
+import { VOICE_SETTINGS, VOICE_SETTING_LABELS, type MeDto, type PrivacyDto, type SensitiveDto, type VoiceSetting } from '@undo/shared';
 import { errorMessage, get, patch, put } from '../../lib/api';
 import { useMe, useSession } from '../../lib/session';
-import { Header, ListRow, Notice, Screen, Section, Text, ToggleRow } from '../../ui/components';
+import { Header, ListRow, Notice, Screen, Section, Segmented, Text, ToggleRow } from '../../ui/components';
 import { goBack } from '../../features/navigation';
 import { spacing } from '../../ui/theme';
 
@@ -94,13 +95,22 @@ export default function Privacy() {
           onChange={(v) => update({ typingIndicators: v })}
           disabled={busy}
         />
-        <ToggleRow
-          label="Voice messages"
-          description="Lets your matches send you voice messages (after you’ve written to them). When this is off, they can’t record one for you."
-          value={me.privacy.voiceMessages}
-          onChange={(v) => update({ voiceMessages: v })}
-          disabled={busy}
-        />
+        <View style={{ gap: spacing.sm, paddingVertical: spacing.sm }}>
+          <Text variant="title">Voice messages</Text>
+          <Segmented
+            label="Voice messages"
+            options={VOICE_SETTINGS.map((v) => ({ value: v, label: VOICE_SETTING_LABELS[v] }))}
+            value={me.privacy.voiceMessages}
+            onChange={(v) => {
+              if (v !== me.privacy.voiceMessages) void update({ voiceMessages: v });
+            }}
+            disabled={busy}
+            testID="voice-setting"
+          />
+          <Text variant="secondary" muted testID="voice-setting-detail">
+            {VOICE_DETAILS[me.privacy.voiceMessages]}
+          </Text>
+        </View>
       </Section>
       {showSensitive ? (
         <Section title="Sensitive details">
@@ -115,3 +125,10 @@ export default function Privacy() {
     </Screen>
   );
 }
+
+const VOICE_DETAILS: Record<VoiceSetting, string> = {
+  off: 'Nobody can send you voice messages.',
+  on: 'Your matches can send you voice messages once you’ve written to them.',
+  voice_first:
+    'A new match can only say hi with a voice note of 5 to 60 seconds. Text, photos and plans unlock for them once you reply. Your profile shows that you use Voice First.',
+};

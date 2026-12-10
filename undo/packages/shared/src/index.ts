@@ -6,4 +6,5 @@ export * from './geo-data';
 export * from './interests';
 export * from './schemas';
 export * from './sensitive';
+export * from './soundtrack';
 export * from './tokens';

@@ -41,9 +41,10 @@ erDiagram
 | `age_checks` | Age assurance attempts and outcomes | Outcome only — no images, no document data |
 | `profiles` | Public profile | Display name, bio, gender, `intents` (one or more of relationship / casual / friends, migration 0015), languages, interests (catalogue slugs), country, city, **snapped** coordinates, visibility |
 | `profile_prompts` | Prompt answers on a profile | Up to 3 per profile (`position` 0–2); `prompt_id` from the fixed list in `packages/shared` (`PROFILE_PROMPTS`, which only grows); answer 1–200 characters, no links (checked by the API); copied into report evidence |
+| `profile_songs` | Soundtrack on a profile (migration 0018) | Up to 6 per profile (`position` 0–5); Apple's `track_id` and `artist_id`, title, artist, album, genre, and three https links (cover art, Apple's preview clip, Apple Music page) that the API checks are Apple's; no audio stored; one row per song per profile; copied into report evidence as "Title by Artist" |
 | `photos` | Profile photos | Re-encoded, metadata-free; `moderation_status` (`pending` / `approved` / `rejected`); only `approved` photos are shown to others; max 6 |
 | `discovery_preferences` | Who the user wants to see | Genders sought, age range (18+), max distance |
-| `privacy_settings` | Privacy controls | Show distance, read receipts, typing indicators, active status |
+| `privacy_settings` | Privacy controls | Show distance, read receipts, typing indicators, active status, mutuals visibility, `voice_messages` (`off` / `on` / `voice_first`, migration 0017 turned the old true/false into on/off) |
 | `swipes` | Likes, passes and unmatches | One row per (actor, target); passes expire from discovery after 30 days; `unmatched` never expires |
 | `matches` | Mutual likes | Stored as an ordered pair (`user_low < user_high`) so a pair can only match once |
 | `conversations`, `conversation_members` | One conversation per match | `last_read_message_id` per member drives unread counts and read receipts |
@@ -161,7 +162,8 @@ create table live_sessions (
 -- message_id and the approve_chat_photo / reject_chat_photo actions. Voice (migration 0008):
 -- messages.kind 'voice' with an empty body and message_voice(message_id, conversation_id,
 -- sender_id, storage_key, duration_ms, peaks smallint[], sha256), with the same deletion trigger;
--- privacy_settings.voice_messages lets a member turn them off. The general table below is still
+-- privacy_settings.voice_messages lets a member turn them off (since 0017: 'off', 'on' or
+-- 'voice_first', where a new match can only send a 5–60 s voice note until the member replies). The general table below is still
 -- the plan for video, and for perceptual hashes once a hash-matching vendor exists.
 create table media (
   id                uuid primary key default gen_random_uuid(),

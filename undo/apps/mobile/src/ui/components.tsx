@@ -327,16 +327,33 @@ export function Segmented<T extends string>({
   options,
   value,
   onChange,
+  disabled,
+  label,
+  testID,
 }: {
   options: Array<{ value: T; label: string }>;
   value: T;
   onChange: (v: T) => void;
+  disabled?: boolean;
+  /** What the choice is about, read out with the options. */
+  label?: string;
+  /** Each option gets `${testID}-${value}`. */
+  testID?: string;
 }) {
   const c = useColors();
   return (
     <View
       accessibilityRole="tablist"
-      style={{ flexDirection: 'row', backgroundColor: c.surface, borderRadius: radii.pill, padding: 4, borderWidth: 1, borderColor: c.border }}
+      accessibilityLabel={label}
+      style={{
+        flexDirection: 'row',
+        backgroundColor: c.surface,
+        borderRadius: radii.pill,
+        padding: 4,
+        borderWidth: 1,
+        borderColor: c.border,
+        opacity: disabled ? 0.6 : 1,
+      }}
     >
       {options.map((o) => {
         const active = o.value === value;
@@ -346,7 +363,10 @@ export function Segmented<T extends string>({
             accessibilityRole="tab"
             aria-selected={active}
             accessibilityLabel={o.label}
+            accessibilityState={{ selected: active, disabled: !!disabled }}
+            disabled={disabled}
             onPress={() => onChange(o.value)}
+            testID={testID ? `${testID}-${o.value}` : undefined}
             style={{
               flex: 1,
               minHeight: 40,

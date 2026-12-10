@@ -181,7 +181,7 @@ describe('profile', () => {
       typingIndicators: true,
       showActiveStatus: true,
       showAsMutual: true,
-      voiceMessages: true,
+      voiceMessages: 'on',
     });
   });
 });

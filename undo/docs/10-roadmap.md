@@ -64,7 +64,7 @@ Built in five phases, each stopped for review before the next.
 | Phase | Content | Status |
 | --- | --- | --- |
 | D1 Core | Age check with Stripe Identity (photo ID matched to a live selfie; under-18 IDs close the account and the app says why); intent tags Relationship, Casual and Friends (any of them; people are shown to each other only when they share one; migration 0015 carried over everyone's old choice); up to three profile prompts from a fixed list; tabs Discover (People, Wheel, Mutuals), Matches and Profile; dark by default with an Appearance setting; Report and Block under every profile card. Discovery, likes, matching, chat (text, voice, photos), unmatch, the moderation console, rounded distance only and rate limits were already built | **Built** (checked in a browser at phone size against a stand-in for Stripe's page). The test copy keeps the development age check until a restricted Stripe key is added |
-| D2 | Voice First (first message a 5–60 s voice note, text after a reply, waveform, optional transcript) and Soundtrack (up to 6 songs from iTunes Search or Deezer, 10-second official previews, music match %) | Next, after D1 is approved. A transcript needs a speech-to-text provider |
+| D2 | Voice First: one voice setting, Off / On / Voice First (migration 0017 kept everyone's old choice); with Voice First a new match can only send a 5–60 s voice note until the person replies, then text, photos and plans unlock; waveform as before; shown on their card. Soundtrack: up to 6 songs from Apple's iTunes Search API, searched from the app (cached for a day, 15 a minute), Apple-only links checked by the server, 10 seconds of Apple's preview, Listen on Apple Music, music match % with the reason | **Built** (checked in a browser at phone size with a test microphone and real iTunes searches and previews). Transcripts are left for later, to use the phone's own speech recognition. **Before launch**: check Apple's terms for the Search API, previews and Apple Music links (not checked from here) |
 | D3 | Profile Coach and Spark (AI, server-side only; Spark never reads chats) | Needs an Anthropic API key and the official package |
 | D4 | Matchmaker and Blind Date (verified members only, public venues, photos only when both reveal) | |
 | D5 | IRL (events from Skiddle and Ticketmaster, Plans with host approval) and Right Now (1–4 hours, verified only, both accept, expires) | Needs Skiddle and Ticketmaster keys |
@@ -75,11 +75,13 @@ voice messages are treated like text: delivered at once, with no automated or hu
 the recipient hears them. Reasons: there is no hash list for audio, an automated check needs a
 speech-to-text and classification vendor, and holding every voice note for a person to listen to
 would make the feature too slow to be useful and costly to staff. Mitigations in place: only after
-the other person has replied, a one-minute limit, rate limits (30 an hour, 150 a day), recipients
-can turn voice messages off, Report on the conversation keeps a copy for the moderator even after
-the block removes the original, and the files are deleted when the match ends. A speech-to-text
-vendor would add transcripts (an accessibility gap today for deaf and hard-of-hearing members) and
-automated screening.
+the other person has replied (except for people who chose Voice First, who ask matches to open
+with a voice note and so can receive one before they've written; that opener is 5 to 60 seconds),
+a one-minute limit, rate limits (30 an hour, 150 a day), recipients can turn voice messages off,
+Report on the conversation keeps a copy for the moderator even after the block removes the
+original, and the files are deleted when the match ends. Transcripts are planned with the phone's
+own speech recognition (an accessibility gap today for deaf and hard-of-hearing members); automated
+screening would still need a vendor.
 
 **Risk note, image messages (record in the illegal content risk assessment).** The planned pipeline
 is automated scan, hash matching (CSAM and intimate image abuse) and then a human queue

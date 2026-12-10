@@ -35,8 +35,8 @@ confirmation, and the server refuses to start in production with it enabled.
 
 ## J3. Profile setup (P1)
 
-1. Name (as shown), gender, what you're here for (dating / friendship / both), relationship goal
-   (if dating).
+1. Name (as shown), gender, what you're here for (any of Relationship, Casual and Friends), and up
+   to three prompts from a fixed list with short answers (optional).
 2. Photos: at least one, up to six. Each is uploaded, re-encoded and queued for moderation; the user
    sees "In review" until approved.
 3. Bio (500 characters), interests (pick 3–10 from the catalogue), languages, country and city.
@@ -65,10 +65,28 @@ pending moderation (not shown to others).
 2. Conversation: messages appear in real time; typing indicator and read receipts if both users have
    them on; long-press to react; message failed → tap to retry (idempotent).
 3. Menu: view profile, unmatch, block, report.
+3a. Voice First: someone who chose **Privacy → Voice messages → Voice First** can only be sent a
+   voice note of 5 to 60 seconds by a new match. The match sees "Kim uses Voice First" and a
+   **Record a voice note** button instead of the text box; a note under 5 seconds is refused with
+   the reason; text, photos and plans unlock the moment Kim replies (no reload needed).
 4. Notifications (built for the web app): **Profile → Notifications → Turn on notifications** → the
    browser asks → **Send a test notification**. New messages then arrive as "You have a new
    message" (or the name and text, if **Show names and messages** is on) while UNDO isn't on screen;
    tapping one opens the chat.
+
+## J5b. Soundtrack (Dating section, phase 2)
+
+1. **Profile → Soundtrack** → type a song or artist. The app asks Apple's iTunes Search API
+   directly once typing pauses; repeated searches come from the app's memory for a day.
+2. Each result has its cover art; tapping it plays 10 seconds of Apple's preview (tap again to
+   stop). **Listen on Apple Music** opens the song in Apple Music.
+3. **+** adds a song (up to six); **Move up** and the bin reorder and remove; **Save soundtrack**.
+   Leaving with unsaved changes asks first.
+4. Other people see the songs on your card with a **Music match** when they have songs too, and
+   a line saying why ("You both picked …", "You both like …").
+
+Edge cases: Apple busy or offline (the app says so and nothing is saved); a preview that won't
+play (the row says so); 15 searches in a minute (the app asks to wait a few seconds).
 
 ## J6. Block, report, unmatch (P1)
 

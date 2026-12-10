@@ -1,8 +1,18 @@
-import { ageOn, displayDistanceKm, sortIntents, type Gender, type IntentTag, type PersonCardDto } from '@undo/shared';
+import {
+  ageOn,
+  displayDistanceKm,
+  musicMatch,
+  sortIntents,
+  type Gender,
+  type IntentTag,
+  type PersonCardDto,
+  type SongDto,
+} from '@undo/shared';
 import type { Queryable } from './db';
 import { signMediaUrl } from './media/signing';
 import type { Config } from './config';
 import { promptsJson, toPromptDtos } from './profiles/prompts';
+import { songsJson, toSongDtos } from './profiles/soundtrack';
 
 interface PersonRow {
   user_id: string;
@@ -21,6 +31,9 @@ interface PersonRow {
   show_active: boolean;
   photos: Array<{ id: string; key: string; thumb: string }>;
   prompts: Array<{ promptId: string; answer: string }>;
+  voice_first: boolean;
+  songs: SongDto[];
+  viewer_songs: SongDto[];
 }
 
 const ACTIVE_RECENTLY_MS = 24 * 60 * 60 * 1000;
@@ -41,7 +54,8 @@ export async function loadPersonCards(
     `with viewer as (
        select p.lat_snapped as lat, p.lng_snapped as lng,
               coalesce(ps.show_distance, true) as show_distance,
-              coalesce(ps.show_active_status, true) as show_active
+              coalesce(ps.show_active_status, true) as show_active,
+              ${songsJson('u.id')} as songs
          from users u
          left join profiles p on p.user_id = u.id
          left join privacy_settings ps on ps.user_id = u.id
@@ -64,7 +78,10 @@ export async function loadPersonCards(
                 from photos ph
                where ph.user_id = u.id and ph.moderation_status = 'approved'
             ), '[]'::json) as photos,
-            ${promptsJson('u.id')} as prompts
+            ${promptsJson('u.id')} as prompts,
+            coalesce(ps.voice_messages, 'on') = 'voice_first' as voice_first,
+            ${songsJson('u.id')} as songs,
+            viewer.songs as viewer_songs
        from viewer, users u
        join profiles p on p.user_id = u.id
        left join privacy_settings ps on ps.user_id = u.id
@@ -73,6 +90,7 @@ export async function loadPersonCards(
   );
   const now = Date.now();
   for (const r of rows) {
+    const songs = toSongDtos(r.songs);
     result.set(r.user_id, {
       userId: r.user_id,
       displayName: r.display_name,
@@ -92,6 +110,9 @@ export async function loadPersonCards(
         url: signMediaUrl(config.publicApiUrl, config.appSecret, ph.key),
         thumbUrl: signMediaUrl(config.publicApiUrl, config.appSecret, ph.thumb),
       })),
+      voiceFirst: r.voice_first,
+      soundtrack: songs,
+      musicMatch: r.user_id === viewerId ? null : musicMatch(toSongDtos(r.viewer_songs), songs),
     });
   }
   return result;

@@ -221,9 +221,9 @@ describe('voice messages', () => {
     const { a, b, conversationId } = await matchedPair();
     await say(b, conversationId, 'hi');
     expect((await page(a, conversationId)).otherAcceptsVoice).toBe(true);
-    const off = await t.app.inject({ method: 'PATCH', url: '/v1/me/privacy', headers: auth(b.token), payload: { voiceMessages: false } });
+    const off = await t.app.inject({ method: 'PATCH', url: '/v1/me/privacy', headers: auth(b.token), payload: { voiceMessages: 'off' } });
     expect(off.statusCode).toBe(200);
-    expect(json<MeDto>(off).privacy.voiceMessages).toBe(false);
+    expect(json<MeDto>(off).privacy.voiceMessages).toBe('off');
     expect((await page(a, conversationId)).otherAcceptsVoice).toBe(false);
     const res = await sendVoice(a, conversationId);
     expect(res.statusCode).toBe(403);
@@ -297,5 +297,119 @@ describe('voice messages', () => {
     const copy = await fetchMedia(detail.messages[1]!.audioUrl!);
     expect(copy.status).toBe(200);
     expect(copy.headers.get('content-type')).toBe('audio/wav');
+  });
+});
+
+const setVoice = (p: Person, voiceMessages: unknown) =>
+  t.app.inject({ method: 'PATCH', url: '/v1/me/privacy', headers: auth(p.token), payload: { voiceMessages } });
+
+const sendPhoto = (p: Person, conversationId: string) => {
+  const body = multipartBody('photo', 'photo.jpg', 'image/jpeg', Buffer.from('not checked: refused before the file is read'));
+  return t.app.inject({
+    method: 'POST',
+    url: `/v1/conversations/${conversationId}/images?clientId=${randomUUID()}`,
+    headers: { ...auth(p.token), ...body.headers },
+    payload: body.payload,
+  });
+};
+
+const startPlan = (p: Person, conversationId: string) =>
+  t.app.inject({ method: 'POST', url: `/v1/conversations/${conversationId}/plans`, headers: auth(p.token), payload: { title: 'Coffee' } });
+
+describe('Voice First', () => {
+  it('is one choice of three in the voice setting, and starts as On', async () => {
+    const { a } = await matchedPair();
+    const me = json<MeDto>(await t.app.inject({ method: 'GET', url: '/v1/me', headers: auth(a.token) }));
+    expect(me.privacy.voiceMessages).toBe('on');
+    const res = await setVoice(a, 'voice_first');
+    expect(res.statusCode).toBe(200);
+    expect(json<MeDto>(res).privacy.voiceMessages).toBe('voice_first');
+    // The old on/off switch values are no longer accepted.
+    expect((await setVoice(a, true)).statusCode).toBe(400);
+    expect((await setVoice(a, 'loud')).statusCode).toBe(400);
+  });
+
+  it('lets a new match send only a voice note of 5 to 60 seconds until they reply', async () => {
+    const { a, b, conversationId } = await matchedPair();
+    expect((await setVoice(b, 'voice_first')).statusCode).toBe(200);
+
+    const before = await page(a, conversationId);
+    expect(before.voiceFirst).toBe(true);
+    expect(before.otherAcceptsVoice).toBe(true);
+    // Their card says so, before and after matching.
+    const list = json<ConversationSummaryDto[]>(await t.app.inject({ method: 'GET', url: '/v1/conversations', headers: auth(a.token) }));
+    expect(list.find((c) => c.conversationId === conversationId)?.other.voiceFirst).toBe(true);
+    // The person using Voice First isn't held back themselves.
+    expect((await page(b, conversationId)).voiceFirst).toBe(false);
+
+    const text = await say(a, conversationId, 'Hi Ben');
+    expect(text.statusCode).toBe(409);
+    expect(json<ApiErrorBody>(text).error.code).toBe('voice_first');
+    expect(json<ApiErrorBody>((await sendPhoto(a, conversationId))).error.code).toBe('photos_after_reply');
+    const plan = await startPlan(a, conversationId);
+    expect(plan.statusCode).toBe(409);
+    expect(json<ApiErrorBody>(plan).error.code).toBe('voice_first');
+
+    const short = await sendVoice(a, conversationId, { data: makeWav({ seconds: 4.5 }) });
+    expect(short.statusCode).toBe(400);
+    expect(json<ApiErrorBody>(short).error.code).toBe('voice_first_too_short');
+    expect(await storedKeys(conversationId)).toHaveLength(0);
+
+    const opener = await sendVoice(a, conversationId, { data: makeWav({ seconds: 6 }) });
+    expect(opener.statusCode).toBe(201);
+    expect(json<MessageDto>(opener).voice?.durationMs).toBe(6000);
+    // Text stays locked until they write back.
+    expect((await say(a, conversationId, 'Did you get it?')).statusCode).toBe(409);
+    expect((await page(a, conversationId)).voiceFirst).toBe(true);
+
+    // They reply (text is fine for them), and everything unlocks for the sender.
+    expect((await say(b, conversationId, 'Loved your voice note')).statusCode).toBe(201);
+    expect((await page(a, conversationId)).voiceFirst).toBe(false);
+    expect((await say(a, conversationId, 'Great!')).statusCode).toBe(201);
+    expect((await sendVoice(a, conversationId, { data: makeWav({ seconds: 2 }) })).statusCode).toBe(201);
+    expect((await startPlan(a, conversationId)).statusCode).toBe(201);
+  });
+
+  it('works when both use it: the first voice note lets the other reply in text', async () => {
+    const { a, b, conversationId } = await matchedPair();
+    await setVoice(a, 'voice_first');
+    await setVoice(b, 'voice_first');
+    expect((await say(a, conversationId, 'hi')).statusCode).toBe(409);
+    expect((await say(b, conversationId, 'hi')).statusCode).toBe(409);
+    expect((await sendVoice(a, conversationId, { data: makeWav({ seconds: 5 }) })).statusCode).toBe(201);
+    expect((await say(b, conversationId, 'Hello!')).statusCode).toBe(201);
+    expect((await say(a, conversationId, 'Hello back')).statusCode).toBe(201);
+  });
+
+  it('answers a retry of a text sent before it was turned on', async () => {
+    const { a, b, conversationId } = await matchedPair();
+    const clientId = randomUUID();
+    const first = await t.app.inject({
+      method: 'POST',
+      url: `/v1/conversations/${conversationId}/messages`,
+      headers: auth(a.token),
+      payload: { clientId, body: 'Hi' },
+    });
+    expect(first.statusCode).toBe(201);
+    await setVoice(b, 'voice_first');
+    const retry = await t.app.inject({
+      method: 'POST',
+      url: `/v1/conversations/${conversationId}/messages`,
+      headers: auth(a.token),
+      payload: { clientId, body: 'Hi' },
+    });
+    expect(retry.statusCode).toBe(200);
+    expect(json<MessageDto>(retry).id).toBe(json<MessageDto>(first).id);
+    expect((await say(a, conversationId, 'Anyone there?')).statusCode).toBe(409);
+  });
+
+  it('turning voice notes off lifts it: text works again and voice notes are refused', async () => {
+    const { a, b, conversationId } = await matchedPair();
+    await setVoice(b, 'voice_first');
+    expect((await say(a, conversationId, 'hi')).statusCode).toBe(409);
+    await setVoice(b, 'off');
+    expect((await page(a, conversationId)).voiceFirst).toBe(false);
+    expect((await say(a, conversationId, 'hi')).statusCode).toBe(201);
+    expect(json<ApiErrorBody>(await sendVoice(a, conversationId, { data: makeWav({ seconds: 6 }) })).error.code).toBe('voice_off');
   });
 });

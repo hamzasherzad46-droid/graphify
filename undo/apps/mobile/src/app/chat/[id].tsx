@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { REACTIONS, type ConversationSummaryDto, type MessageDto, type MessagesPageDto, type PlanDto, type Reaction } from '@undo/shared';
+import { REACTIONS, VOICE_FIRST_MIN_MS, type ConversationSummaryDto, type MessageDto, type MessagesPageDto, type PlanDto, type Reaction } from '@undo/shared';
 import { ApiError, del, errorMessage, get, post, put } from '../../lib/api';
 import { applyPlan, keys, removeMessage, setReaction, upsertMessage } from '../../lib/cache';
 import { mediaUrl } from '../../lib/config';
@@ -125,7 +125,16 @@ export default function Chat() {
       const saved = await post<MessageDto>(`/v1/conversations/${id}/messages`, { clientId, body });
       upsertMessage(qc, saved);
       void qc.invalidateQueries({ queryKey: keys.conversations });
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'voice_first') {
+        // They turned on Voice First since this chat was loaded: give the words back, and switch
+        // to the voice-note composer.
+        removeMessage(qc, id, `pending-${clientId}`);
+        setDraft((d) => d || body);
+        setPhotoNotice(err.message);
+        void qc.invalidateQueries({ queryKey: keys.messages(id) });
+        return;
+      }
       setFailed((f) => new Set(f).add(clientId));
     }
   }
@@ -172,6 +181,10 @@ export default function Chat() {
         uploads.current.delete(clientId);
         removeMessage(qc, id, `pending-${clientId}`);
         setPhotoNotice(errorMessage(err));
+        // Their voice setting may have changed since the chat was loaded.
+        if (['voice_off', 'voice_after_reply', 'photos_after_reply'].includes(err.code)) {
+          void qc.invalidateQueries({ queryKey: keys.messages(id) });
+        }
       } else {
         setFailed((f) => new Set(f).add(clientId));
       }
@@ -215,12 +228,17 @@ export default function Chat() {
   }
 
   const otherAcceptsVoice = messages.data?.pages[0]?.otherAcceptsVoice ?? true;
+  // Voice First: until they write back, the only thing that can be sent to them is a voice note
+  // of 5 to 60 seconds. Their reply arriving here unlocks the rest straight away.
+  const otherId = summary?.other.userId;
+  const voiceFirst =
+    !!messages.data?.pages[0]?.voiceFirst && !list.some((m) => m.senderId === otherId) && !!capabilities?.features.voiceMessages;
 
   async function startVoice() {
     setPhotoNotice(null);
     // The server has the final say; this saves recording something that cannot be sent.
     const theyWrote = list.some((m) => m.senderId === other?.userId) || messages.hasNextPage;
-    if (!theyWrote) {
+    if (!theyWrote && !voiceFirst) {
       setPhotoNotice(`You can send voice messages once ${other?.displayName ?? 'they'} has replied to you.`);
       return;
     }
@@ -240,6 +258,10 @@ export default function Chat() {
     if (!clip) return;
     if (clip.durationMs < MIN_VOICE_MS) {
       setPhotoNotice('That was too short to send.');
+      return;
+    }
+    if (voiceFirst && clip.durationMs < VOICE_FIRST_MIN_MS) {
+      setPhotoNotice(`${other?.displayName ?? 'They'} uses Voice First, so your voice note needs to be at least 5 seconds long. Try a slightly longer one.`);
       return;
     }
     const clientId = uuidv4();
@@ -410,8 +432,12 @@ export default function Chat() {
                     You matched with {other?.displayName ?? 'someone new'}
                   </Text>
                   <Text muted style={{ textAlign: 'center' }}>
-                    {other?.interests.length ? 'Ask about something on their profile.' : 'Say hello.'} Keep personal details private until
-                    you trust someone, and meet in public places.
+                    {voiceFirst
+                      ? `${other?.displayName ?? 'They'} uses Voice First: say hi with a voice note.`
+                      : other?.interests.length
+                        ? 'Ask about something on their profile.'
+                        : 'Say hello.'}{' '}
+                    Keep personal details private until you trust someone, and meet in public places.
                   </Text>
                 </View>
               }
@@ -490,10 +516,25 @@ export default function Chat() {
                   {clock(Math.floor(recorder.elapsedMs / 1000) * 1000)}
                 </Text>
                 <Text variant="secondary" muted style={{ flex: 1 }} numberOfLines={1}>
-                  {recorder.state === 'ready' ? 'Limit reached' : 'Recording… up to 1:00'}
+                  {recorder.state === 'ready'
+                    ? 'Limit reached'
+                    : voiceFirst && recorder.elapsedMs < VOICE_FIRST_MIN_MS
+                      ? 'Recording… at least 0:05'
+                      : 'Recording… up to 1:00'}
                 </Text>
               </View>
               <IconButton icon="send" label="Send voice message" tone="primary" onPress={() => void sendVoice()} testID="voice-send" />
+            </View>
+          ) : !gone && summary && voiceFirst ? (
+            <View
+              style={{ gap: spacing.sm, padding: spacing.sm, borderTopWidth: 1, borderTopColor: c.border }}
+              testID="voice-first-composer"
+            >
+              <Text variant="secondary" muted>
+                {other?.displayName ?? 'They'} uses Voice First. Say hi with a voice note of 5 to 60 seconds. Text, photos and plans
+                unlock when {other?.displayName ?? 'they'} replies.
+              </Text>
+              <Button label="Record a voice note" icon="mic" onPress={() => void startVoice()} testID="record-voice" />
             </View>
           ) : !gone && summary ? (
             <View
@@ -552,7 +593,7 @@ export default function Chat() {
 
       <Sheet visible={menu} onClose={() => setMenu(false)} title={other?.displayName}>
         <ListRow icon="user" label="View profile" onPress={() => { setMenu(false); setProfileOpen(true); }} />
-        {planner && !gone ? (
+        {planner && !gone && (plan || !voiceFirst) ? (
           plan ? (
             <ListRow icon="calendar" label="Open your plan" detail={plan.title} onPress={() => { setMenu(false); openPlan(plan.id); }} />
           ) : (

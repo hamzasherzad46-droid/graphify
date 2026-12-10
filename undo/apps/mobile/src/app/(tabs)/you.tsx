@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
-import { GENDER_LABELS, INTENT_TAG_LABELS, type PremiumStateDto } from '@undo/shared';
+import { GENDER_LABELS, INTENT_TAG_LABELS, MAX_SOUNDTRACK_SONGS, type PremiumStateDto } from '@undo/shared';
 import { get } from '../../lib/api';
 import { keys } from '../../lib/cache';
 import { mediaUrl } from '../../lib/config';
@@ -69,6 +69,12 @@ export default function You() {
       <Section title="Profile">
         <ListRow icon="user" label="Edit profile" detail="Name, bio, tags, prompts, interests, place" onPress={() => router.push('/settings/profile')} />
         <ListRow icon="plus" label="Photos" detail={`${me.photos.length} of 6`} onPress={() => router.push('/settings/photos')} />
+        <ListRow
+          icon="music"
+          label="Soundtrack"
+          detail={`${me.profile?.soundtrack.length ?? 0} of ${MAX_SOUNDTRACK_SONGS} songs`}
+          onPress={() => router.push('/settings/soundtrack')}
+        />
         <ListRow icon="compass" label="Discovery preferences" detail="Who you see and how far" onPress={() => router.push('/settings/preferences')} />
         <ListRow
           icon="info"

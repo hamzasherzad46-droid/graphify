@@ -67,20 +67,19 @@ export default function TabsLayout() {
           sceneStyle: { backgroundColor: c.background },
         }}
       >
-        <Tabs.Screen name="discover" options={{ title: 'Discover', tabBarIcon: icon('compass'), href: capabilities?.features.discovery === false ? null : undefined }} />
-        <Tabs.Screen name="wheel" options={{ title: 'Wheel', tabBarIcon: icon('wheel'), href: capabilities?.features.wheel ? undefined : null }} />
+        {/* Discover holds People, the Wheel and Mutuals, switched at the top (see DiscoverSwitch). */}
         <Tabs.Screen
-          name="mutuals"
+          name="discover"
           options={{
-            title: 'Mutuals',
-            tabBarIcon: icon('people'),
-            href: mutualsOn ? undefined : null,
+            title: 'Discover',
+            tabBarIcon: icon('compass'),
+            href: capabilities?.features.discovery === false ? null : undefined,
             tabBarBadge: incoming > 0 ? incoming : undefined,
             tabBarBadgeStyle: { backgroundColor: c.accent, color: c.onAccent, fontFamily: fonts.textSemibold, fontSize: 11 },
           }}
         />
-        <Tabs.Screen name="chats" options={{ title: 'Chats', tabBarIcon: icon('chat'), href: capabilities?.features.messaging === false ? null : undefined }} />
-        <Tabs.Screen name="you" options={{ title: 'You', tabBarIcon: icon('user') }} />
+        <Tabs.Screen name="chats" options={{ title: 'Matches', tabBarIcon: icon('chat'), href: capabilities?.features.messaging === false ? null : undefined }} />
+        <Tabs.Screen name="you" options={{ title: 'Profile', tabBarIcon: icon('user') }} />
       </Tabs>
       {toast ? <MatchToast match={toast} onDismiss={() => setToast(null)} /> : null}
     </View>

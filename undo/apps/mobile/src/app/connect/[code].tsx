@@ -35,7 +35,7 @@ export default function ConnectFromLink() {
 
   return (
     <Screen>
-      <Header title="Connect" onBack={() => goBack('/mutuals')} />
+      <Header title="Connect" onBack={() => goBack('/discover/mutuals')} />
       {!valid ? (
         <Notice tone="danger">This link doesn’t contain a valid code. Ask for the link again.</Notice>
       ) : result ? (
@@ -45,7 +45,7 @@ export default function ConnectFromLink() {
               ? `You’re now connected with ${result.person.displayName}.`
               : `Request sent to ${result.person.displayName}. You’ll be connected when they accept.`}
           </Notice>
-          <Button label="Go to Mutuals" onPress={() => router.replace('/mutuals')} />
+          <Button label="Go to Mutuals" onPress={() => router.replace('/discover/mutuals')} />
         </>
       ) : (
         <>
@@ -57,7 +57,7 @@ export default function ConnectFromLink() {
           </Text>
           {error ? <Notice tone="danger">{error}</Notice> : null}
           <Button label="Send request" onPress={send} loading={busy} testID="send-link-request" />
-          <Button label="Not now" kind="ghost" onPress={() => router.replace('/mutuals')} style={{ marginTop: spacing.sm }} />
+          <Button label="Not now" kind="ghost" onPress={() => router.replace('/discover/mutuals')} style={{ marginTop: spacing.sm }} />
         </>
       )}
     </Screen>

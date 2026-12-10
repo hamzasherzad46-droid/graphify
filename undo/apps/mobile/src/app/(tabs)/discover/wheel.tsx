@@ -15,18 +15,20 @@ import type {
   WheelSpinResultDto,
   WheelStateDto,
 } from '@undo/shared';
-import { ApiError, errorMessage, get, post } from '../../lib/api';
-import { keys } from '../../lib/cache';
-import { useSession } from '../../lib/session';
-import { onPersonHidden } from '../../lib/hidden-people';
-import { markMatchShown } from '../../lib/match-moments';
-import { Button, IconButton, Loading, Notice, Segmented, Text } from '../../ui/components';
-import { Sheet } from '../../ui/Sheet';
-import { PersonCard } from '../../features/PersonCard';
-import { MatchMoment } from '../../features/MatchMoment';
-import { Wheel, type WheelHandle } from '../../features/wheel/Wheel';
-import { useWheelSounds } from '../../features/wheel/sounds';
-import { spacing, useColors } from '../../ui/theme';
+import { ApiError, errorMessage, get, post } from '../../../lib/api';
+import { keys } from '../../../lib/cache';
+import { useSession } from '../../../lib/session';
+import { onPersonHidden } from '../../../lib/hidden-people';
+import { markMatchShown } from '../../../lib/match-moments';
+import { Button, IconButton, Loading, Notice, Segmented, Text } from '../../../ui/components';
+import { Sheet } from '../../../ui/Sheet';
+import { PersonCard } from '../../../features/PersonCard';
+import { DiscoverSwitch } from '../../../features/DiscoverSwitch';
+import { SafetyActions } from '../../../features/SafetyActions';
+import { MatchMoment } from '../../../features/MatchMoment';
+import { Wheel, type WheelHandle } from '../../../features/wheel/Wheel';
+import { useWheelSounds } from '../../../features/wheel/sounds';
+import { spacing, useColors } from '../../../ui/theme';
 
 const MODES: Array<{ value: DiscoveryMode; label: string }> = [
   { value: 'compatibility', label: 'For you' },
@@ -249,18 +251,20 @@ export default function WheelScreen() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.background }}>
       <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
         <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: spacing.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <Text variant="displayS" accessibilityRole="header" style={{ flex: 1 }}>
-              Discovery Wheel
-            </Text>
-            <IconButton
-              icon={sounds.muted ? 'mute' : 'sound'}
-              label={sounds.muted ? 'Turn wheel sounds on' : 'Turn wheel sounds off'}
-              onPress={() => sounds.setMuted(!sounds.muted)}
-              size={40}
-            />
-            <IconButton icon="info" label="How the wheel works" onPress={() => setShowHow(true)} size={40} />
-          </View>
+          <DiscoverSwitch
+            current="wheel"
+            right={
+              <>
+                <IconButton
+                  icon={sounds.muted ? 'mute' : 'sound'}
+                  label={sounds.muted ? 'Turn wheel sounds on' : 'Turn wheel sounds off'}
+                  onPress={() => sounds.setMuted(!sounds.muted)}
+                  size={40}
+                />
+                <IconButton icon="info" label="How the wheel works" onPress={() => setShowHow(true)} size={40} />
+              </>
+            }
+          />
           <Segmented options={MODES} value={mode} onChange={(m) => !spinning && setMode(m)} />
         </View>
 
@@ -350,18 +354,7 @@ export default function WheelScreen() {
                 </Text>
               </View>
               <PersonCard person={result.person} />
-              <Button
-                label={`Report ${result.person.displayName}`}
-                kind="ghost"
-                icon="flag"
-                onPress={() =>
-                  router.push({
-                    pathname: '/report',
-                    params: { userId: result.person.userId, name: result.person.displayName, context: 'profile' },
-                  })
-                }
-                style={{ alignSelf: 'flex-start' }}
-              />
+              <SafetyActions person={result.person} />
             </Animated.View>
           ) : null}
         </ScrollView>

@@ -12,6 +12,18 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="UNDO" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <script>
+      // Paint the right background before the app loads: dark, unless Light (or Match phone on a light phone) was chosen.
+      (function () {
+        var p = null;
+        try {
+          p = localStorage.getItem('undo.pref.appearance');
+        } catch (e) {}
+        var light = p === 'light' || (p === 'system' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+        document.documentElement.style.colorScheme = light ? 'light' : 'dark';
+        document.documentElement.style.backgroundColor = light ? '#F6F3EE' : '#121216';
+      })();
+    </script>
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */

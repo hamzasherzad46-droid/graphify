@@ -95,7 +95,7 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   a "send a request" screen, and a privacy switch.
 - **Discover**: *For you* and *Random* modes, a "How discovery works" sheet with the server's own
   explanation, the reasons each person is shown, pass and like, and an "It's mutual" moment.
-- **How discovery works**: a full plain-English page (You → How discovery works) covering filters,
+- **How discovery works**: a full plain-English page (Profile → How discovery works) covering filters,
   ordering, the discovery range and the ethnicity filters, matching what this deployment really does.
 - **Ethnicity and skin tone**: the consent screen, then "about you" and "who you'd like to see"
   with Monk-scale swatches, and withdraw-and-delete (Preferences, or Privacy → Sensitive details).
@@ -116,10 +116,10 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   The plan sits at the top of the chat for both of you and updates live. A confirmed plan has
   **Add to calendar** (a calendar file), **Open in Maps** (a search for the place you wrote),
   **Share with a friend** (who, what, when and where, for safety), **Change plans** and **Cancel**.
-  **You → Your plans** lists them. Nothing is booked or paid for, and the place isn't checked.
+  **Profile → Your plans** lists them. Nothing is booked or paid for, and the place isn't checked.
   Plans end with the match, are kept with the messages in a report, and are in the data export.
   With notifications on, both of you get a reminder 2 hours before a confirmed plan.
-- **Notifications** (web app): **You → Notifications** turns them on for the device you're on and
+- **Notifications** (web app): **Profile → Notifications** turns them on for the device you're on and
   sends a test. They cover new messages, matches (sent to the person who liked first; the other
   sees the match on screen) and plans (started, a new idea, confirmed, changed or cancelled), plus
   the plan reminder. Each kind can be switched off. They're discreet by default ("You have a new
@@ -148,7 +148,7 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   details). Chats and memories are encrypted with a key for each person, never shown to staff, in
   the data export, and deleted with the account. It checked out with a scripted stand-in in
   place of the AI; it has never talked to a real model yet.
-- **Premium: UNDO+ and UNDUX** (built; on the test copy it is connected to Stripe in **test mode**, so no real money moves, and it is **not on sale** until Stripe's live mode is switched on; see below): You →
+- **Premium: UNDO+ and UNDUX** (built; on the test copy it is connected to Stripe in **test mode**, so no real money moves, and it is **not on sale** until Stripe's live mode is switched on; see below): Profile →
   UNDO+ and UNDUX lists only what each really changes here. UNDO+: more Discovery Wheel spins a
   day (15 instead of 5 by default) and, while the private discovery range is switched on, a range
   that reaches two bands above your own. UNDUX: **see who likes you** (everyone sees how many
@@ -172,11 +172,15 @@ The app ([`apps/mobile`](apps/mobile)) uses every one of those endpoints:
   billing page, and Stripe's notifications turn it on and off. The Stripe payment page was not
   filled in by the checks (it couldn't be opened from the machine that ran them); try it with
   Stripe's test card 4242 4242 4242 4242.
-- **Safety**: reporting from a profile or a conversation (with block on by default), a blocked list
-  with unblock, a safety page with UK emergency numbers, and privacy controls.
+- **Safety**: Report and Block under every profile card (Discover, Wheel, Mutuals, Likes) and in
+  every chat's menu (with Unmatch); reporting has block on by default; a blocked list with unblock,
+  a safety page with UK emergency numbers, and privacy controls.
+- **Layout and look**: three tabs, Discover, Matches and Profile. Discover has a switch at the top
+  for People, Wheel and Mutuals (older /wheel and /mutuals links still work). Dark by default, with
+  an Appearance setting on the Profile tab: Dark, Light or Match phone.
 - **Account**: edit profile, photos and preferences, download your data, sign out everywhere, and
   delete the account (password confirmed).
-- **Staff console** (You → Moderation; a sidebar on a computer, a row of sections on a phone): staff
+- **Staff console** (Profile → Moderation; a sidebar on a computer, a row of sections on a phone): staff
   must set up two-step sign-in with an authenticator app (time-based codes, with 10 single-use
   recovery codes) before any staff tool loads, and enter a fresh code on each new session and every
   12 hours. Codes can't be reused, and production refuses to start with this switched off. Inside:
@@ -263,8 +267,8 @@ Using it:
 - Demo accounts like you back, so a like is an instant match. To reply as that person, open the
   same address in a private tab and sign in with the email in their bio (password
   `demo-password-123`).
-- The **Wheel** tab has 5 spins a day. A like from the wheel works like any other like.
-- To try **Mutuals**, copy the connect code from a demo person's bio, then go to Mutuals →
+- The **Wheel** (Discover → Wheel) has 5 spins a day. A like from the wheel works like any other like.
+- To try **Mutuals**, copy the connect code from a demo person's bio, then go to Discover → Mutuals →
   Connections and enter it. Demo accounts accept straight away, and each knows two other demos, who
   then appear in Mutuals.
 - The test copy has the **discovery range** and the **ethnicity and skin-tone filters** switched
@@ -273,7 +277,7 @@ Using it:
   an ethnicity or skin tone, so the filters never hide them: try them with two accounts of your own,
   and use made-up choices.
 - To try the staff console, sign in as `moderator@undo.test` or `admin@undo.test` (the admin can
-  also manage staff and read the audit log) with the same password, then go to You → Moderation.
+  also manage staff and read the audit log) with the same password, then go to Profile → Moderation.
   The first visit sets up two-step sign-in: you need an authenticator app on your phone (Google
   Authenticator, Microsoft Authenticator or 1Password, for example). Whoever sets it up first holds
   that account's codes, so on a shared test copy agree who does. The admin can reset the
@@ -330,7 +334,7 @@ An exported web build (`npm run export:web -w @undo/mobile`) can be served by th
 `WEB_APP_DIR` to its folder (`../mobile/dist` with `npm run api:dev`, which starts in `apps/api`) and
 the app then uses the address it was loaded from.
 In development, verification codes are printed in the API's log; members can also read their own
-emails in the app (code screen: "Show my code"; You → This build → "Open test inbox"). On phones the session token is kept
+emails in the app (code screen: "Show my code"; Profile → This build → "Open test inbox"). On phones the session token is kept
 in the Keychain or Keystore (`expo-secure-store`); on the web it is kept in `localStorage`, which is
 fine for development but should become an `HttpOnly` cookie before a public web launch.
 

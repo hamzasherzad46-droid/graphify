@@ -20,7 +20,7 @@ function timeLabel(iso: string): string {
   return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
-export default function Chats() {
+export default function Matches() {
   const c = useColors();
   const me = useMe();
   const q = useQuery({ queryKey: keys.conversations, queryFn: () => get<ConversationSummaryDto[]>('/v1/conversations') });
@@ -32,7 +32,7 @@ export default function Chats() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.background }}>
       <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
         <Text variant="displayM" accessibilityRole="header" style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.sm }}>
-          Chats
+          Matches
         </Text>
         <CompanionRow />
         {q.isLoading ? (

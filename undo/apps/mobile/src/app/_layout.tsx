@@ -13,6 +13,7 @@ import { RealtimeProvider } from '../lib/realtime';
 import { onNotificationOpen, registerServiceWorker, syncPush } from '../lib/push';
 import { Button, Text } from '../ui/components';
 import { Symbol } from '../ui/icons';
+import { AppearanceProvider } from '../ui/appearance';
 import { spacing, useColors } from '../ui/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -37,13 +38,15 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <SessionProvider>
-          <RealtimeProvider>
-            <AppNavigator />
-          </RealtimeProvider>
-        </SessionProvider>
-      </QueryClientProvider>
+      <AppearanceProvider>
+        <QueryClientProvider client={queryClient}>
+          <SessionProvider>
+            <RealtimeProvider>
+              <AppNavigator />
+            </RealtimeProvider>
+          </SessionProvider>
+        </QueryClientProvider>
+      </AppearanceProvider>
     </SafeAreaProvider>
   );
 }
@@ -109,6 +112,9 @@ function AppNavigator() {
           <Stack.Screen name="settings" />
           <Stack.Screen name="connections" />
           <Stack.Screen name="connect/[code]" />
+          {/* Older links to the Wheel and Mutuals, which now live inside Discover. */}
+          <Stack.Screen name="wheel" />
+          <Stack.Screen name="mutuals" />
           <Stack.Screen name="report" options={{ presentation: 'modal' }} />
           <Stack.Protected guard={isStaff}>
             <Stack.Screen name="moderation" />

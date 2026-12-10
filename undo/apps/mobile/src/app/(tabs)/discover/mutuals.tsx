@@ -6,17 +6,19 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ConnectionsDto, MatchDto, MutualCardDto, MutualsResponseDto, SwipeResultDto } from '@undo/shared';
-import { ApiError, errorMessage, get, post } from '../../lib/api';
-import { keys } from '../../lib/cache';
-import { onPersonHidden } from '../../lib/hidden-people';
-import { markMatchShown } from '../../lib/match-moments';
-import { useRealtimeEvent } from '../../lib/realtime';
-import { Button, IconButton, Loading, Notice, Text } from '../../ui/components';
-import { Icon } from '../../ui/icons';
-import { Sheet } from '../../ui/Sheet';
-import { PersonCard } from '../../features/PersonCard';
-import { MatchMoment } from '../../features/MatchMoment';
-import { radii, spacing, useColors } from '../../ui/theme';
+import { ApiError, errorMessage, get, post } from '../../../lib/api';
+import { keys } from '../../../lib/cache';
+import { onPersonHidden } from '../../../lib/hidden-people';
+import { markMatchShown } from '../../../lib/match-moments';
+import { useRealtimeEvent } from '../../../lib/realtime';
+import { Button, IconButton, Loading, Notice, Text } from '../../../ui/components';
+import { Icon } from '../../../ui/icons';
+import { Sheet } from '../../../ui/Sheet';
+import { PersonCard } from '../../../features/PersonCard';
+import { DiscoverSwitch } from '../../../features/DiscoverSwitch';
+import { SafetyActions } from '../../../features/SafetyActions';
+import { MatchMoment } from '../../../features/MatchMoment';
+import { radii, spacing, useColors } from '../../../ui/theme';
 
 export default function Mutuals() {
   const c = useColors();
@@ -87,17 +89,17 @@ export default function Mutuals() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.background }}>
       <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
-        <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <Text variant="displayS" accessibilityRole="header" style={{ flex: 1 }}>
-            Mutuals
-          </Text>
-          <IconButton icon="info" label="How Mutuals works" onPress={() => setShowHow(true)} size={40} />
+        <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: spacing.md }}>
+          <DiscoverSwitch
+            current="mutuals"
+            right={<IconButton icon="info" label="How Mutuals works" onPress={() => setShowHow(true)} size={40} />}
+          />
           <Button
             label={incoming ? `Connections (${incoming} new)` : 'Connections'}
             kind={incoming ? 'primary' : 'secondary'}
             icon="people"
             onPress={() => router.push('/connections')}
-            style={{ minHeight: 40, paddingHorizontal: spacing.md }}
+            style={{ minHeight: 40 }}
             testID="open-connections"
           />
         </View>
@@ -142,15 +144,7 @@ export default function Mutuals() {
                 </Text>
               </View>
               <PersonCard person={current} />
-              <Button
-                label={`Report ${current.displayName}`}
-                kind="ghost"
-                icon="flag"
-                onPress={() =>
-                  router.push({ pathname: '/report', params: { userId: current.userId, name: current.displayName, context: 'profile' } })
-                }
-                style={{ alignSelf: 'flex-start' }}
-              />
+              <SafetyActions person={current} />
             </Animated.View>
           ) : (
             <Animated.View entering={FadeIn} style={{ flex: 1, justifyContent: 'center', gap: spacing.lg, paddingVertical: spacing.xxl }}>

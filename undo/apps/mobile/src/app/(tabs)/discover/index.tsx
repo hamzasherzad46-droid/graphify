@@ -15,17 +15,19 @@ import type {
   SwipeResultDto,
   UndoPassResultDto,
 } from '@undo/shared';
-import { ApiError, errorMessage, get, post } from '../../lib/api';
-import { keys } from '../../lib/cache';
-import { onPersonHidden } from '../../lib/hidden-people';
-import { markMatchShown } from '../../lib/match-moments';
-import { useMe, useSession } from '../../lib/session';
-import { Button, IconButton, Loading, Notice, Segmented, Text } from '../../ui/components';
-import { Icon, Wordmark } from '../../ui/icons';
-import { Sheet } from '../../ui/Sheet';
-import { PersonCard } from '../../features/PersonCard';
-import { MatchMoment } from '../../features/MatchMoment';
-import { spacing, useColors } from '../../ui/theme';
+import { ApiError, errorMessage, get, post } from '../../../lib/api';
+import { keys } from '../../../lib/cache';
+import { onPersonHidden } from '../../../lib/hidden-people';
+import { markMatchShown } from '../../../lib/match-moments';
+import { useMe, useSession } from '../../../lib/session';
+import { Button, IconButton, Loading, Notice, Segmented, Text } from '../../../ui/components';
+import { Icon } from '../../../ui/icons';
+import { Sheet } from '../../../ui/Sheet';
+import { PersonCard } from '../../../features/PersonCard';
+import { DiscoverSwitch } from '../../../features/DiscoverSwitch';
+import { SafetyActions } from '../../../features/SafetyActions';
+import { MatchMoment } from '../../../features/MatchMoment';
+import { spacing, useColors } from '../../../ui/theme';
 
 const MODES: Array<{ value: DiscoveryMode; label: string }> = [
   { value: 'compatibility', label: 'For you' },
@@ -167,15 +169,17 @@ export default function Discover() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.background }}>
       <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
         <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: spacing.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Wordmark height={22} color={c.text} />
-            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              {undux ? (
-                <IconButton icon="undo" label="Undo your last pass" onPress={() => void undoPass()} disabled={acting} size={40} testID="undo-pass" />
-              ) : null}
-              <IconButton icon="info" label="How discovery works" onPress={() => setShowHow(true)} size={40} />
-            </View>
-          </View>
+          <DiscoverSwitch
+            current="people"
+            right={
+              <>
+                {undux ? (
+                  <IconButton icon="undo" label="Undo your last pass" onPress={() => void undoPass()} disabled={acting} size={40} testID="undo-pass" />
+                ) : null}
+                <IconButton icon="info" label="How discovery works" onPress={() => setShowHow(true)} size={40} />
+              </>
+            }
+          />
           <Segmented options={MODES} value={mode} onChange={setMode} />
           {likeCount > 0 ? (
             <Pressable
@@ -220,15 +224,7 @@ export default function Discover() {
           {current ? (
             <Animated.View key={current.userId} entering={FadeInDown.duration(260)}>
               <PersonCard person={current} />
-              <Button
-                label={`Report ${current.displayName}`}
-                kind="ghost"
-                icon="flag"
-                onPress={() =>
-                  router.push({ pathname: '/report', params: { userId: current.userId, name: current.displayName, context: 'profile' } })
-                }
-                style={{ marginTop: spacing.lg, alignSelf: 'flex-start' }}
-              />
+              <SafetyActions person={current} style={{ marginTop: spacing.lg }} />
             </Animated.View>
           ) : loading ? (
             <Loading />

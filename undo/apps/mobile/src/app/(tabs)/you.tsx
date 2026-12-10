@@ -8,13 +8,15 @@ import { keys } from '../../lib/cache';
 import { mediaUrl } from '../../lib/config';
 import { statusLine } from '../../features/premium';
 import { useMe, useSession } from '../../lib/session';
-import { Button, ListRow, Notice, Screen, Section, Text } from '../../ui/components';
+import { Button, ListRow, Notice, Screen, Section, Segmented, Text } from '../../ui/components';
+import { APPEARANCE_OPTIONS, useAppearance } from '../../ui/appearance';
 import { radii, spacing, useColors } from '../../ui/theme';
 
 export default function You() {
   const me = useMe();
   const { capabilities, signOut } = useSession();
   const c = useColors();
+  const appearance = useAppearance();
   const main = me.photos[0];
   const pendingPhotos = me.photos.filter((p) => p.status === 'pending').length;
   const rejectedPhotos = me.photos.filter((p) => p.status === 'rejected').length;
@@ -65,7 +67,7 @@ export default function You() {
       ) : null}
 
       <Section title="Profile">
-        <ListRow icon="user" label="Edit profile" detail="Name, bio, interests, languages, place" onPress={() => router.push('/settings/profile')} />
+        <ListRow icon="user" label="Edit profile" detail="Name, bio, tags, prompts, interests, place" onPress={() => router.push('/settings/profile')} />
         <ListRow icon="plus" label="Photos" detail={`${me.photos.length} of 6`} onPress={() => router.push('/settings/photos')} />
         <ListRow icon="compass" label="Discovery preferences" detail="Who you see and how far" onPress={() => router.push('/settings/preferences')} />
         <ListRow
@@ -91,6 +93,10 @@ export default function You() {
         <ListRow icon="calendar" label="Your plans" detail="Things you’re planning with your matches" onPress={() => router.push('/plans')} />
       </Section>
 
+      <Section title="Appearance">
+        <Segmented options={APPEARANCE_OPTIONS} value={appearance.pref} onChange={appearance.setPref} />
+      </Section>
+
       <Section title="Privacy and safety">
         <ListRow icon="bell" label="Notifications" detail="Messages, matches, plans and reminders" onPress={() => router.push('/settings/notifications')} />
         <ListRow icon="shield" label="Privacy" detail="Visibility, distance, read receipts, typing, activity" onPress={() => router.push('/settings/privacy')} />
@@ -111,7 +117,13 @@ export default function You() {
             This build
           </Text>
           <Text variant="secondary">
-            Development environment. Age check: {capabilities.ageAssurance.highlyEffective ? capabilities.ageAssurance.provider : 'development stand-in, not a real verification'}.
+            Development environment. Age check:{' '}
+            {capabilities.ageAssurance.provider === 'stripe_identity'
+              ? capabilities.ageAssurance.testMode
+                ? 'Stripe Identity in test mode (no real ID is checked)'
+                : 'Stripe Identity'
+              : 'development stand-in, not a real verification'}
+            .
             Email:{' '}
             {capabilities.email.deliversRealEmail
               ? 'real delivery'

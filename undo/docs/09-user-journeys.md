@@ -65,7 +65,7 @@ pending moderation (not shown to others).
 2. Conversation: messages appear in real time; typing indicator and read receipts if both users have
    them on; long-press to react; message failed → tap to retry (idempotent).
 3. Menu: view profile, unmatch, block, report.
-4. Notifications (built for the web app): **You → Notifications → Turn on notifications** → the
+4. Notifications (built for the web app): **Profile → Notifications → Turn on notifications** → the
    browser asks → **Send a test notification**. New messages then arrive as "You have a new
    message" (or the name and text, if **Show names and messages** is on) while UNDO isn't on screen;
    tapping one opens the chat.
@@ -126,7 +126,7 @@ pending moderation (not shown to others).
 
 1. Add a connection by username/QR code or by accepting a request; optional contact discovery
    (explicit permission screen; numbers matched and discarded).
-2. Mutuals tab shows people connected to your connections, with the count of shared connections
+2. Mutuals (in Discover) shows people connected to your connections, with the count of shared connections
    (and their names only if those connections allow it).
 3. Like privately; mutual like → match.
 
@@ -146,7 +146,7 @@ pending moderation (not shown to others).
 plan → suggest ideas (what, optionally where, and a day and time) → both vote yes or no →
 either person confirms an idea you both said yes to. The plan shows at the top of the chat for
 both of you; once confirmed it offers **Add to calendar**, **Open in Maps**, **Share with a
-friend**, **Change plans** and **Cancel**. **You → Your plans** lists them. Nothing is booked or
+friend**, **Change plans** and **Cancel**. **Profile → Your plans** lists them. Nothing is booked or
 sold, and there are no listings yet: the steps below are the Phase 4 version.
 
 1. From a conversation or the Planner tab: **Plan something** → choose a category (cinema, bowling,

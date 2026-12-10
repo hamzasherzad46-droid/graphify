@@ -11,6 +11,7 @@ import { useSession } from '../lib/session';
 import { Button, Header, Loading, Notice, Screen, Text } from '../ui/components';
 import { goBack } from '../features/navigation';
 import { PersonCard } from '../features/PersonCard';
+import { SafetyActions } from '../features/SafetyActions';
 import { MatchMoment } from '../features/MatchMoment';
 import { longDate } from '../features/premium';
 import { spacing } from '../ui/theme';
@@ -142,15 +143,7 @@ export default function Likes() {
             {current.displayName} liked you {when(current.likedAt)}.
           </Text>
           <PersonCard person={current} />
-          <Button
-            label={`Report ${current.displayName}`}
-            kind="ghost"
-            icon="flag"
-            onPress={() =>
-              router.push({ pathname: '/report', params: { userId: current.userId, name: current.displayName, context: 'profile' } })
-            }
-            style={{ marginTop: spacing.lg, alignSelf: 'flex-start' }}
-          />
+          <SafetyActions person={current} style={{ marginTop: spacing.lg }} />
         </View>
       )}
 

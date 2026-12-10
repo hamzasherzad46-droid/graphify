@@ -23,7 +23,7 @@ export function longDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/** One line about someone's membership, for the You tab and the console: "UNDUX · renews 9 January 2027". */
+/** One line about someone's membership, for the Profile tab and the console: "UNDUX · renews 9 January 2027". */
 export function statusLine(s: PremiumStatusDto): string {
   if (!s.active || !s.until) return 'Not active';
   const name = s.tier ? PREMIUM_TIER_NAMES[s.tier] : 'On';

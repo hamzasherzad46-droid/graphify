@@ -381,7 +381,7 @@ export default function Chat() {
           {gone ? (
             <View style={{ padding: spacing.xl, gap: spacing.md }}>
               <Notice>This conversation has ended. It is no longer available to either of you.</Notice>
-              <Button label="Back to chats" onPress={() => router.replace('/chats')} />
+              <Button label="Back to matches" onPress={() => router.replace('/chats')} />
             </View>
           ) : convos.error && !summary ? (
             <View style={{ padding: spacing.xl, gap: spacing.md }}>

@@ -44,7 +44,7 @@ export default function Plans() {
           <Text muted>
             No plans yet. Open a chat and choose “Plan something” from the menu to suggest what, where and when.
           </Text>
-          <Button label="Go to chats" kind="secondary" onPress={() => router.replace('/chats')} />
+          <Button label="Go to matches" kind="secondary" onPress={() => router.replace('/chats')} />
         </View>
       ) : (
         <View>

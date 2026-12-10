@@ -154,7 +154,7 @@ export default function Connections() {
   const d = data.data;
   return (
     <Screen>
-      <Header title="Connections" onBack={() => goBack('/mutuals')} />
+      <Header title="Connections" onBack={() => goBack('/discover/mutuals')} />
       {!d ? (
         data.error ? <Notice tone="danger">{errorMessage(data.error)}</Notice> : <Loading />
       ) : (

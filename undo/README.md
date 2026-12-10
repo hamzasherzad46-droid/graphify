@@ -25,7 +25,9 @@ Phase 1 of the backend is implemented and tested end to end against PostgreSQL a
 - **Accounts**: email and password registration (Argon2id), 6-digit email verification codes,
   sign-in, sign-out, sign-out everywhere, password reset. People under 18 are refused at
   registration and the database rejects any date of birth under 18.
-- **Age check gate**: no member feature works until the age check is passed.
+- **Age check gate**: no member feature works until the age check is passed. The check is a photo
+  ID matched to a live selfie with Stripe Identity (see below), or a development stand-in on test
+  copies without a Stripe key.
 - **Profiles**: name, bio (no links), gender, intent tags (any of Relationship, Casual, Friends),
   up to three prompts from a fixed list with short answers (no links), languages, interests,
   country and town, optional location snapped to a ~1 km grid, visibility toggle, privacy settings
@@ -208,7 +210,7 @@ need Xcode or Android Studio (or EAS) on a machine that has them.
 
 | Stand-in | Why | What production needs |
 | --- | --- | --- |
-| Development age check (self-declaration plus the registered date of birth) | Highly effective age assurance needs a vendor contract | A certified provider such as Yoti, Persona or Veriff (credentials and contract) |
+| Development age check (self-declaration plus the registered date of birth) | Lets the copy run with no provider key | Stripe Identity with a live restricted key (built; see "Age check with Stripe Identity"), plus a legal sign-off that it meets Ofcom's bar |
 | Console mail (printed to the server log, and readable by each member in the app's test inbox) | No mail provider configured | SMTP or an email API (credentials) |
 | Local disk or database photo storage (`MEDIA_STORAGE=local` or `database`) | No cloud account configured | S3-compatible storage and a CDN (credentials) |
 | Photo auto-approval (optional) | Lets one developer test without a moderator | Human moderation and an image-moderation vendor |
@@ -239,6 +241,27 @@ up:
    happens when renewal payments keep failing (cancel, or mark unpaid).
 4. Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PRICES` (up to 6 price ids, comma
    separated, from both products) on the server. Production refuses a test key.
+
+### Age check with Stripe Identity
+
+The age check can be a photo ID matched to a live selfie, on Stripe's own page (Stripe Identity:
+passport, driving licence or national ID card; the ID must be photographed live and the selfie must
+match it). UNDO receives the result and the date of birth on the ID, never the photos. If the ID
+shows the person is under 18, the account is closed, the email can't be used again, and the app
+says why. To switch it on:
+
+1. In Stripe (test mode first), create a **restricted key** with write access to Identity
+   verification sessions and permission to **read sensitive verification results** (Stripe only
+   returns the date of birth to such a key).
+2. Set `STRIPE_IDENTITY_KEY` to it and `AGE_ASSURANCE_PROVIDER=stripe_identity` on the server. With
+   a test key the app says plainly that no real ID is checked; production refuses a test key.
+3. Add the `identity.verification_session.*` events (verified, requires_input, processing,
+   canceled) to the webhook endpoint above. The app also asks Stripe directly when someone comes
+   back from Stripe's page, so a late notification only makes it slower, never wrong.
+
+Photo-ID matching is one of the methods Ofcom lists as capable of being highly effective age
+assurance; whether UNDO's set-up meets that bar still needs a legal sign-off before launch. Each
+check costs money: Stripe's US page says $1.50 per verification; the UK price was not confirmed.
 
 Checkout always turns off Stripe's Managed Payments (Stripe selling on your behalf, for an extra
 fee), which Stripe switches on by default for new accounts. UNDO is the seller, so tax on sales

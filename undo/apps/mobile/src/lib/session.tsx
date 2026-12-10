@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CapabilitiesDto, MeDto, SessionDto } from '@undo/shared';
-import { get, post, setApiToken, setUnauthorizedHandler } from './api';
+import { ApiError, get, post, setApiToken, setUnauthorizedHandler } from './api';
 import { tokenStore } from './token-store';
 import { forgetPushOnThisDevice } from './push';
 
@@ -12,6 +12,8 @@ interface SessionState {
   capabilities: CapabilitiesDto | null;
   /** Set when the API could not be reached at start-up. */
   startupError: string | null;
+  /** Why the app signed out by itself, when the server said (shown on the welcome screen). */
+  signedOutNotice?: string | null;
 }
 
 interface SessionApi extends SessionState {
@@ -35,18 +37,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   });
   const [attempt, setAttempt] = useState(0);
 
-  const clearLocal = useCallback(async () => {
-    // Signed out (here or by the server): this browser stops getting this account's notifications.
-    await forgetPushOnThisDevice({ server: false }).catch(() => undefined);
-    setApiToken(null);
-    await tokenStore.clear();
-    queryClient.clear();
-    setState((s) => ({ ...s, status: 'signed_out', token: null, me: null }));
-  }, [queryClient]);
+  const clearLocal = useCallback(
+    async (notice: string | null = null) => {
+      // Signed out (here or by the server): this browser stops getting this account's notifications.
+      await forgetPushOnThisDevice({ server: false }).catch(() => undefined);
+      setApiToken(null);
+      await tokenStore.clear();
+      queryClient.clear();
+      setState((s) => ({ ...s, status: 'signed_out', token: null, me: null, signedOutNotice: notice }));
+    },
+    [queryClient],
+  );
 
   useEffect(() => {
-    setUnauthorizedHandler(() => {
-      void clearLocal();
+    setUnauthorizedHandler((notice) => {
+      void clearLocal(notice ?? null);
     });
     return () => setUnauthorizedHandler(null);
   }, [clearLocal]);
@@ -65,10 +70,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         try {
           const me = await get<MeDto>('/v1/me');
           if (!cancelled) setState({ status: 'signed_in', token, me, capabilities, startupError: null });
-        } catch {
+        } catch (err) {
           setApiToken(null);
           await tokenStore.clear();
-          if (!cancelled) setState({ status: 'signed_out', token: null, me: null, capabilities, startupError: null });
+          const signedOutNotice = err instanceof ApiError && err.code === 'underage' ? err.message : null;
+          if (!cancelled) setState({ status: 'signed_out', token: null, me: null, capabilities, startupError: null, signedOutNotice });
         }
       } catch (err) {
         if (!cancelled) {
@@ -91,7 +97,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       async signIn(session) {
         setApiToken(session.token);
         await tokenStore.set(session.token);
-        setState((s) => ({ ...s, status: 'signed_in', token: session.token, me: session.me }));
+        setState((s) => ({ ...s, status: 'signed_in', token: session.token, me: session.me, signedOutNotice: null }));
       },
       async signOut(options) {
         if (!options?.skipServer) {

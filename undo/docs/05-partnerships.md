@@ -8,7 +8,7 @@ enforces that.
 
 | Feature | Partner type | Candidates | Self-serve or contract | What we build before the deal | Fallback if no deal |
 | --- | --- | --- | --- | --- | --- |
-| Age assurance (Phase 1) | Age assurance / identity vendor | Yoti, Persona, Veriff, Didit, others certified under the UK digital identity trust framework | Contract (some self-serve tiers) | Provider-agnostic `AgeAssuranceProvider` interface, state machine, webhooks | None — launch is blocked without HEAA |
+| Age assurance (Phase 1) | Age assurance / identity vendor | **Chosen: Stripe Identity** (photo ID + live selfie match; built). Alternatives: Yoti, Persona, Veriff, Didit | Self-serve with the Stripe account; per-verification fee | Built: `AGE_ASSURANCE_PROVIDER=stripe_identity` with a restricted key that can read the date of birth; webhooks plus a direct check on return | Needs a live restricted key, and a legal sign-off that it meets Ofcom's highly effective bar |
 | Selfie liveness / verified badge (Phase 2) | Same as above | Same vendors | Contract | Same interface | Feature absent |
 | CSAM and intimate-image hash matching (Phase 1–2) | Child-safety organisations, tech providers | Internet Watch Foundation membership (hash list), Microsoft PhotoDNA, Thorn Safer, StopNCII hashes for intimate image abuse | Application / membership | Hash-matching hook in the media pipeline | Automated classifier + human review only (weaker; document in risk assessment) |
 | Visual and text moderation | Moderation API | Hive, Amazon Rekognition, others | Rekognition self-serve; Hive annual contract | `ModerationProvider` interface | Human pre-moderation queue (works at beta scale) |

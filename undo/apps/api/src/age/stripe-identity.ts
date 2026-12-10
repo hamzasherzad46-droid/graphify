@@ -4,7 +4,6 @@ import type { Config } from '../config';
 import { withTransaction } from '../db';
 import { audit } from '../audit';
 import { HttpError } from '../errors';
-import { revokeAllSessions } from '../auth/sessions';
 import { emailIdentifierHash } from '../auth/routes';
 import { StripeClient, StripeError, type StripeVerificationSession } from '../premium/stripe';
 
@@ -119,7 +118,8 @@ export async function syncStripeCheck(
         emailIdentifierHash(deps.config.appSecret, row.email),
         'Age check: the ID shows the person is under 18',
       ]);
-      await revokeAllSessions(db, row.user_id);
+      // Sessions are left in place, refused with this reason (see the auth guard), so the app can tell
+      // the person why rather than just signing them out. Open connections are closed by announceUnderage.
       await audit(db, {
         actorKind: 'system',
         actorId: null,

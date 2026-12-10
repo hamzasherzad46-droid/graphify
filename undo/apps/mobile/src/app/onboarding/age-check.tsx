@@ -36,11 +36,10 @@ export default function AgeCheck() {
 /** A photo ID matched to a live selfie, on Stripe’s page. */
 function StripeCheck({ testMode }: { testMode: boolean }) {
   const c = useColors();
-  const { setMe, signOut } = useSession();
+  const { setMe } = useSession();
   const [state, setState] = useState<AgeCheckStateDto | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [closed, setClosed] = useState<string | null>(null);
   const polls = useRef(0);
   const away = useRef(false);
 
@@ -55,8 +54,8 @@ function StripeCheck({ testMode }: { testMode: boolean }) {
       }
       setState(s);
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'underage') setClosed(err.message);
-      else setError(errorMessage(err));
+      // Closed because the ID shows they're under 18: the app signs out and the welcome screen says why.
+      if (!(err instanceof ApiError && err.code === 'underage')) setError(errorMessage(err));
     }
   }, [setMe]);
 
@@ -110,14 +109,6 @@ function StripeCheck({ testMode }: { testMode: boolean }) {
     }
   }
 
-  if (closed) {
-    return (
-      <View style={{ gap: spacing.lg }}>
-        <Notice tone="danger">{closed}</Notice>
-        <Button label="OK" onPress={() => void signOut({ skipServer: true })} testID="age-closed-ok" />
-      </View>
-    );
-  }
   if (!state && !error) {
     return <ActivityIndicator color={c.primary} style={{ marginTop: spacing.xl }} />;
   }

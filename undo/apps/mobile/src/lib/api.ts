@@ -14,14 +14,14 @@ export class ApiError extends Error {
 }
 
 let currentToken: string | null = null;
-let onUnauthorized: (() => void) | null = null;
+let onUnauthorized: ((notice?: string) => void) | null = null;
 
 export function setApiToken(token: string | null): void {
   currentToken = token;
 }
 
-/** Called when the server says the session is no longer valid. */
-export function setUnauthorizedHandler(handler: (() => void) | null): void {
+/** Called when the server says the session is no longer valid, with a reason to show when it gave one. */
+export function setUnauthorizedHandler(handler: ((notice?: string) => void) | null): void {
   onUnauthorized = handler;
 }
 
@@ -61,7 +61,9 @@ export async function api<T = unknown>(method: string, path: string, body?: Body
     // Only a dead session (or a closed account) signs the app out; a wrong password on a
     // password-confirmed action is an ordinary error.
     const sessionEnded = (res.status === 401 && err?.code === 'unauthenticated') || err?.code === 'account_banned';
-    if (sessionEnded && currentToken && onUnauthorized) onUnauthorized();
+    // Closed because the ID showed they are under 18: sign out and say why on the welcome screen.
+    if (err?.code === 'underage' && currentToken && onUnauthorized) onUnauthorized(err.message);
+    else if (sessionEnded && currentToken && onUnauthorized) onUnauthorized();
     throw new ApiError(
       res.status,
       err?.code ?? 'http_error',

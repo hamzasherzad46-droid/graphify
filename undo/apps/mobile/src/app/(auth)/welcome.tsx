@@ -1,11 +1,13 @@
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Screen, Text } from '../../ui/components';
+import { useSession } from '../../lib/session';
+import { Button, Notice, Screen, Text } from '../../ui/components';
 import { Wordmark } from '../../ui/icons';
 import { spacing, useColors } from '../../ui/theme';
 
 export default function Welcome() {
   const c = useColors();
+  const { signedOutNotice } = useSession();
   return (
     <Screen
       footer={
@@ -18,6 +20,11 @@ export default function Welcome() {
         </View>
       }
     >
+      {signedOutNotice ? (
+        <View testID="signed-out-notice">
+          <Notice tone="danger">{signedOutNotice}</Notice>
+        </View>
+      ) : null}
       <View style={{ flex: 1, justifyContent: 'center', gap: spacing.xl }}>
         <Wordmark height={44} color={c.text} />
         <Text variant="displayL" accessibilityRole="header">

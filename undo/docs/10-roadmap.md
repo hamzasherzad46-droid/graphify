@@ -57,6 +57,18 @@ The brief's five phases are kept, with four adjustments (each marked **Decision 
 | M15c | UNDUX extras. **See who likes you**: `GET /v1/likes` gives everyone the number of people who liked them and whom they haven't decided on; only UNDUX gets who (newest first, the newest 100 at a time; nothing about them is sent otherwise), on a "Likes you" screen where they like back (a match straight away) or pass. A like is only counted or listed while the two could still match, with the same checks as Discover (both people's filters, blocks either way, banned, suspended, hidden or unverified accounts, passes either way). **Undo a pass**: `POST /v1/swipes/undo-pass` takes back the newest pass from the last 24 hours (repeat for earlier ones; people no longer available are skipped and their pass stays; one at a time per member) and the person comes back to the top of Discover; nobody is told. Not added on purpose: profile boosts or anything that buys a higher place (the terms promise nobody can pay to be shown higher), and paywalls on safety or privacy. How discovery works explains both, including that someone with UNDUX may see that you liked them. **Before launch:** the privacy notice must say this too. | **Built, not on sale** (same as M15). Verified with API tests (counts, UNDUX-only names, every exclusion, the 24-hour limit, concurrent undos) and in the web build at phone size against a local stand-in for Stripe (count and locked screen with UNDO+, "See UNDUX", liking back to a match with UNDUX, pass then undo) |
 | M16 | Learned compatibility | Needs real usage data from the beta |
 
+## 10.2c Dating section (brief of December 2026)
+
+Built in five phases, each stopped for review before the next.
+
+| Phase | Content | Status |
+| --- | --- | --- |
+| D1 Core | Age check with Stripe Identity (photo ID matched to a live selfie; under-18 IDs close the account and the app says why); intent tags Relationship, Casual and Friends (any of them; people are shown to each other only when they share one; migration 0015 carried over everyone's old choice); up to three profile prompts from a fixed list; tabs Discover (People, Wheel, Mutuals), Matches and Profile; dark by default with an Appearance setting; Report and Block under every profile card. Discovery, likes, matching, chat (text, voice, photos), unmatch, the moderation console, rounded distance only and rate limits were already built | **Built** (checked in a browser at phone size against a stand-in for Stripe's page). The test copy keeps the development age check until a restricted Stripe key is added |
+| D2 | Voice First (first message a 5–60 s voice note, text after a reply, waveform, optional transcript) and Soundtrack (up to 6 songs from iTunes Search or Deezer, 10-second official previews, music match %) | Next, after D1 is approved. A transcript needs a speech-to-text provider |
+| D3 | Profile Coach and Spark (AI, server-side only; Spark never reads chats) | Needs an Anthropic API key and the official package |
+| D4 | Matchmaker and Blind Date (verified members only, public venues, photos only when both reveal) | |
+| D5 | IRL (events from Skiddle and Ticketmaster, Plans with host approval) and Right Now (1–4 hours, verified only, both accept, expires) | Needs Skiddle and Ticketmaster keys |
+
 **Decision needed, voice messages (record in the illegal content risk assessment).**
 [01](01-product-analysis.md) planned to send voice through the same pipeline as photos. As built,
 voice messages are treated like text: delivered at once, with no automated or human check before

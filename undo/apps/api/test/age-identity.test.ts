@@ -134,8 +134,13 @@ describe('age check with Stripe Identity', () => {
     expect(rows[0]).toEqual({ status: 'banned', age_verified_at: null });
     const row = await t.pool.query(`select status, failure_reason from age_checks where id = $1`, [check.checkId]);
     expect(row.rows[0]).toEqual({ status: 'failed', failure_reason: 'under_18' });
-    // Signed out everywhere, and the email can't be used again.
-    expect((await latest(r.token)).statusCode).toBe(401);
+    // Every request with their session now gets the same explanation (the app signs out and shows
+    // it), whichever screen asks first; and the email can't be used again.
+    for (const url of ['/v1/age/checks/latest', '/v1/me']) {
+      const again = await t.app.inject({ method: 'GET', url, headers: auth(r.token) });
+      expect(again.statusCode).toBe(403);
+      expect(again.json().error.code).toBe('underage');
+    }
     const again = await t.app.inject({
       method: 'POST',
       url: '/v1/auth/register',

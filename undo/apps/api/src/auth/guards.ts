@@ -3,6 +3,7 @@ import type { AppDeps, AuthContext } from '../context';
 import { HttpError, forbidden, unauthorized } from '../errors';
 import { lookupSession } from './sessions';
 import { formatUtc } from '../mail';
+import { UNDERAGE_MESSAGE } from '../age/stripe-identity';
 
 const ACTIVE_TOUCH_MS = 5 * 60 * 1000;
 /** How long a passed staff second step lasts for a session. */
@@ -43,7 +44,16 @@ export function createGuards(deps: AppDeps): Guards {
     if (!token) throw unauthorized();
     const ctx = await lookupSession(deps.pool, token);
     if (!ctx) throw unauthorized('Your session has expired. Sign in again.');
-    if (ctx.status === 'banned') throw forbidden('account_banned', 'This account has been closed.');
+    if (ctx.status === 'banned') {
+      // Closed because the ID showed they are under 18: say so, every time, so the app can explain
+      // however it gets here (the age check screen, or opening the app again later).
+      const { rows } = await deps.pool.query<{ failure_reason: string | null }>(
+        `select failure_reason from age_checks where user_id = $1 order by created_at desc limit 1`,
+        [ctx.userId],
+      );
+      if (rows[0]?.failure_reason === 'under_18') throw new HttpError(403, 'underage', UNDERAGE_MESSAGE);
+      throw forbidden('account_banned', 'This account has been closed.');
+    }
     req.auth = ctx;
 
     const now = Date.now();

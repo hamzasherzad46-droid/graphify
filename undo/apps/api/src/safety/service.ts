@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { AppDeps } from '../context';
 import type { Queryable } from '../db';
+import { promptQuestion } from '@undo/shared';
 import { audit } from '../audit';
+import { promptsJson } from '../profiles/prompts';
 import { removeMatchBetween, type MatchRecord } from '../matching/routes';
 
 /**
@@ -27,6 +29,8 @@ export async function blockUser(db: Queryable, blockerId: string, blockedId: str
 export interface EvidenceSnapshot {
   displayName: string | null;
   bio: string | null;
+  /** Their prompt answers, with the question as worded at the time. Missing on reports made before prompts. */
+  prompts?: Array<{ question: string; answer: string }>;
   city: string | null;
   /** Copies of the reported person's photos, stored under evidence/<reportId>/. */
   photoKeys: string[];
@@ -60,6 +64,10 @@ export async function captureEvidence(
 ): Promise<{ snapshot: EvidenceSnapshot; messages: EvidenceMessage[] }> {
   const profile = await db.query<{ display_name: string; bio: string; city: string }>(
     `select display_name, bio, city from profiles where user_id = $1`,
+    [reportedId],
+  );
+  const prompts = await db.query<{ prompts: Array<{ promptId: string; answer: string }> }>(
+    `select ${promptsJson('$1')} as prompts`,
     [reportedId],
   );
   const photos = await db.query<{ id: string; storage_key: string }>(
@@ -127,6 +135,8 @@ export async function captureEvidence(
     snapshot: {
       displayName: p?.display_name ?? null,
       bio: p?.bio ?? null,
+      // Every saved answer, even to a prompt no longer offered.
+      prompts: (prompts.rows[0]?.prompts ?? []).map((x) => ({ question: promptQuestion(x.promptId) ?? x.promptId, answer: x.answer })),
       city: p?.city ?? null,
       photoKeys,
     },

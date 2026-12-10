@@ -2,6 +2,7 @@ import { ageOn, displayDistanceKm, sortIntents, type Gender, type IntentTag, typ
 import type { Queryable } from './db';
 import { signMediaUrl } from './media/signing';
 import type { Config } from './config';
+import { promptsJson, toPromptDtos } from './profiles/prompts';
 
 interface PersonRow {
   user_id: string;
@@ -19,6 +20,7 @@ interface PersonRow {
   show_distance: boolean;
   show_active: boolean;
   photos: Array<{ id: string; key: string; thumb: string }>;
+  prompts: Array<{ promptId: string; answer: string }>;
 }
 
 const ACTIVE_RECENTLY_MS = 24 * 60 * 60 * 1000;
@@ -61,7 +63,8 @@ export async function loadPersonCards(
                               order by ph.position)
                 from photos ph
                where ph.user_id = u.id and ph.moderation_status = 'approved'
-            ), '[]'::json) as photos
+            ), '[]'::json) as photos,
+            ${promptsJson('u.id')} as prompts
        from viewer, users u
        join profiles p on p.user_id = u.id
        left join privacy_settings ps on ps.user_id = u.id
@@ -77,6 +80,7 @@ export async function loadPersonCards(
       gender: r.gender,
       intents: sortIntents(r.intents),
       bio: r.bio,
+      prompts: toPromptDtos(r.prompts),
       interests: r.interests,
       languages: r.languages,
       city: r.city,

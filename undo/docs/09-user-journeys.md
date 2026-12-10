@@ -47,7 +47,7 @@ confirmation, and the server refuses to start in production with it enabled.
 ## J4. Discover and match (P1)
 
 1. Discover shows one person at a time with photo, name, age, distance (if allowed), intent tags, bio,
-   interests and **why you're seeing them** ("You both like climbing and jazz", "You're both looking
+   interests and **why you're seeing them** ("You both like climbing and jazz", "You’re both looking
    for friends").
 2. Mode switch: **For you** (compatibility) or **Random** with a one-line explanation of each.
 3. Like or Pass. A like on someone who already liked you → "It's a match" moment → Message now or

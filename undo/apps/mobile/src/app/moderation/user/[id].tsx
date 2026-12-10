@@ -115,6 +115,14 @@ export default function MemberDetail() {
                 {u.profile.city}
               </Text>
               {u.profile.bio ? <Text style={{ marginTop: spacing.xs }}>{u.profile.bio}</Text> : null}
+              {u.profile.prompts.map((p) => (
+                <View key={p.question} style={{ marginTop: spacing.sm }}>
+                  <Text variant="caption" muted>
+                    {p.question}
+                  </Text>
+                  <Text>{p.answer}</Text>
+                </View>
+              ))}
             </Section>
           ) : null}
 

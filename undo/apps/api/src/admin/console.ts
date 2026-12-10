@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import {
   AccountActionInput,
+  promptQuestion,
   StaffGrantInput,
   StaffRoleInput,
   type AdminUserDetailDto,
@@ -16,6 +17,7 @@ import { isUuid, parse } from '../lib/validate';
 import { audit } from '../audit';
 import { authOf, type Guards } from '../auth/guards';
 import { signMediaUrl } from '../media/signing';
+import { promptsJson } from '../profiles/prompts';
 import { applyAccountAction, notifyAccountAction } from './actions';
 import { adminPremium } from '../premium/routes';
 import { REPORT_SELECT, toSummary, type ReportRow } from './routes';
@@ -147,6 +149,10 @@ export function registerConsoleRoutes(app: FastifyInstance, deps: AppDeps, guard
       );
       const u = rows[0];
       if (!u) throw notFound('Account not found.');
+      const prompts = await pool.query<{ prompts: Array<{ promptId: string; answer: string }> }>(
+        `select ${promptsJson('$1')} as prompts`,
+        [u.id],
+      );
       const photos = await pool.query<{ storage_key: string; moderation_status: 'pending' | 'approved' | 'rejected' }>(
         `select storage_key, moderation_status from photos where user_id = $1 order by position`,
         [u.id],
@@ -175,6 +181,10 @@ export function registerConsoleRoutes(app: FastifyInstance, deps: AppDeps, guard
             ? {
                 displayName: u.display_name,
                 bio: u.bio ?? '',
+                prompts: (prompts.rows[0]?.prompts ?? []).map((x) => ({
+                  question: promptQuestion(x.promptId) ?? x.promptId,
+                  answer: x.answer,
+                })),
                 city: u.city ?? '',
                 photos: photos.rows.map((p) => ({ url: sign(p.storage_key), status: p.moderation_status })),
               }

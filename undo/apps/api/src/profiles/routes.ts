@@ -13,7 +13,9 @@ import { audit } from '../audit';
 import { HttpError } from '../errors';
 import { parse } from '../lib/validate';
 import { authOf, type Guards } from '../auth/guards';
+import { withTransaction } from '../db';
 import { loadMe } from './me';
+import { replacePrompts } from './prompts';
 
 export function registerProfileRoutes(app: FastifyInstance, deps: AppDeps, guards: Guards): void {
   const { pool, config, limiter } = deps;
@@ -24,27 +26,31 @@ export function registerProfileRoutes(app: FastifyInstance, deps: AppDeps, guard
     const auth = authOf(req);
     await limiter.hit('profile', auth.userId, 60, 3600);
     const p = parse(ProfileInput, req.body);
-    await pool.query(
-      `insert into profiles (user_id, display_name, bio, gender, intents, languages, interests,
-                             country_code, city)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       on conflict (user_id) do update set
-         display_name = excluded.display_name, bio = excluded.bio, gender = excluded.gender,
-         intents = excluded.intents,
-         languages = excluded.languages, interests = excluded.interests,
-         country_code = excluded.country_code, city = excluded.city, updated_at = now()`,
-      [
-        auth.userId,
-        p.displayName,
-        p.bio,
-        p.gender,
-        sortIntents(p.intents),
-        p.languages,
-        p.interests,
-        p.countryCode,
-        p.city,
-      ],
-    );
+    await withTransaction(pool, async (tx) => {
+      await tx.query(
+        `insert into profiles (user_id, display_name, bio, gender, intents, languages, interests,
+                               country_code, city)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         on conflict (user_id) do update set
+           display_name = excluded.display_name, bio = excluded.bio, gender = excluded.gender,
+           intents = excluded.intents,
+           languages = excluded.languages, interests = excluded.interests,
+           country_code = excluded.country_code, city = excluded.city, updated_at = now()`,
+        [
+          auth.userId,
+          p.displayName,
+          p.bio,
+          p.gender,
+          sortIntents(p.intents),
+          p.languages,
+          p.interests,
+          p.countryCode,
+          p.city,
+        ],
+      );
+      // Left out (as older app versions do): the saved prompts stay as they are.
+      if (p.prompts !== undefined) await replacePrompts(tx, auth.userId, p.prompts);
+    });
     return loadMe(pool, config, auth.userId);
   });
 

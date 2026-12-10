@@ -49,12 +49,21 @@ export interface PhotoDto {
   thumbUrl: string;
 }
 
+/** A prompt answered on a profile. `question` is the wording from PROFILE_PROMPTS. */
+export interface ProfilePromptDto {
+  promptId: string;
+  question: string;
+  answer: string;
+}
+
 export interface ProfileDto {
   displayName: string;
   bio: string;
   gender: Gender;
   /** What they're here for: any of relationship, casual and friends. */
   intents: IntentTag[];
+  /** Up to three, in the order chosen. */
+  prompts: ProfilePromptDto[];
   languages: string[];
   interests: string[];
   countryCode: string;
@@ -120,6 +129,7 @@ export interface PersonCardDto {
   gender: Gender;
   intents: IntentTag[];
   bio: string;
+  prompts: ProfilePromptDto[];
   interests: string[];
   languages: string[];
   city: string;
@@ -438,6 +448,8 @@ export interface ReportDetailDto extends ReportSummaryDto {
   snapshot: {
     displayName: string | null;
     bio: string | null;
+    /** Their prompt answers when the report was made (empty for reports made before prompts existed). */
+    prompts: Array<{ question: string; answer: string }>;
     city: string | null;
     photos: Array<{ url: string }>;
   };
@@ -548,6 +560,7 @@ export interface AdminUserDetailDto extends AdminUserSummaryDto {
   profile: {
     displayName: string;
     bio: string;
+    prompts: Array<{ question: string; answer: string }>;
     city: string;
     photos: Array<{ url: string; status: 'pending' | 'approved' | 'rejected' }>;
   } | null;

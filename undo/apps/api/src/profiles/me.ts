@@ -11,13 +11,15 @@ import type { Config } from '../config';
 import type { Queryable } from '../db';
 import { notFound } from '../errors';
 import { signMediaUrl } from '../media/signing';
+import { promptsJson, toPromptDtos } from './prompts';
 
 export async function loadMe(db: Queryable, config: Config, userId: string): Promise<MeDto> {
   const { rows } = await db.query(
     `select u.id, u.email, u.email_verified_at, u.date_of_birth, u.status, u.age_verified_at, u.created_at,
             exists (select 1 from staff_members s where s.user_id = u.id) as is_staff,
             (select status from age_checks a where a.user_id = u.id order by created_at desc limit 1) as last_age_check,
-            to_jsonb(p) as profile, to_jsonb(d) as prefs, to_jsonb(ps) as privacy
+            to_jsonb(p) as profile, to_jsonb(d) as prefs, to_jsonb(ps) as privacy,
+            ${promptsJson('u.id')} as prompts
        from users u
        left join profiles p on p.user_id = u.id
        left join discovery_preferences d on d.user_id = u.id
@@ -64,6 +66,7 @@ export async function loadMe(db: Queryable, config: Config, userId: string): Pro
         bio: p.bio as string,
         gender: p.gender as Gender,
         intents: sortIntents(p.intents as string[]),
+        prompts: toPromptDtos(r.prompts as Array<{ promptId: string; answer: string }>),
         languages: p.languages as string[],
         interests: p.interests as string[],
         countryCode: p.country_code as string,

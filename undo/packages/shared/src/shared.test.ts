@@ -14,6 +14,8 @@ import {
   RegisterInput,
   snapLocation,
   sortIntents,
+  PROFILE_PROMPTS,
+  promptQuestion,
   themes,
 } from './index';
 
@@ -146,5 +148,18 @@ describe('list validation messages', () => {
     expect(none.error?.issues[0]?.message).toBe('Choose at least 1 option');
     const twice = PreferencesInput.safeParse({ seekGenders: ['woman', 'woman'], ageMin: 25, ageMax: 35, maxDistanceKm: 50 });
     expect(twice.error?.issues[0]?.message).toBe('Each option can only be chosen once');
+  });
+});
+
+describe('profile prompts', () => {
+  it('has unique ids the database accepts, and questions short enough to show on a card', () => {
+    const ids = PROFILE_PROMPTS.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const p of PROFILE_PROMPTS) {
+      expect(p.id).toMatch(/^[a-z_]{1,40}$/);
+      expect(p.text.length).toBeLessThanOrEqual(60);
+      expect(promptQuestion(p.id)).toBe(p.text);
+    }
+    expect(promptQuestion('nope')).toBeNull();
   });
 });

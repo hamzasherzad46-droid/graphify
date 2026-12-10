@@ -105,7 +105,7 @@ describe('discovery filters', () => {
     expect(await ids(relationshipOnly)).not.toContain(viewer.userId);
     const card = (await discover(t, viewer)).cards.find((x) => x.userId === casual.userId)!;
     expect(card.intents).toEqual(['relationship', 'casual']);
-    expect(card.reasons).toContain("You're both up for something casual");
+    expect(card.reasons).toContain('You’re both up for something casual');
   });
 
   it('hides hidden profiles, people without an approved photo, and unverified accounts', async () => {
@@ -175,7 +175,7 @@ describe('ranking modes', () => {
     const top = res.cards[0]!;
     expect(top.sharedInterests.sort()).toEqual(['climbing', 'coffee', 'jazz']);
     expect(top.reasons).toContain('You both like jazz, climbing and coffee');
-    expect(top.reasons).toContain("You're both looking for a relationship");
+    expect(top.reasons).toContain('You’re both looking for a relationship');
     expect(top.reasons).toContain('You both speak Spanish');
   });
 

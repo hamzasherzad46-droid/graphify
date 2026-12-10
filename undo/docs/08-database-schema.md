@@ -40,6 +40,7 @@ erDiagram
 | `one_time_codes` | Email verification and password reset codes | Code stored as a keyed hash; expiry; attempt counter |
 | `age_checks` | Age assurance attempts and outcomes | Outcome only — no images, no document data |
 | `profiles` | Public profile | Display name, bio, gender, `intents` (one or more of relationship / casual / friends, migration 0015), languages, interests (catalogue slugs), country, city, **snapped** coordinates, visibility |
+| `profile_prompts` | Prompt answers on a profile | Up to 3 per profile (`position` 0–2); `prompt_id` from the fixed list in `packages/shared` (`PROFILE_PROMPTS`, which only grows); answer 1–200 characters, no links (checked by the API); copied into report evidence |
 | `photos` | Profile photos | Re-encoded, metadata-free; `moderation_status` (`pending` / `approved` / `rejected`); only `approved` photos are shown to others; max 6 |
 | `discovery_preferences` | Who the user wants to see | Genders sought, age range (18+), max distance |
 | `privacy_settings` | Privacy controls | Show distance, read receipts, typing indicators, active status |

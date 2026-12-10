@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import {
   COUNTRIES,
   GENDERS,
@@ -10,6 +10,9 @@ import {
   INTEREST_CATEGORIES,
   INTERESTS,
   LANGUAGES,
+  MAX_PROFILE_PROMPTS,
+  OFFERED_PROMPTS,
+  PROMPT_ANSWER_MAX,
   sortIntents,
   type Gender,
   type IntentTag,
@@ -17,8 +20,8 @@ import {
   type ProfileDto,
 } from '@undo/shared';
 import { errorMessage, fieldErrors, put } from '../lib/api';
-import { Button, Chip, ChipRow, Field, Notice, Section, Text } from '../ui/components';
-import { spacing, useColors } from '../ui/theme';
+import { Button, Chip, ChipRow, Field, IconButton, Notice, Section, Text } from '../ui/components';
+import { radii, spacing, useColors } from '../ui/theme';
 
 const COMMON_LANGUAGES = ['en', 'es', 'fr', 'de', 'it', 'pt', 'pl', 'ar', 'ur', 'hi', 'pa', 'bn', 'zh', 'ro', 'tr'];
 
@@ -38,6 +41,10 @@ export function ProfileForm({
   const [intents, setIntents] = useState<IntentTag[]>(initial?.intents ?? []);
   const [languages, setLanguages] = useState<string[]>(initial?.languages ?? ['en']);
   const [interests, setInterests] = useState<string[]>(initial?.interests ?? []);
+  const [prompts, setPrompts] = useState<Array<{ promptId: string; question: string; answer: string }>>(
+    initial?.prompts ?? [],
+  );
+  const [choosingPrompt, setChoosingPrompt] = useState(false);
   const [countryCode, setCountryCode] = useState(initial?.countryCode ?? 'GB');
   const [city, setCity] = useState(initial?.city ?? '');
   const [languageQuery, setLanguageQuery] = useState('');
@@ -78,6 +85,7 @@ export function ProfileForm({
         intents: sortIntents(intents),
         languages,
         interests,
+        prompts: prompts.map(({ promptId, answer }) => ({ promptId, answer })),
         countryCode,
         city,
       });
@@ -136,6 +144,79 @@ export function ProfileForm({
             : 'You’ll see people who picked at least one of the same.'}
         </Text>
         {fieldError('intents') ? <Text variant="caption" color={c.danger}>{fieldError('intents')}</Text> : null}
+      </Section>
+
+      <Section title={`Prompts · ${prompts.length}/${MAX_PROFILE_PROMPTS} (optional)`}>
+        <Text variant="caption" muted style={{ marginBottom: spacing.sm }}>
+          Answer up to {MAX_PROFILE_PROMPTS}. They show on your profile, in this order. No links or contact details.
+        </Text>
+        {prompts.map((p, i) => (
+          <View
+            key={p.promptId}
+            style={{ borderWidth: 1, borderColor: c.border, borderRadius: radii.card, padding: spacing.sm, marginBottom: spacing.sm }}
+          >
+            <Field
+              label={p.question}
+              value={p.answer}
+              onChangeText={(answer) => setPrompts(prompts.map((x, j) => (j === i ? { ...x, answer } : x)))}
+              multiline
+              maxLength={PROMPT_ANSWER_MAX}
+              style={{ minHeight: 72, textAlignVertical: 'top' }}
+              hint={`${p.answer.length}/${PROMPT_ANSWER_MAX}`}
+              error={fieldError(`prompts.${i}`)}
+              testID={`prompt-answer-${p.promptId}`}
+            />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.md }}>
+              {i > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Move “${p.question}” up`}
+                  onPress={() => setPrompts([...prompts.slice(0, i - 1), p, prompts[i - 1]!, ...prompts.slice(i + 1)])}
+                  hitSlop={8}
+                  testID={`prompt-up-${p.promptId}`}
+                >
+                  <Text variant="secondary" color={c.primary}>
+                    Move up
+                  </Text>
+                </Pressable>
+              ) : null}
+              <IconButton
+                icon="trash"
+                label={`Remove “${p.question}”`}
+                size={36}
+                tone="plain"
+                onPress={() => setPrompts(prompts.filter((_, j) => j !== i))}
+                testID={`prompt-remove-${p.promptId}`}
+              />
+            </View>
+          </View>
+        ))}
+        {prompts.length < MAX_PROFILE_PROMPTS ? (
+          choosingPrompt ? (
+            <View style={{ gap: spacing.xs }}>
+              <Text variant="caption" muted>
+                Choose a prompt
+              </Text>
+              <ChipRow>
+                {OFFERED_PROMPTS.filter((q) => !prompts.some((p) => p.promptId === q.id)).map((q) => (
+                  <Chip
+                    key={q.id}
+                    label={q.text}
+                    onPress={() => {
+                      setPrompts([...prompts, { promptId: q.id, question: q.text, answer: '' }]);
+                      setChoosingPrompt(false);
+                    }}
+                    testID={`prompt-choose-${q.id}`}
+                  />
+                ))}
+              </ChipRow>
+              <Button label="Cancel" kind="ghost" onPress={() => setChoosingPrompt(false)} />
+            </View>
+          ) : (
+            <Button label="Add a prompt" kind="secondary" icon="plus" onPress={() => setChoosingPrompt(true)} testID="add-prompt" />
+          )
+        ) : null}
+        {fields.prompts ? <Text variant="caption" color={c.danger}>{fields.prompts}</Text> : null}
       </Section>
 
       <Section title={`Interests · ${interests.length}/10 (choose at least 3)`}>

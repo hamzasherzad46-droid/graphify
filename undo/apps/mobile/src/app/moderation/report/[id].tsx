@@ -134,6 +134,14 @@ export default function ReportDetail() {
               </Text>
             ) : null}
             {r.snapshot.bio ? <Text style={{ marginTop: spacing.xs }}>{r.snapshot.bio}</Text> : null}
+            {r.snapshot.prompts.map((p) => (
+              <View key={p.question} style={{ marginTop: spacing.sm }}>
+                <Text variant="caption" muted>
+                  {p.question}
+                </Text>
+                <Text>{p.answer}</Text>
+              </View>
+            ))}
           </Section>
 
           <Section title={r.messages.some((m) => m.plan) ? `Messages and plans (${r.messages.length})` : `Messages (${r.messages.length})`}>

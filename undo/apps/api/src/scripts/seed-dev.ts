@@ -9,6 +9,7 @@ import { processPhoto } from '../media/images';
 import { createStorage } from '../media/storage';
 import { migrate } from '../migrate';
 import { codeFor } from '../mutuals/routes';
+import { replacePrompts } from '../profiles/prompts';
 
 /**
  * Development seed data: demo accounts near a location so discovery, matching and messaging can
@@ -46,6 +47,16 @@ const likeEmail = arg('like');
 const NAMES = ['Ava', 'Ben', 'Chloe', 'Dev', 'Ema', 'Femi', 'Grace', 'Hugo', 'Isla', 'Jay', 'Kemi', 'Leo', 'Maya', 'Nico',
   'Omar', 'Priya', 'Quinn', 'Rosa', 'Sami', 'Tara', 'Uma', 'Vik', 'Wren', 'Yusuf', 'Zara', 'Alex', 'Robin', 'Sasha'];
 const GENDERS = ['woman', 'man', 'nonbinary'] as const;
+/** Prompt answers for demo accounts (each gets one or two), marked as demo text. */
+const DEMO_PROMPTS: Array<[string, string]> = [
+  ['perfect_sunday', 'Demo answer: a long walk, then a longer lunch.'],
+  ['talk_for_hours', 'Demo answer: old maps and why cities grew where they did.'],
+  ['easy_first_date', 'Demo answer: coffee and a walk by the river.'],
+  ['learning_now', 'Demo answer: how to make proper bread.'],
+  ['ask_me_about', 'Demo answer: the best bus routes in town.'],
+  ['comfort_food', 'Demo answer: anything with noodles.'],
+];
+
 /** A mix of what demo accounts are here for, so whatever tags you pick, some of them match. */
 const INTENT_MIXES = [
   ['relationship', 'casual', 'friends'],
@@ -153,6 +164,8 @@ try {
          values ($1, $2, $3, $4, $5, $6, $7, 0, 'approved', now())`,
         [photoId, id, key, thumb, image.width, image.height, image.sha256],
       );
+      const prompts = i % 3 === 2 ? [] : [pick(DEMO_PROMPTS, i), ...(i % 2 ? [pick(DEMO_PROMPTS, i + 3)] : [])];
+      await replacePrompts(db, id, prompts.map(([promptId, answer]) => ({ promptId, answer })));
       if (!visible) await db.query(`update profiles set visible = false where user_id = $1`, [id]);
       return id;
     });

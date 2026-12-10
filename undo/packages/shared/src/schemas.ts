@@ -39,6 +39,38 @@ export function sortIntents(tags: readonly string[]): IntentTag[] {
   return INTENT_TAGS.filter((t) => tags.includes(t));
 }
 
+/**
+ * Profile prompts: a member answers up to three of these. Ids are stored, so this list only grows:
+ * to stop offering a prompt, mark it `retired` (saved answers to it stop being shown) rather than
+ * deleting or rewording it.
+ */
+export const PROFILE_PROMPTS: ReadonlyArray<{ id: string; text: string; retired?: boolean }> = [
+  { id: 'perfect_sunday', text: 'My idea of a perfect Sunday' },
+  { id: 'talk_for_hours', text: 'I could talk for hours about' },
+  { id: 'green_flag', text: 'A green flag I look for' },
+  { id: 'small_win', text: 'A small win from this week' },
+  { id: 'easy_first_date', text: 'An easy first date with me' },
+  { id: 'opinion_defend', text: 'An opinion I’ll happily defend' },
+  { id: 'learning_now', text: 'Something I’m learning right now' },
+  { id: 'comfort_food', text: 'My go-to comfort food' },
+  { id: 'place_changed_me', text: 'A place that changed how I see things' },
+  { id: 'friends_describe', text: 'My friends would describe me as' },
+  { id: 'this_weekend', text: 'This weekend you’ll find me' },
+  { id: 'ask_me_about', text: 'Ask me about' },
+  { id: 'last_laugh', text: 'The last thing that made me laugh out loud' },
+  { id: 'get_along_if', text: 'We’ll get along if you' },
+  { id: 'unexpected_skill', text: 'A skill nobody expects me to have' },
+];
+/** The prompts a member can choose from now. */
+export const OFFERED_PROMPTS = PROFILE_PROMPTS.filter((p) => !p.retired);
+export const MAX_PROFILE_PROMPTS = 3;
+export const PROMPT_ANSWER_MAX = 200;
+const OFFERED_QUESTIONS = new Map(OFFERED_PROMPTS.map((p) => [p.id, p.text]));
+/** The question for a prompt id, or null when the id is unknown or retired. */
+export function promptQuestion(id: string): string | null {
+  return OFFERED_QUESTIONS.get(id) ?? null;
+}
+
 export const REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🔥'] as const;
 export type Reaction = (typeof REACTIONS)[number];
 
@@ -153,6 +185,22 @@ export const ProfileInput = z
       .default(''),
     gender: z.enum(GENDERS),
     intents: uniqueArray(z.enum(INTENT_TAGS), 1, INTENT_TAGS.length, 'option', 'options'),
+    /** Up to three prompts with answers, in the order shown. Left out: the saved prompts stay as they are. */
+    prompts: z
+      .array(
+        z.object({
+          promptId: z.string().refine((id) => promptQuestion(id) !== null, 'Choose a prompt from the list'),
+          answer: z
+            .string()
+            .trim()
+            .min(1, 'Write an answer, or remove this prompt')
+            .max(PROMPT_ANSWER_MAX, `Keep each answer under ${PROMPT_ANSWER_MAX} characters`)
+            .refine((v) => !LINK_PATTERN.test(v), 'Links are not allowed in answers'),
+        }),
+      )
+      .max(MAX_PROFILE_PROMPTS, `Choose at most ${MAX_PROFILE_PROMPTS} prompts`)
+      .refine((a) => new Set(a.map((x) => x.promptId)).size === a.length, 'Each prompt can only be used once')
+      .optional(),
     languages: uniqueArray(
       z.string().refine((c) => LANGUAGE_CODES.has(c), 'Unknown language'),
       1,

@@ -27,8 +27,9 @@ Phase 1 of the backend is implemented and tested end to end against PostgreSQL a
   registration and the database rejects any date of birth under 18.
 - **Age check gate**: no member feature works until the age check is passed.
 - **Profiles**: name, bio (no links), gender, intent tags (any of Relationship, Casual, Friends),
-  languages, interests, country and town, optional location snapped to a ~1 km grid, visibility
-  toggle, privacy settings (distance, read receipts, typing, active status).
+  up to three prompts from a fixed list with short answers (no links), languages, interests,
+  country and town, optional location snapped to a ~1 km grid, visibility toggle, privacy settings
+  (distance, read receipts, typing, active status).
 - **Photos**: up to six; decoded and re-encoded so EXIF and GPS data are removed; duplicates and tiny
   images refused; served only through signed, expiring links; manual moderation queue.
 - **Discovery**: two modes. *Compatibility* ranks people by shared interests, languages, intent tags,

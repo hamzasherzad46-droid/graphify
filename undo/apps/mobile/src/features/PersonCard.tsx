@@ -100,6 +100,19 @@ export function PersonCard({ person }: { person: PersonCardDto | DiscoveryCardDt
 
       {person.bio ? <Text>{person.bio}</Text> : null}
 
+      {person.prompts.map((p) => (
+        <View
+          key={p.promptId}
+          style={{ backgroundColor: c.surface, borderRadius: radii.card, borderWidth: 1, borderColor: c.border, padding: spacing.md, gap: spacing.xxs }}
+          testID={`card-prompt-${p.promptId}`}
+        >
+          <Text variant="secondary" muted>
+            {p.question}
+          </Text>
+          <Text variant="title">{p.answer}</Text>
+        </View>
+      ))}
+
       <View style={{ gap: spacing.xs }}>
         <Text variant="overline" muted>
           Interests

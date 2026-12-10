@@ -19,9 +19,9 @@ export interface Score {
 }
 
 const INTENT_REASONS: Record<IntentTag, string> = {
-  relationship: "You're both looking for a relationship",
-  casual: "You're both up for something casual",
-  friends: "You're both looking for friends",
+  relationship: 'You’re both looking for a relationship',
+  casual: 'You’re both up for something casual',
+  friends: 'You’re both looking for friends',
 };
 
 const languageNames = new Map(LANGUAGES.map((l) => [l.code, l.name]));

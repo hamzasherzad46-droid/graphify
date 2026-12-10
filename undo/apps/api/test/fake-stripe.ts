@@ -1,6 +1,10 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { StripeCheckoutSession, StripePrice, StripeSubscription } from '../src/premium/stripe';
+import type { StripeCheckoutSession, StripePrice, StripeSubscription, StripeVerificationSession } from '../src/premium/stripe';
+
+/** The keys the stand-in accepts: a secret key, and a restricted key that may read sensitive Identity results. */
+export const FAKE_SECRET_KEY = 'sk_test_fake123';
+export const FAKE_IDENTITY_KEY = 'rk_test_identity123';
 
 /**
  * A stand-in for the parts of Stripe's API that Premium calls, for tests only. It answers in the
@@ -18,6 +22,8 @@ export class FakeStripe {
   readonly prices = new Map<string, StripePrice>();
   readonly sessions = new Map<string, StripeCheckoutSession & { _params: URLSearchParams }>();
   readonly subscriptions = new Map<string, StripeSubscription>();
+  /** Stripe Identity sessions, with the date of birth Stripe would read off the ID. */
+  readonly verifications = new Map<string, StripeVerificationSession & { _params: URLSearchParams; _dob: { day: number; month: number; year: number } | null }>();
   readonly requests: RecordedRequest[] = [];
   /** Answer the next N requests matching this with an error. */
   failures: Array<{ match: RegExp; status: number; times: number }> = [];
@@ -27,7 +33,10 @@ export class FakeStripe {
 
   /** Where the hosted pages (Checkout, billing page) would be. A local harness can point these at its own pages. */
   constructor(
-    private readonly pages = { checkout: 'https://checkout.stripe.test/c/pay', portal: 'https://billing.stripe.test/p/session' },
+    private readonly pages: { checkout: string; portal: string; identity?: string } = {
+      checkout: 'https://checkout.stripe.test/c/pay',
+      portal: 'https://billing.stripe.test/p/session',
+    },
   ) {}
 
   async start(): Promise<void> {
@@ -47,10 +56,11 @@ export class FakeStripe {
           fail.times -= 1;
           return send(fail.status, { error: { type: 'api_error', message: 'Simulated failure' } });
         }
-        if (req.headers.authorization !== 'Bearer sk_test_fake123') {
+        const key = req.headers.authorization?.replace(/^Bearer /, '');
+        if (key !== FAKE_SECRET_KEY && key !== FAKE_IDENTITY_KEY) {
           return send(401, { error: { type: 'invalid_request_error', message: 'Invalid API Key provided' } });
         }
-        send(...this.route(req.method!, path!, form));
+        send(...this.route(req.method!, path!, form, key));
       });
     });
     await new Promise<void>((resolve) => this.server!.listen(0, '127.0.0.1', resolve));
@@ -65,8 +75,46 @@ export class FakeStripe {
     return [404, { error: { type: 'invalid_request_error', code: 'resource_missing', message: `No such ${what}` } }];
   }
 
-  private route(method: string, path: string, form: URLSearchParams): [number, unknown] {
+  private route(method: string, path: string, form: URLSearchParams, key: string): [number, unknown] {
     let m: RegExpMatchArray | null;
+    if (method === 'POST' && path === '/v1/identity/verification_sessions') {
+      const id = `vs_test_${++this.counter}abc`;
+      const v = {
+        id,
+        object: 'identity.verification_session' as const,
+        status: 'requires_input',
+        type: form.get('type') ?? 'document',
+        livemode: false,
+        client_reference_id: form.get('client_reference_id'),
+        metadata: { user_id: form.get('metadata[user_id]') ?? '', age_check_id: form.get('metadata[age_check_id]') ?? '' },
+        url: `${this.pages.identity ?? 'https://verify.stripe.test/start'}/${id}`,
+        last_error: null,
+        verified_outputs: null,
+        _params: form,
+        _dob: null,
+      };
+      this.verifications.set(id, v);
+      return [200, this.publicVerification(v, false)];
+    }
+    if ((m = path.match(/^\/v1\/identity\/verification_sessions\/([^/]+)(\/cancel)?$/))) {
+      const v = this.verifications.get(decodeURIComponent(m[1]!));
+      if (!v) return this.missing('identity.verification_session');
+      if (method === 'POST' && m[2]) {
+        if (v.status !== 'requires_input') {
+          return [400, { error: { type: 'invalid_request_error', message: `This VerificationSession is ${v.status} and can't be canceled.` } }];
+        }
+        v.status = 'canceled';
+        return [200, this.publicVerification(v, false)];
+      }
+      if (method === 'GET') {
+        const wantsDob = [...form.entries()].some(([k, val]) => k.startsWith('expand') && val === 'verified_outputs.dob');
+        // Like Stripe: sensitive results only for a restricted key allowed to read them.
+        if (wantsDob && key !== FAKE_IDENTITY_KEY) {
+          return [403, { error: { type: 'invalid_request_error', message: 'To access sensitive verification results, configure a restricted API key with appropriate permissions.' } }];
+        }
+        return [200, this.publicVerification(v, wantsDob)];
+      }
+    }
     if (method === 'GET' && (m = path.match(/^\/v1\/prices\/([^/]+)$/))) {
       const price = this.prices.get(decodeURIComponent(m[1]!));
       return price ? [200, price] : this.missing('price');
@@ -118,6 +166,29 @@ export class FakeStripe {
         data: sub.items.data.map((item) => ({ ...item, price: { ...item.price, product: this.prices.get(item.price.id)?.product } })),
       },
     };
+  }
+
+  private publicVerification(v: StripeVerificationSession & { _params: URLSearchParams; _dob: unknown }, withDob: boolean): StripeVerificationSession {
+    const { _params, _dob, ...rest } = v;
+    void _params;
+    const verified = rest.status === 'verified';
+    return {
+      ...rest,
+      url: rest.status === 'requires_input' ? rest.url : null,
+      verified_outputs: verified ? (withDob ? { dob: _dob as { day: number; month: number; year: number } | null } : {}) : null,
+    };
+  }
+
+  /** What happens on Stripe's page: the person finishes (or not), and Stripe decides. */
+  finishVerification(
+    id: string,
+    o: { status: 'verified' | 'processing' | 'requires_input' | 'canceled'; dob?: { day: number; month: number; year: number } | null; error?: string; livemode?: boolean },
+  ): void {
+    const v = this.verifications.get(id)!;
+    v.status = o.status;
+    v._dob = o.dob ?? null;
+    v.last_error = o.error ? { code: o.error, reason: `Simulated ${o.error}` } : null;
+    if (o.livemode !== undefined) v.livemode = o.livemode;
   }
 
   publicSession(s: StripeCheckoutSession & { _params?: URLSearchParams }): StripeCheckoutSession {

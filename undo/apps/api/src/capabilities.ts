@@ -1,6 +1,6 @@
 import { REALTIME_PATH, type CapabilitiesDto } from '@undo/shared';
 import type { AppDeps } from './context';
-import { DEVELOPMENT_AGE_PROVIDER } from './age/routes';
+import { ageProvider } from './age/routes';
 
 /**
  * What this deployment can actually do. The app reads this and hides anything that is not
@@ -16,8 +16,9 @@ export function capabilities(deps: AppDeps): CapabilitiesDto {
       testInbox: deps.config.env !== 'production' && deps.mailer.kind === 'console',
     },
     ageAssurance: {
-      provider: DEVELOPMENT_AGE_PROVIDER.id,
-      highlyEffective: DEVELOPMENT_AGE_PROVIDER.highlyEffective,
+      provider: ageProvider(deps.config).id,
+      highlyEffective: ageProvider(deps.config).highlyEffective,
+      testMode: deps.config.ageIdentity?.testMode ?? false,
     },
     media: { storage: deps.storage.kind, moderation: deps.config.photoModeration },
     demoAccountsLikeBack: deps.config.demoAccountsLikeBack,

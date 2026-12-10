@@ -18,6 +18,28 @@ export type OnboardingStep = 'verify_email' | 'age_check' | 'profile' | 'photos'
 
 export type AgeStatus = 'unverified' | 'pending' | 'verified' | 'failed';
 
+/** POST /v1/age/checks: a new age check. `url` is Stripe's page to open (single use, never stored). */
+export interface AgeCheckStartDto {
+  checkId: string;
+  provider: 'development' | 'stripe_identity';
+  method: string;
+  highlyEffective: boolean;
+  label: string;
+  url: string | null;
+}
+
+/**
+ * GET /v1/age/checks/latest: where your newest age check stands, brought up to date from the provider.
+ * "waiting": not finished on Stripe's page yet. "processing": Stripe is still checking.
+ * "retry": that attempt didn't pass (see `message`); start a new one. "expired": it was cancelled or replaced.
+ */
+export interface AgeCheckStateDto {
+  checkId: string | null;
+  status: 'none' | 'waiting' | 'processing' | 'passed' | 'retry' | 'expired' | 'error';
+  message: string | null;
+  me: MeDto;
+}
+
 export interface PhotoDto {
   id: string;
   position: number;
@@ -317,9 +339,12 @@ export interface CapabilitiesDto {
     testInbox: boolean;
   };
   ageAssurance: {
-    provider: string;
+    /** "development" is a self-declaration stand-in; "stripe_identity" checks a photo ID against a live selfie. */
+    provider: 'development' | 'stripe_identity';
     /** True only for a vendor method Ofcom recognises as capable of being highly effective. */
     highlyEffective: boolean;
+    /** Stripe's test mode: no real ID is checked, and Stripe's page offers made-up results. */
+    testMode: boolean;
   };
   media: { storage: 'local' | 'database' | 's3'; moderation: 'manual' | 'auto_approve_development' };
   /** Development only: seeded demo accounts like back anyone who likes them and accept connection requests. */

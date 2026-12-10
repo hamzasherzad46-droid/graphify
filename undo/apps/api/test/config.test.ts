@@ -135,4 +135,34 @@ describe('configuration', () => {
       expect(problems.join('\n')).toMatch(/STRIPE_API_BASE/);
     });
   });
+
+  describe('age checks with Stripe Identity', () => {
+    it('uses the development stand-in unless Stripe Identity is chosen', () => {
+      const c = loadConfig(base);
+      expect(c.ageAssuranceProvider).toBe('development');
+      expect(c.ageIdentity).toBeNull();
+    });
+
+    it('needs a key that can read verification results', () => {
+      expect(() => loadConfig({ ...base, AGE_ASSURANCE_PROVIDER: 'stripe_identity' })).toThrow(/STRIPE_IDENTITY_KEY is required/);
+      expect(() => loadConfig({ ...base, AGE_ASSURANCE_PROVIDER: 'stripe_identity', STRIPE_IDENTITY_KEY: 'pk_test_abc' })).toThrow(
+        /STRIPE_IDENTITY_KEY must be/,
+      );
+      const c = loadConfig({ ...base, AGE_ASSURANCE_PROVIDER: 'stripe_identity', STRIPE_IDENTITY_KEY: 'rk_test_abc123' });
+      expect(c.ageIdentity).toEqual({ key: 'rk_test_abc123', apiBase: 'https://api.stripe.com', testMode: true });
+    });
+
+    it('counts as a real check in production, but not with a test key', () => {
+      const problemsWith = (key: string) => {
+        try {
+          loadConfig({ ...base, NODE_ENV: 'production', AGE_ASSURANCE_PROVIDER: 'stripe_identity', STRIPE_IDENTITY_KEY: key });
+          return [];
+        } catch (err) {
+          return (err as ConfigError).problems;
+        }
+      };
+      expect(problemsWith('rk_live_abc123').join('\n')).not.toMatch(/AGE_ASSURANCE_PROVIDER|STRIPE_IDENTITY_KEY/);
+      expect(problemsWith('rk_test_abc123').join('\n')).toMatch(/STRIPE_IDENTITY_KEY is a test key/);
+    });
+  });
 });

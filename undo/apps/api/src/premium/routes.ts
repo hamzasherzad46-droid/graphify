@@ -13,6 +13,7 @@ import {
   type PremiumTier,
 } from '@undo/shared';
 import type { AppDeps } from '../context';
+import { handleIdentityEvent } from '../age/stripe-identity';
 import type { Queryable } from '../db';
 import { HttpError, notFound } from '../errors';
 import { parse } from '../lib/validate';
@@ -287,6 +288,10 @@ export function registerPremiumRoutes(app: FastifyInstance, deps: AppDeps, guard
             [object.id],
           );
         }
+      }
+      if (event.type.startsWith('identity.verification_session.') && typeof object.id === 'string') {
+        // Age checks (Stripe Identity), when they run on the same Stripe account.
+        await handleIdentityEvent(deps, object.id, req.log);
       }
       // Anything else isn't needed; it's still recorded so a repeat is recognised.
       await pool.query(`insert into webhook_events (provider, event_id, type) values ('stripe', $1, $2) on conflict do nothing`, [

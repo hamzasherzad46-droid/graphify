@@ -46,6 +46,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     corsOrigins: ['http://localhost:8081'],
     mail: { transport: 'console', smtpUrl: null, from: 'UNDO <test@example.com>' },
     ageAssuranceProvider: 'development',
+    ageIdentity: null,
     media: { storage: 'local', localDir: '' },
     photoModeration: 'auto_approve_development',
     webAppDir: null,

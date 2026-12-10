@@ -45,7 +45,7 @@ async function verifiedMember(): Promise<{ token: string; email: string }> {
 describe('capabilities', () => {
   it('reports only what really works, and flags development stand-ins', async () => {
     const caps = json<CapabilitiesDto>(await t.app.inject({ method: 'GET', url: '/v1/capabilities' }));
-    expect(caps.ageAssurance).toEqual({ provider: 'development', highlyEffective: false });
+    expect(caps.ageAssurance).toEqual({ provider: 'development', highlyEffective: false, testMode: false });
     expect(caps.email.deliversRealEmail).toBe(false);
     expect(caps.features).toMatchObject({ discovery: true, matching: true, messaging: true, wheel: true, wheelDailySpins: 3, mutuals: true });
     expect(caps.features).toMatchObject({

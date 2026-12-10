@@ -14,7 +14,13 @@ export interface Config {
   publicApiUrl: string;
   corsOrigins: string[];
   mail: { transport: 'console' | 'smtp'; smtpUrl: string | null; from: string };
-  ageAssuranceProvider: 'development';
+  ageAssuranceProvider: 'development' | 'stripe_identity';
+  /**
+   * Stripe Identity (AGE_ASSURANCE_PROVIDER=stripe_identity): a photo ID checked against a live
+   * selfie. The key must be allowed to read sensitive verification results (the date of birth on
+   * the ID), which Stripe only gives restricted keys; see docs/05-partnerships.md.
+   */
+  ageIdentity: { key: string; apiBase: string; testMode: boolean } | null;
   media: { storage: 'local' | 'database'; localDir: string };
   photoModeration: 'manual' | 'auto_approve_development';
   /** Built web app (expo export output) to serve from this server, or null to serve the API only. */
@@ -118,9 +124,13 @@ const EnvSchema = z.object({
   MAIL_TRANSPORT: z.enum(['console', 'smtp']).default('console'),
   SMTP_URL: z.string().min(1).optional(),
   MAIL_FROM: z.string().min(3).default('UNDO <no-reply@localhost>'),
-  // Only the development stand-in exists today. A real provider (for example Yoti or Persona)
-  // needs a commercial agreement and credentials; see docs/05-partnerships.md.
-  AGE_ASSURANCE_PROVIDER: z.enum(['development']).default('development'),
+  // "development" is a self-declaration stand-in; "stripe_identity" checks a photo ID against a
+  // live selfie through Stripe Identity (needs STRIPE_IDENTITY_KEY). See docs/05-partnerships.md.
+  AGE_ASSURANCE_PROVIDER: z.enum(['development', 'stripe_identity']).default('development'),
+  STRIPE_IDENTITY_KEY: z
+    .string()
+    .regex(/^(sk|rk)_(test|live)_[A-Za-z0-9]+$/, 'STRIPE_IDENTITY_KEY must be a Stripe restricted key (rk_…) or secret key (sk_…)')
+    .optional(),
   MEDIA_STORAGE: z.enum(['local', 'database']).default('local'),
   MEDIA_LOCAL_DIR: z.string().default('.data/media'),
   PHOTO_MODERATION: z.enum(['manual', 'auto_approve_development']).default('manual'),
@@ -253,6 +263,12 @@ export function productionProblems(config: Config): string[] {
   if (config.premium.stripe?.testMode) {
     problems.push('STRIPE_SECRET_KEY is a test key: nobody would actually be charged. Use the live key in production.');
   }
+  if (config.ageIdentity?.testMode) {
+    problems.push('STRIPE_IDENTITY_KEY is a test key: Stripe test mode never checks a real ID. Use a live key in production.');
+  }
+  if (config.ageIdentity && config.ageIdentity.apiBase !== 'https://api.stripe.com') {
+    problems.push('STRIPE_API_BASE is for tests only. Remove it in production.');
+  }
   if (config.premium.stripe && config.premium.stripe.apiBase !== 'https://api.stripe.com') {
     problems.push('STRIPE_API_BASE is for tests only. Remove it in production.');
   }
@@ -309,6 +325,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     COMPANION_SIGNOFF: present(env.COMPANION_SIGNOFF),
     PREMIUM_WHEEL_DAILY_SPINS: present(env.PREMIUM_WHEEL_DAILY_SPINS),
     STRIPE_SECRET_KEY: present(env.STRIPE_SECRET_KEY)?.trim(),
+    STRIPE_IDENTITY_KEY: present(env.STRIPE_IDENTITY_KEY)?.trim(),
     STRIPE_WEBHOOK_SECRET: present(env.STRIPE_WEBHOOK_SECRET)?.trim(),
     STRIPE_PRICES: present(env.STRIPE_PRICES),
     STRIPE_PORTAL_CONFIGURATION: present(env.STRIPE_PORTAL_CONFIGURATION)?.trim(),
@@ -325,6 +342,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     throw new ConfigError(['SMTP_URL is required when MAIL_TRANSPORT=smtp']);
   }
   const stripeProblems: string[] = [];
+  if (e.AGE_ASSURANCE_PROVIDER === 'stripe_identity' && !e.STRIPE_IDENTITY_KEY) {
+    stripeProblems.push(
+      'STRIPE_IDENTITY_KEY is required with AGE_ASSURANCE_PROVIDER=stripe_identity: a Stripe restricted key that can read sensitive verification results.',
+    );
+  }
   if (e.STRIPE_SECRET_KEY && !e.STRIPE_WEBHOOK_SECRET) {
     stripeProblems.push('STRIPE_WEBHOOK_SECRET is required with STRIPE_SECRET_KEY: without it, payments could never switch Premium on.');
   }
@@ -349,6 +371,14 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       .filter(Boolean),
     mail: { transport: e.MAIL_TRANSPORT, smtpUrl: e.SMTP_URL ?? null, from: e.MAIL_FROM },
     ageAssuranceProvider: e.AGE_ASSURANCE_PROVIDER,
+    ageIdentity:
+      e.AGE_ASSURANCE_PROVIDER === 'stripe_identity' && e.STRIPE_IDENTITY_KEY
+        ? {
+            key: e.STRIPE_IDENTITY_KEY,
+            apiBase: e.STRIPE_API_BASE.replace(/\/+$/, ''),
+            testMode: /^(sk|rk)_test_/.test(e.STRIPE_IDENTITY_KEY),
+          }
+        : null,
     media: { storage: e.MEDIA_STORAGE, localDir: e.MEDIA_LOCAL_DIR },
     photoModeration: e.PHOTO_MODERATION,
     webAppDir: e.WEB_APP_DIR ?? null,

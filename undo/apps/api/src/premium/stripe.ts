@@ -52,6 +52,22 @@ export interface StripeSubscription {
   items: { data: Array<{ current_period_end?: number; price: { id: string; product?: string | StripeProduct } }> };
 }
 
+/** Stripe Identity: a photo ID checked against a selfie (only the fields UNDO reads). */
+export interface StripeVerificationSession {
+  id: string;
+  object: 'identity.verification_session';
+  status: 'requires_input' | 'processing' | 'verified' | 'canceled' | string;
+  type: string;
+  livemode: boolean;
+  client_reference_id: string | null;
+  metadata: Record<string, string>;
+  /** Single use, valid for 48 hours: never stored or logged. */
+  url: string | null;
+  last_error: { code: string | null; reason: string | null } | null;
+  /** `dob` is only there when asked for, with a key allowed to read sensitive results. */
+  verified_outputs?: { dob?: { day: number | null; month: number | null; year: number | null } | null } | null;
+}
+
 export interface StripeCheckoutSession {
   id: string;
   url: string | null;
@@ -145,6 +161,35 @@ export class StripeClient {
   /** With each item's product, so the tier it buys can be read from the product's `undo_tier`. */
   getSubscription(id: string): Promise<StripeSubscription> {
     return this.request('GET', `/v1/subscriptions/${encodeURIComponent(id)}`, { expand: ['items.data.price.product'] });
+  }
+
+  /**
+   * An age check: a photo ID (passport, driving licence or national ID card) photographed live
+   * with the camera, and a selfie that has to match it.
+   */
+  createVerificationSession(params: { userId: string; checkId: string; returnUrl: string }): Promise<StripeVerificationSession> {
+    return this.request('POST', '/v1/identity/verification_sessions', {
+      type: 'document',
+      client_reference_id: params.userId,
+      metadata: { user_id: params.userId, age_check_id: params.checkId },
+      return_url: params.returnUrl,
+      options: {
+        document: {
+          allowed_types: ['passport', 'driving_license', 'id_card'],
+          require_live_capture: true,
+          require_matching_selfie: true,
+        },
+      },
+    });
+  }
+
+  /** With the date of birth read from the ID (Stripe only gives it to a key allowed to see it). */
+  getVerificationSession(id: string): Promise<StripeVerificationSession> {
+    return this.request('GET', `/v1/identity/verification_sessions/${encodeURIComponent(id)}`, { expand: ['verified_outputs.dob'] });
+  }
+
+  cancelVerificationSession(id: string): Promise<StripeVerificationSession> {
+    return this.request('POST', `/v1/identity/verification_sessions/${encodeURIComponent(id)}/cancel`, {});
   }
 
   /** Ends a subscription now (used when the account is deleted). */

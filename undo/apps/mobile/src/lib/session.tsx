@@ -26,6 +26,12 @@ interface SessionApi extends SessionState {
 
 const SessionContext = createContext<SessionApi | null>(null);
 
+/** The server said this sign-in is over: the session expired or was revoked, or the account was closed. */
+export function endsSession(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return false;
+  return (err.status === 401 && err.code === 'unauthenticated') || err.code === 'account_banned' || err.code === 'underage';
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [state, setState] = useState<SessionState>({
@@ -71,6 +77,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           const me = await get<MeDto>('/v1/me');
           if (!cancelled) setState({ status: 'signed_in', token, me, capabilities, startupError: null });
         } catch (err) {
+          // Only the server saying the session or account has ended signs the app out. A network
+          // blip or a server error (for example during a deploy) keeps the sign-in and shows
+          // "Try again" below, instead of signing the person out.
+          if (!endsSession(err)) throw err;
           setApiToken(null);
           await tokenStore.clear();
           const signedOutNotice = err instanceof ApiError && err.code === 'underage' ? err.message : null;

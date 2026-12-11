@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestContext, type TestContext } from './helpers';
-import { OsmPlaces, areaLabel, venuesFromOverpass } from '../src/places/osm';
+import { OsmPlaces, areaLabel, venuesFromNominatim, venuesFromOverpass } from '../src/places/osm';
 import { PlacesUnavailableError } from '../src/places/provider';
 import { EventsUnavailableError, TicketmasterEvents, listingFrom } from '../src/irl/ticketmaster';
 import { geohash } from '../src/irl/geohash';
@@ -161,6 +161,62 @@ describe('OpenStreetMap: public venues (Overpass)', () => {
     expect(calls.slice(3).map((c) => new URL(c.url).host)).toEqual(['ok.example']);
   });
 
+  it('reads Nominatim place results the same way, skipping private places', () => {
+    const results = [
+      { osm_type: 'node', osm_id: 7, lat: '51.5203', lon: '-0.08', category: 'amenity', type: 'cafe', name: 'Corner Café', address: { house_number: '3', road: 'Bow Lane', postcode: 'E1 1AA' }, extratags: {} },
+      { osm_type: 'way', osm_id: 8, lat: '51.5201', lon: '-0.08', category: 'amenity', type: 'cafe', name: 'Staff Canteen', extratags: { access: 'private' } },
+      { osm_type: 'node', osm_id: 9, lat: '51.5202', lon: '-0.08', category: 'shop', type: 'coffee', name: 'Bean Shop' },
+      { osm_type: 'node', osm_id: 10, lat: '51.5202', lon: '-0.08', category: 'amenity', type: 'cafe', name: '' },
+    ];
+    expect(venuesFromNominatim(results, 51.52, -0.08)).toEqual([
+      { name: 'Corner Café', kind: 'Café', lat: 51.5203, lng: -0.08, address: '3 Bow Lane, E1 1AA', mapUrl: 'https://www.openstreetmap.org/node/7' },
+    ]);
+  });
+
+  it('asks Nominatim for places of the same kind when no Overpass server answers', async () => {
+    const { fn, calls } = fakeFetch((call) => {
+      if (call.url.includes('overpass')) return { status: 503, body: null };
+      const q = new URL(call.url).searchParams.get('q');
+      if (q === '[pub]') return { body: [] };
+      return { body: [{ osm_type: 'node', osm_id: 5, lat: '51.5205', lon: '-0.0801', category: 'amenity', type: 'bar', name: 'The Bar', extratags: null }] };
+    });
+    const osm = new OsmPlaces({
+      nominatimUrl: 'https://nominatim.example/',
+      overpassUrls: ['https://overpass.example/api/interpreter'],
+      userAgent: UA,
+      db: t.pool,
+      fetch: fn,
+    });
+    const lat = 51 + Math.random() / 10;
+    const venues = await osm.venuesNear(lat, -0.08, 'drinks');
+    expect(venues.map((v) => [v.name, v.kind])).toEqual([['The Bar', 'Bar']]);
+    const nominatim = calls.filter((c) => c.url.startsWith('https://nominatim.example/search?'));
+    expect(nominatim).toHaveLength(2);
+    const first = new URL(nominatim[0]!.url).searchParams;
+    expect(first.get('q')).toBe('[pub]');
+    expect(first.get('bounded')).toBe('1');
+    expect(first.get('format')).toBe('jsonv2');
+    const box = first.get('viewbox')!.split(',').map(Number);
+    expect(box[0]).toBeLessThan(-0.08);
+    expect(box[2]).toBeGreaterThan(-0.08);
+    expect(box[1]! - box[3]!).toBeCloseTo((2 * 800) / 111_320, 4);
+    expect(nominatim[0]!.init.headers['user-agent']).toBe(UA);
+    expect(new URL(nominatim[1]!.url).searchParams.get('q')).toBe('[bar]');
+    // Still one request a second.
+    expect(nominatim[1]!.at - nominatim[0]!.at).toBeGreaterThanOrEqual(1050);
+    // Cached like any other answer.
+    const before = calls.length;
+    await osm.venuesNear(lat, -0.08, 'drinks');
+    expect(calls.length).toBe(before);
+  });
+
+  it('trusts an Overpass answer of none nearby, without asking Nominatim', async () => {
+    const { fn, calls } = fakeFetch(() => ({ body: { elements: [] } }));
+    const osm = new OsmPlaces({ nominatimUrl: 'https://nominatim.example/', overpassUrls: ['https://overpass.example/api/interpreter'], userAgent: UA, db: t.pool, fetch: fn });
+    expect(await osm.venuesNear(-50 - Math.random(), 5, 'walk')).toEqual([]);
+    expect(calls.every((c) => c.url.includes('overpass'))).toBe(true);
+  });
+
   it('says why every server failed', async () => {
     const refused = Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } });
     const osm = new OsmPlaces({
@@ -171,6 +227,15 @@ describe('OpenStreetMap: public venues (Overpass)', () => {
       fetch: fakeFetch((call) => (call.url.startsWith('https://a.') ? refused : { status: 429, body: null })).fn,
     });
     await expect(osm.venuesNear(40 + Math.random(), 5, 'walk')).rejects.toThrow('a.example failed (ECONNREFUSED); b.example answered 429');
+    // With Nominatim as well, both reasons are given.
+    const both = new OsmPlaces({
+      nominatimUrl: 'https://nominatim.example/',
+      overpassUrls: ['https://a.example/api/interpreter'],
+      userAgent: UA,
+      db: t.pool,
+      fetch: fakeFetch((call) => (call.url.startsWith('https://a.') ? refused : { status: 503, body: null })).fn,
+    });
+    await expect(both.venuesNear(41 + Math.random(), 5, 'walk')).rejects.toThrow('a.example failed (ECONNREFUSED)). Nominatim: answered 503');
   });
 
   it('reports a failure instead of pretending', async () => {

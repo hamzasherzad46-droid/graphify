@@ -43,6 +43,19 @@ const VENUE_FILTERS: Record<VenueVibe, string[]> = {
   casual: ['["amenity"~"^(bar|pub|cafe)$"]'],
 };
 
+/**
+ * Nominatim's own words for the same places, used only when no Overpass server answers: with a
+ * small bounded area, "[cafe]" returns a selection of cafés in it (its search documentation).
+ */
+const NOMINATIM_KEYWORDS: Record<VenueVibe, string[]> = {
+  coffee: ['cafe'],
+  drinks: ['pub', 'bar'],
+  food: ['restaurant'],
+  culture: ['museum', 'gallery'],
+  walk: ['park'],
+  casual: ['pub', 'bar', 'cafe'],
+};
+
 const KIND_LABELS: Record<string, string> = {
   'amenity=cafe': 'Café',
   'amenity=bar': 'Bar',
@@ -58,6 +71,13 @@ interface NominatimResult {
   lat?: unknown;
   lon?: unknown;
   display_name?: unknown;
+  osm_type?: unknown;
+  osm_id?: unknown;
+  category?: unknown;
+  type?: unknown;
+  name?: unknown;
+  address?: Record<string, unknown>;
+  extratags?: Record<string, unknown> | null;
 }
 
 interface OverpassElement {
@@ -125,6 +145,31 @@ export function venuesFromOverpass(elements: OverpassElement[], lat: number, lng
   }
   out.sort((a, b) => a.km - b.km);
   return out.slice(0, 10).map(({ km: _km, ...v }) => v);
+}
+
+/** Turns Nominatim place results into venues, with the same rules as Overpass ones. */
+export function venuesFromNominatim(results: NominatimResult[], lat: number, lng: number): VenueDto[] {
+  const elements: OverpassElement[] = [];
+  for (const r of results) {
+    const category = str(r.category);
+    const type = str(r.type);
+    const access = str(r.extratags?.access);
+    if (!category || !type || (access && /^(private|no)$/.test(access))) continue;
+    elements.push({
+      type: r.osm_type,
+      id: r.osm_id,
+      lat: r.lat,
+      lon: r.lon,
+      tags: {
+        name: r.name,
+        [category]: type,
+        'addr:housenumber': r.address?.house_number,
+        'addr:street': r.address?.road,
+        'addr:postcode': r.address?.postcode,
+      },
+    });
+  }
+  return venuesFromOverpass(elements, lat, lng);
 }
 
 /** How long one Overpass server gets before the next one is tried. */
@@ -205,6 +250,24 @@ export class OsmPlaces implements PlacesProvider {
     const cached = await cacheGet<VenueDto[]>(this.options.db, key, VENUE_CACHE_SECONDS);
     if (cached) return cached;
 
+    let venues: VenueDto[];
+    try {
+      venues = await this.overpassVenues(lat, lng, vibe);
+    } catch (err) {
+      if (!(err instanceof PlacesUnavailableError) || !this.options.nominatimUrl) throw err;
+      // No Overpass server answered: ask Nominatim for a few places of the same kind instead.
+      try {
+        venues = await this.nominatimVenues(lat, lng, vibe);
+      } catch (second) {
+        if (!(second instanceof PlacesUnavailableError)) throw second;
+        throw new PlacesUnavailableError(`${err.message} Nominatim: ${second.message}`);
+      }
+    }
+    await cachePut(this.options.db, key, venues);
+    return venues;
+  }
+
+  private async overpassVenues(lat: number, lng: number, vibe: VenueVibe): Promise<VenueDto[]> {
     let venues: VenueDto[] = [];
     for (const radius of VENUE_RADII) {
       const parts = VENUE_FILTERS[vibe]
@@ -217,8 +280,44 @@ export class OsmPlaces implements PlacesProvider {
       venues = venuesFromOverpass(elements as OverpassElement[], lat, lng);
       if (venues.length) break;
     }
-    await cachePut(this.options.db, key, venues);
     return venues;
+  }
+
+  /** One request per kind of place and area size, spaced like every Nominatim request. */
+  private async nominatimVenues(lat: number, lng: number, vibe: VenueVibe): Promise<VenueDto[]> {
+    for (const radius of VENUE_RADII) {
+      const dLat = radius / 111_320;
+      const dLng = radius / (111_320 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
+      const viewbox = [lng - dLng, lat + dLat, lng + dLng, lat - dLat].map((v) => v.toFixed(5)).join(',');
+      for (const keyword of NOMINATIM_KEYWORDS[vibe]) {
+        await this.nominatimTurn();
+        const params = new URLSearchParams({
+          q: `[${keyword}]`,
+          format: 'jsonv2',
+          viewbox,
+          bounded: '1',
+          limit: '20',
+          addressdetails: '1',
+          extratags: '1',
+        });
+        let body: unknown;
+        try {
+          const res = await this.fetchImpl(`${this.options.nominatimUrl!.replace(/\/+$/, '')}/search?${params}`, {
+            headers: { 'user-agent': this.options.userAgent, accept: 'application/json', 'accept-language': 'en' },
+            signal: AbortSignal.timeout(10_000),
+          });
+          if (!res.ok) throw new PlacesUnavailableError(`answered ${res.status}`);
+          body = await res.json();
+        } catch (err) {
+          if (err instanceof PlacesUnavailableError) throw err;
+          throw new PlacesUnavailableError(whyFailed(err));
+        }
+        if (!Array.isArray(body)) throw new PlacesUnavailableError('answered with something unexpected');
+        const venues = venuesFromNominatim(body as NominatimResult[], lat, lng);
+        if (venues.length) return venues;
+      }
+    }
+    return [];
   }
 
   /** Asks each Overpass server in turn until one answers; says why each one didn't. */
@@ -271,7 +370,7 @@ function hostOf(url: string): string {
 /** A short reason for the log: a timeout, or the network error's code. Never anything about a member. */
 function whyFailed(err: unknown): string {
   if (err instanceof Error) {
-    if (err.name === 'TimeoutError' || err.name === 'AbortError') return `didn’t answer in ${OVERPASS_TIMEOUT_MS / 1000} s`;
+    if (err.name === 'TimeoutError' || err.name === 'AbortError') return 'didn’t answer in time';
     const cause = (err as { cause?: { code?: unknown; message?: unknown } }).cause;
     if (cause && typeof cause.code === 'string') return `failed (${cause.code})`;
     if (err instanceof SyntaxError) return 'sent something that isn’t JSON';

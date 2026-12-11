@@ -244,7 +244,7 @@ export class OsmPlaces implements PlacesProvider {
     return places;
   }
 
-  async venuesNear(lat: number, lng: number, vibe: VenueVibe): Promise<VenueDto[]> {
+  async venuesNear(lat: number, lng: number, vibe: VenueVibe, onFallback?: (why: string) => void): Promise<VenueDto[]> {
     if (!this.venues) return [];
     const key = `venues:${vibe}:${lat.toFixed(3)},${lng.toFixed(3)}`;
     const cached = await cacheGet<VenueDto[]>(this.options.db, key, VENUE_CACHE_SECONDS);
@@ -258,6 +258,7 @@ export class OsmPlaces implements PlacesProvider {
       // No Overpass server answered: ask Nominatim for a few places of the same kind instead.
       try {
         venues = await this.nominatimVenues(lat, lng, vibe);
+        onFallback?.(err.message);
       } catch (second) {
         if (!(second instanceof PlacesUnavailableError)) throw second;
         throw new PlacesUnavailableError(`${err.message} Nominatim: ${second.message}`);

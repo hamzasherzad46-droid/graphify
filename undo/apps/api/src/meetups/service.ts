@@ -143,7 +143,9 @@ export async function findVenue(deps: Pick<AppDeps, 'pool' | 'pubsub' | 'places'
   let status: 'found' | 'none' | 'pending' = 'none';
   if (deps.places?.venues) {
     try {
-      const venues = await deps.places.venuesNear(m.lat, m.lng, m.vibe);
+      const venues = await deps.places.venuesNear(m.lat, m.lng, m.vibe, (why) =>
+        log.warn({ err: why, meetupId }, 'venue search used its backup service'),
+      );
       venue = venues[0] ?? null;
       status = venue ? 'found' : 'none';
     } catch (err) {

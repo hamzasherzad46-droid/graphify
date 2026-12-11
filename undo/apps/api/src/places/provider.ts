@@ -14,8 +14,11 @@ export interface PlacesProvider {
   readonly venues: boolean;
   /** Areas matching a name, best first, optionally within one country (ISO 3166-1 alpha-2). */
   searchAreas(query: string, countryCode: string | null): Promise<PlaceDto[]>;
-  /** Named public places for `vibe` near a point, nearest first. */
-  venuesNear(lat: number, lng: number, vibe: VenueVibe): Promise<VenueDto[]>;
+  /**
+   * Named public places for `vibe` near a point, nearest first. `onFallback` hears why the main
+   * venue service failed when a backup service answered instead, so the failure can be logged.
+   */
+  venuesNear(lat: number, lng: number, vibe: VenueVibe, onFallback?: (why: string) => void): Promise<VenueDto[]>;
 }
 
 /** The service didn't answer, or answered with something unusable. */

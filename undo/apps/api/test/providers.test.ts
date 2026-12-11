@@ -188,8 +188,11 @@ describe('OpenStreetMap: public venues (Overpass)', () => {
       fetch: fn,
     });
     const lat = 51 + Math.random() / 10;
-    const venues = await osm.venuesNear(lat, -0.08, 'drinks');
+    const heard: string[] = [];
+    const venues = await osm.venuesNear(lat, -0.08, 'drinks', (why) => heard.push(why));
     expect(venues.map((v) => [v.name, v.kind])).toEqual([['The Bar', 'Bar']]);
+    // The caller hears why Overpass failed, so it can be logged.
+    expect(heard).toEqual(['Venue search didn’t answer (overpass.example answered 503).']);
     const nominatim = calls.filter((c) => c.url.startsWith('https://nominatim.example/search?'));
     expect(nominatim).toHaveLength(2);
     const first = new URL(nominatim[0]!.url).searchParams;
@@ -213,8 +216,10 @@ describe('OpenStreetMap: public venues (Overpass)', () => {
   it('trusts an Overpass answer of none nearby, without asking Nominatim', async () => {
     const { fn, calls } = fakeFetch(() => ({ body: { elements: [] } }));
     const osm = new OsmPlaces({ nominatimUrl: 'https://nominatim.example/', overpassUrls: ['https://overpass.example/api/interpreter'], userAgent: UA, db: t.pool, fetch: fn });
-    expect(await osm.venuesNear(-50 - Math.random(), 5, 'walk')).toEqual([]);
+    const heard: string[] = [];
+    expect(await osm.venuesNear(-50 - Math.random(), 5, 'walk', (why) => heard.push(why))).toEqual([]);
     expect(calls.every((c) => c.url.includes('overpass'))).toBe(true);
+    expect(heard).toEqual([]);
   });
 
   it('says why every server failed', async () => {

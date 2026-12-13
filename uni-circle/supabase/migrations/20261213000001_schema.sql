@@ -341,7 +341,8 @@ create table messages (
   shared_item      jsonb check (shared_item is null or jsonb_typeof(shared_item) = 'object'),
   deleted_at       timestamptz,
   created_at       timestamptz not null default now(),
-  check (body is not null or attachment_path is not null or shared_item is not null)
+  -- A live message needs some content; a deleted one has its content wiped.
+  check (deleted_at is not null or body is not null or attachment_path is not null or shared_item is not null)
 );
 create index messages_conversation_idx on messages (conversation_id, created_at desc);
 

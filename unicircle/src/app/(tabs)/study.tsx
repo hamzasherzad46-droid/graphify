@@ -24,7 +24,7 @@ export default function Study() {
         </Card>
         <Card tone="lavender" onPress={() => router.push('/ask')} style={{ flex: 1, padding: space.xl }}>
           <Ionicons name="sparkles-outline" size={22} color={colors.lavenderInk} />
-          <Text style={{ color: colors.navy, fontSize: 16, fontWeight: '600', marginTop: space.xl }}>Ask AI</Text>
+          <Text style={{ color: colors.ink, fontSize: 16, fontWeight: '600', marginTop: space.xl }}>Ask AI</Text>
           <Text style={{ color: colors.textMuted, fontSize: 13, marginTop: 4 }}>From your lectures</Text>
         </Card>
       </FadeIn>

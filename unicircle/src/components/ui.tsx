@@ -116,7 +116,7 @@ export function Screen({
 }) {
   const insets = useSafeAreaInsets();
   const header = title ? (
-    <View style={styles.header}>
+    <View style={S().header}>
       <View style={{ flex: 1 }}>
         {subtitle ? <Text style={[type.caption, { marginBottom: 4 }]}>{subtitle}</Text> : null}
         <Text style={type.display} accessibilityRole="header">
@@ -128,7 +128,7 @@ export function Screen({
   ) : null;
   if (!scroll) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top + space.md }]}>
+      <View style={[S().screen, { paddingTop: insets.top + space.md }]}>
         {header}
         <View style={[{ flex: 1 }, contentStyle]}>{children}</View>
       </View>
@@ -136,7 +136,7 @@ export function Screen({
   }
   return (
     <ScrollView
-      style={styles.screen}
+      style={S().screen}
       contentContainerStyle={[{ paddingTop: insets.top + space.md, paddingBottom: 140 }, contentStyle]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
@@ -158,15 +158,15 @@ export function Card({
   onPress?: () => void;
   tone?: 'default' | 'navy' | 'lavender' | 'blue';
 }) {
-  const toneStyle = tone === 'navy' ? styles.cardNavy : tone === 'lavender' ? styles.cardLavender : tone === 'blue' ? styles.cardBlue : styles.cardDefault;
+  const toneStyle = tone === 'navy' ? S().cardNavy : tone === 'lavender' ? S().cardLavender : tone === 'blue' ? S().cardBlue : S().cardDefault;
   if (onPress) {
     return (
-      <PressableScale onPress={onPress} style={[styles.card, toneStyle, style]} accessibilityRole="button">
+      <PressableScale onPress={onPress} style={[S().card, toneStyle, style]} accessibilityRole="button">
         {children}
       </PressableScale>
     );
   }
-  return <View style={[styles.card, toneStyle, style]}>{children}</View>;
+  return <View style={[S().card, toneStyle, style]}>{children}</View>;
 }
 
 export function Section({
@@ -184,7 +184,7 @@ export function Section({
 }) {
   return (
     <View style={[{ marginTop: space.xxl }, style]}>
-      <View style={styles.sectionHead}>
+      <View style={S().sectionHead}>
         <Text style={type.heading}>{title}</Text>
         {action ? (
           <Pressable onPress={onAction} hitSlop={10}>
@@ -217,13 +217,13 @@ export function Button({
   small?: boolean;
 }) {
   const bg = { primary: colors.navy, secondary: colors.lavenderSoft, ghost: 'transparent', accent: colors.blue, danger: colors.dangerSoft }[variant];
-  const fg = { primary: colors.white, secondary: colors.lavenderInk, ghost: colors.navy, accent: colors.white, danger: colors.danger }[variant];
+  const fg = { primary: colors.white, secondary: colors.lavenderInk, ghost: colors.ink, accent: colors.white, danger: colors.danger }[variant];
   return (
     <PressableScale
       onPress={disabled || loading ? undefined : onPress}
       style={[
-        styles.button,
-        small && styles.buttonSmall,
+        S().button,
+        small && S().buttonSmall,
         { backgroundColor: bg, opacity: disabled ? 0.45 : 1 },
         variant === 'ghost' && { borderWidth: 1, borderColor: colors.border },
         style,
@@ -254,28 +254,28 @@ export function IconButton({
   return (
     <PressableScale
       onPress={onPress}
-      style={[styles.iconBtn, { width: size, height: size, backgroundColor: bg }, tone === 'light' && shadow]}
+      style={[S().iconBtn, { width: size, height: size, backgroundColor: bg }, tone === 'light' && shadow]}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Ionicons name={icon} size={size * 0.48} color={tone === 'navy' ? colors.white : colors.navy} />
+      <Ionicons name={icon} size={size * 0.48} color={tone === 'navy' ? colors.white : colors.ink} />
     </PressableScale>
   );
 }
 
 export function Chip({ label, active, onPress, color, icon }: { label: string; active?: boolean; onPress?: () => void; color?: string; icon?: IconName }) {
   return (
-    <PressableScale onPress={onPress} style={[styles.chip, active ? { backgroundColor: colors.navy, borderColor: colors.navy } : null]}>
-      {color ? <View style={[styles.dot, { backgroundColor: color }]} /> : null}
-      {icon ? <Ionicons name={icon} size={14} color={active ? colors.white : colors.navy} /> : null}
-      <Text style={[type.caption, { color: active ? colors.white : colors.navy, fontWeight: '600' }]}>{label}</Text>
+    <PressableScale onPress={onPress} style={[S().chip, active ? { backgroundColor: colors.navy, borderColor: colors.navy } : null]}>
+      {color ? <View style={[S().dot, { backgroundColor: color }]} /> : null}
+      {icon ? <Ionicons name={icon} size={14} color={active ? colors.white : colors.ink} /> : null}
+      <Text style={[type.caption, { color: active ? colors.white : colors.ink, fontWeight: '600' }]}>{label}</Text>
     </PressableScale>
   );
 }
 
 export function Tag({ label, color = colors.lavenderInk, bg = colors.lavenderSoft }: { label: string; color?: string; bg?: string }) {
   return (
-    <View style={[styles.tag, { backgroundColor: bg }]}>
+    <View style={[S().tag, { backgroundColor: bg }]}>
       <Text style={{ fontSize: 11, fontWeight: '700', color, letterSpacing: 0.2 }}>{label}</Text>
     </View>
   );
@@ -291,12 +291,12 @@ export function Segmented<T extends string>({ options, value, onChange, style }:
   }, [idx, x]);
   const seg = width ? (width - 8) / options.length : 0;
   return (
-    <View style={[styles.segmented, style]} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
-      {seg > 0 && <Animated.View style={[styles.segIndicator, { width: seg, transform: [{ translateX: Animated.multiply(x, seg) }] }]} />}
+    <View style={[S().segmented, style]} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
+      {seg > 0 && <Animated.View style={[S().segIndicator, { width: seg, transform: [{ translateX: Animated.multiply(x, seg) }] }]} />}
       {options.map((o) => (
         <Pressable
           key={o}
-          style={styles.segItem}
+          style={S().segItem}
           onPress={() => {
             tap();
             onChange(o);
@@ -304,7 +304,7 @@ export function Segmented<T extends string>({ options, value, onChange, style }:
           accessibilityRole="tab"
           accessibilityState={{ selected: o === value }}
         >
-          <Text style={[type.caption, { fontWeight: '700', color: o === value ? colors.navy : colors.textMuted }]}>{o}</Text>
+          <Text style={[type.caption, { fontWeight: '700', color: o === value ? colors.ink : colors.textMuted }]}>{o}</Text>
         </Pressable>
       ))}
     </View>
@@ -342,7 +342,7 @@ export function Ring({ value, size = 64, label, color = colors.blue, dark }: { v
           }}
         />
       ))}
-      <Text style={{ fontSize: size * 0.24, fontWeight: '800', color: dark ? colors.white : colors.navy }}>{label ?? `${Math.round(value * 100)}%`}</Text>
+      <Text style={{ fontSize: size * 0.24, fontWeight: '800', color: dark ? colors.white : colors.ink }}>{label ?? `${Math.round(value * 100)}%`}</Text>
     </View>
   );
 }
@@ -388,7 +388,7 @@ export function Input({ label, style, ...rest }: TextInputProps & { label?: stri
           setFocus(false);
           rest.onBlur?.(e);
         }}
-        style={[styles.input, focus && { borderColor: colors.blue }, rest.multiline && { minHeight: 110, textAlignVertical: 'top', paddingTop: 12 }, style]}
+        style={[S().input, focus && { borderColor: colors.blue }, rest.multiline && { minHeight: 110, textAlignVertical: 'top', paddingTop: 12 }, style]}
       />
     </View>
   );
@@ -396,8 +396,8 @@ export function Input({ label, style, ...rest }: TextInputProps & { label?: stri
 
 export function Empty({ icon, title, body, action, onAction }: { icon: IconName; title: string; body: string; action?: string; onAction?: () => void }) {
   return (
-    <View style={styles.empty}>
-      <View style={styles.emptyIcon}>
+    <View style={S().empty}>
+      <View style={S().emptyIcon}>
         <Ionicons name={icon} size={26} color={colors.lavenderInk} />
       </View>
       <Text style={[type.subheading, { textAlign: 'center' }]}>{title}</Text>
@@ -419,7 +419,7 @@ export function Row({ children, style, gap = space.sm }: { children: React.React
 export function SheetHeader({ title, onClose, right, closeIcon = 'chevron-down' }: { title: string; onClose: () => void; right?: React.ReactNode; closeIcon?: IconName }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.sheetHeader, { paddingTop: Math.max(insets.top, space.md) }]}>
+    <View style={[S().sheetHeader, { paddingTop: Math.max(insets.top, space.md) }]}>
       <IconButton icon={closeIcon} onPress={onClose} label="Close" size={38} />
       <Text style={[type.subheading, { flex: 1, textAlign: 'center' }]} numberOfLines={1}>
         {title}
@@ -520,7 +520,9 @@ export function IconTile({ icon, color = colors.lavenderInk, bg = colors.lavende
   );
 }
 
-export const styles = StyleSheet.create({
+/** Styles are rebuilt when the theme changes, since StyleSheet values are fixed at creation. */
+const makeStyles = () =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xl, paddingTop: space.md, marginBottom: space.xl, gap: space.md },
   card: { borderRadius: radius.lg, padding: space.lg },
@@ -562,3 +564,14 @@ export const styles = StyleSheet.create({
   emptyIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.lavenderSoft, alignItems: 'center', justifyContent: 'center', marginBottom: space.md },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.md, backgroundColor: colors.bg },
 });
+
+let cachedFor = '';
+let cached = makeStyles();
+function S() {
+  if (cachedFor !== colors.bg) {
+    cachedFor = colors.bg;
+    cached = makeStyles();
+  }
+  return cached;
+}
+

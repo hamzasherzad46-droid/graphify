@@ -4,7 +4,7 @@ import { Platform, TextStyle } from 'react-native';
  * UniCircle design tokens.
  * Off-white canvas, deep navy ink, soft lavender surfaces and a subtle electric-blue accent.
  */
-export const colors = {
+const light = {
   bg: '#F7F6F2', // off-white canvas
   surface: '#FFFFFF',
   surfaceAlt: '#F1EFF8',
@@ -28,6 +28,41 @@ export const colors = {
   white: '#FFFFFF',
 };
 
+const dark: typeof light = {
+  bg: '#0B0F1C',
+  surface: '#141A2C',
+  surfaceAlt: '#1C2338',
+  navy: '#26336B', // hero cards and active states: a lifted indigo on the dark canvas
+  navySoft: '#2E3C7A',
+  lavender: '#C9C2F2',
+  lavenderSoft: '#231F3D',
+  lavenderInk: '#B4A9FF',
+  blue: '#5B76FF',
+  blueSoft: '#18214A',
+  text: '#ECEEF7',
+  textMuted: '#9CA3C0',
+  textFaint: '#6B7293',
+  border: '#242B43',
+  success: '#45C095',
+  successSoft: '#12302A',
+  warning: '#EAA24B',
+  warningSoft: '#33260F',
+  danger: '#F06A7E',
+  dangerSoft: '#3A1820',
+  white: '#FFFFFF',
+};
+
+export type ThemeMode = 'light' | 'dark';
+
+/**
+ * Live palette. Screens read `colors.*` at render time, so swapping the values in place and
+ * re-rendering the tree switches the whole app between light and dark.
+ * `ink` is the main text/icon colour; `navy` stays a surface colour in both modes.
+ */
+export const colors = { ...light, ink: light.text };
+export let mode: ThemeMode = 'light';
+
+
 /** Module palette: harmonised with the brand, distinct enough to scan a timetable. */
 export const moduleColors = ['#3D5BFF', '#7B6CF6', '#1FA38A', '#E07A5F', '#D4A72C', '#C2569B', '#2B8FD6', '#5E6A8F'];
 
@@ -46,6 +81,17 @@ export const type: Record<string, TextStyle> = {
   caption: { fontFamily: family, fontSize: 13, fontWeight: '400', lineHeight: 18, color: colors.textMuted },
   micro: { fontFamily: family, fontSize: 11, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textFaint },
 };
+
+export function applyTheme(next: ThemeMode) {
+  if (next === mode) return;
+  mode = next;
+  const p = next === 'dark' ? dark : light;
+  Object.assign(colors, p, { ink: p.text });
+  const t = type as Record<string, { color?: string }>;
+  for (const k of ['display', 'title', 'heading', 'subheading', 'body', 'bodyStrong']) t[k].color = p.text;
+  t.caption.color = p.textMuted;
+  t.micro.color = p.textFaint;
+}
 
 export const shadow = Platform.select({
   web: { boxShadow: '0 1px 2px rgba(14,26,58,0.03), 0 4px 16px rgba(14,26,58,0.04)' } as object,

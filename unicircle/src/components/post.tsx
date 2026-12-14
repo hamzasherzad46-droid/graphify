@@ -89,7 +89,7 @@ export function PostCard({ post }: { post: Post }) {
               <Row key={c.id} gap={space.sm} style={{ alignItems: 'flex-start' }}>
                 <Avatar name={p.name} color={p.color} size={26} />
                 <View style={{ flex: 1, backgroundColor: colors.surfaceAlt, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 }}>
-                  <Text style={[type.caption, { color: colors.navy, fontWeight: '700' }]}>{p.name}</Text>
+                  <Text style={[type.caption, { color: colors.ink, fontWeight: '700' }]}>{p.name}</Text>
                   <Text style={[type.body, { fontSize: 14 }]}>{c.text}</Text>
                 </View>
               </Row>

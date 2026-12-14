@@ -114,7 +114,7 @@ export default function QuizScreen() {
                       {reveal && (isAnswer || isPicked) ? (
                         <Ionicons name={isAnswer ? 'checkmark' : 'close'} size={16} color={isAnswer ? colors.white : colors.danger} />
                       ) : (
-                        <Text style={{ fontWeight: '800', color: colors.navy, fontSize: 13 }}>{'ABCD'[i]}</Text>
+                        <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 13 }}>{'ABCD'[i]}</Text>
                       )}
                     </View>
                     <Text style={[type.body, { flex: 1 }]}>{o}</Text>

@@ -86,7 +86,7 @@ function Week() {
               }}
             >
               <Text style={{ fontSize: 11, fontWeight: '700', color: active ? colors.lavender : colors.textMuted }}>{DAY_SHORT[i]}</Text>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: active ? colors.white : colors.navy, marginTop: 2 }}>{d.getDate()}</Text>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: active ? colors.white : colors.ink, marginTop: 2 }}>{d.getDate()}</Text>
               <Row gap={3} style={{ height: 6, marginTop: 4 }}>
                 {Array.from({ length: Math.min(busy, 3) }).map((_, j) => (
                   <View key={j} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: active ? colors.lavender : colors.lavenderInk }} />

@@ -102,8 +102,11 @@ export const actions = {
   updateProfile(p: Partial<Profile>) {
     patch('profile', (x) => ({ ...x, ...p }));
   },
+  setAppearance(appearance: 'system' | 'light' | 'dark') {
+    setState((s) => ({ ...s, appearance }));
+  },
   reset() {
-    setState(() => buildSeed(true));
+    setState((s) => ({ ...buildSeed(true), appearance: s.appearance }));
   },
 
   // Modules & timetable

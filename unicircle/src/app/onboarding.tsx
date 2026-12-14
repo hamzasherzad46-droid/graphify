@@ -95,7 +95,7 @@ export default function Onboarding() {
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + space.lg, paddingHorizontal: space.xl, paddingBottom: 40, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         <Row style={{ justifyContent: 'space-between' }}>
           <Pressable onPress={() => setStep(step - 1)} hitSlop={12} accessibilityLabel="Back">
-            <Ionicons name="chevron-back" size={24} color={colors.navy} />
+            <Ionicons name="chevron-back" size={24} color={colors.ink} />
           </Pressable>
           <Row gap={6}>
             {[1, 2, 3, 4].map((i) => (

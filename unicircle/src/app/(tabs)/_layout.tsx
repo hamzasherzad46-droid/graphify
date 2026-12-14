@@ -27,7 +27,7 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: colors.bg },
-        tabBarActiveTintColor: colors.navy,
+        tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.textFaint,
         tabBarLabelStyle: { fontSize: 11, lineHeight: 14, fontWeight: '700', marginTop: 2 },
         tabBarStyle: {
@@ -57,7 +57,7 @@ export default function TabsLayout() {
             tabBarBadgeStyle: { backgroundColor: colors.blue, fontSize: 10, fontWeight: '800' },
             tabBarIcon: ({ focused, color }) => (
               <View style={{ alignItems: 'center' }}>
-                <Ionicons name={focused ? t.iconActive : t.icon} size={22} color={focused ? colors.navy : (color as string)} />
+                <Ionicons name={focused ? t.iconActive : t.icon} size={22} color={focused ? colors.ink : (color as string)} />
               </View>
             ),
           }}

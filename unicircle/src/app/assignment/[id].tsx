@@ -155,7 +155,7 @@ export default function AssignmentScreen() {
               {guidance.plan.map((st, i) => (
                 <Row key={i} gap={space.md} style={{ marginTop: space.md }}>
                   <View style={{ width: 52 }}>
-                    <Text style={[type.caption, { fontWeight: '700', color: colors.navy }]}>{fmtDate(st.due).split(' ').slice(1).join(' ')}</Text>
+                    <Text style={[type.caption, { fontWeight: '700', color: colors.ink }]}>{fmtDate(st.due).split(' ').slice(1).join(' ')}</Text>
                   </View>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: m.color }} />
                   <Text style={[type.body, { flex: 1 }]}>{st.title}</Text>

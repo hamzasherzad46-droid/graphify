@@ -133,7 +133,7 @@ function Messages() {
                   </Text>
                   <Text style={[type.caption, { fontSize: 12 }]}>{last ? timeAgo(last.at) : ''}</Text>
                 </Row>
-                <Text style={[type.caption, t.unread ? { color: colors.navy, fontWeight: '700' } : null]} numberOfLines={1}>
+                <Text style={[type.caption, t.unread ? { color: colors.ink, fontWeight: '700' } : null]} numberOfLines={1}>
                   {last ? `${last.fromId === 'me' ? 'You: ' : ''}${last.text}` : 'Say hello 👋'}
                 </Text>
               </View>

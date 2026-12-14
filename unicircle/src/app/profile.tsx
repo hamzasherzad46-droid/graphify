@@ -2,7 +2,7 @@ import { Alert, Platform, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar, Button, Card, ModuleDot, Row, SheetHeader, Tag } from '@/components/ui';
+import { Avatar, Button, Card, ModuleDot, Row, Segmented, SheetHeader, Tag } from '@/components/ui';
 import { actions, useApp } from '@/store';
 import { aiMode } from '@/ai';
 import { colors, space, type } from '@/lib/theme';
@@ -72,6 +72,13 @@ export default function Profile() {
           ))}
           {!s.modules.length && <Text style={[type.caption, { paddingVertical: space.md }]}>No modules yet.</Text>}
         </Card>
+
+        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.md }]}>Appearance</Text>
+        <Segmented
+          options={['System', 'Light', 'Dark']}
+          value={s.appearance === 'light' ? 'Light' : s.appearance === 'dark' ? 'Dark' : 'System'}
+          onChange={(v) => actions.setAppearance(v.toLowerCase() as 'system' | 'light' | 'dark')}
+        />
 
         <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.md }]}>AI</Text>
         <Card tone={aiMode === 'cloud' ? 'blue' : 'lavender'}>

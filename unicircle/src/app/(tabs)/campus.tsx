@@ -49,7 +49,7 @@ function Events() {
             <Row gap={space.lg} style={{ alignItems: 'flex-start' }}>
               <View style={{ width: 48, alignItems: 'center', paddingTop: 2 }}>
                 <Text style={{ fontSize: 11, fontWeight: '600', color: CAT_COLOR[e.category], letterSpacing: 0.6 }}>{fmtDate(e.date).split(' ')[2]?.toUpperCase()}</Text>
-                <Text style={{ fontSize: 24, fontWeight: '700', color: colors.navy, marginTop: 2 }}>{new Date(e.date).getDate()}</Text>
+                <Text style={{ fontSize: 24, fontWeight: '700', color: colors.ink, marginTop: 2 }}>{new Date(e.date).getDate()}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[type.caption, { color: CAT_COLOR[e.category], fontWeight: '600' }]}>{e.category}</Text>

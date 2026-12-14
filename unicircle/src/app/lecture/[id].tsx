@@ -240,7 +240,7 @@ function ToolButton({ icon, label, onPress, loading, accent }: { icon: IconName;
       }}
     >
       <Ionicons name={loading ? 'hourglass-outline' : icon} size={20} color={accent ? colors.lavender : colors.lavenderInk} />
-      <Text style={[type.caption, { marginTop: 4, fontWeight: '700', color: accent ? colors.white : colors.navy }]}>{loading ? 'Working…' : label}</Text>
+      <Text style={[type.caption, { marginTop: 4, fontWeight: '700', color: accent ? colors.white : colors.ink }]}>{loading ? 'Working…' : label}</Text>
     </PressableScale>
   );
 }

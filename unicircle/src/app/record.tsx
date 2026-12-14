@@ -203,7 +203,7 @@ export default function Record() {
               }}
               accessibilityLabel={phase === 'idle' ? 'Start recording' : 'Stop and save'}
             >
-              <Ionicons name={phase === 'idle' ? 'mic' : 'stop'} size={30} color={phase === 'idle' ? colors.white : colors.navy} />
+              <Ionicons name={phase === 'idle' ? 'mic' : 'stop'} size={30} color={phase === 'idle' ? colors.white : '#0E1A3A'} />
             </PressableScale>
           </Row>
         </View>

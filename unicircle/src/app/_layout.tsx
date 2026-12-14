@@ -1,33 +1,48 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, useColorScheme, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { hydrate, useHydrated } from '@/store';
-import { colors } from '@/lib/theme';
+import { hydrate, useApp, useHydrated } from '@/store';
+import { applyTheme, colors } from '@/lib/theme';
 
 export default function RootLayout() {
   const ready = useHydrated();
+  const { appearance = 'system' } = useApp();
+  const system = useColorScheme();
+  const mode = appearance === 'system' ? (system === 'dark' ? 'dark' : 'light') : appearance;
+  // Swap the palette before anything below renders with it.
+  applyTheme(mode);
+
   useEffect(() => {
     hydrate();
   }, []);
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.body.style.backgroundColor = colors.bg;
+      document.documentElement.style.colorScheme = mode;
+    }
+  }, [mode]);
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       {!ready ? (
         <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.navy} />
+          <ActivityIndicator color={colors.ink} />
         </View>
       ) : (
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
-          <Stack.Screen name="ask" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="record" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="compose" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="add" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        </Stack>
+        // Keyed by mode so every screen re-renders with the new palette.
+        <View key={mode} style={{ flex: 1, backgroundColor: colors.bg }}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
+            <Stack.Screen name="ask" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="record" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="compose" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="add" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          </Stack>
+        </View>
       )}
     </SafeAreaProvider>
   );

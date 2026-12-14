@@ -5,6 +5,8 @@ campus life in one app. Built with Expo (React Native) for iOS and Android, plus
 
 ![UniCircle screens](docs/screenshots/overview.png)
 
+![UniCircle in dark mode](docs/screenshots/overview-dark.png)
+
 ## Run it
 
 ```bash
@@ -55,6 +57,8 @@ Global surfaces:
 - **Type:** system sans-serif (SF Pro on iOS, Roboto on Android) with heavy, tightly tracked headings and 15 pt body text.
 - **Shape and motion:** 22 pt rounded cards with soft shadows, a floating pill tab bar, spring-scale presses with haptics, fade-and-lift entrances, a sliding segmented control, 3D flip flashcards and a live waveform.
 - **Social tone:** BeReal-style. Reactions show which friends reacted, never a tally. The feed is chronological and ends with "You're all caught up".
+
+- **Dark mode:** follows the phone's setting by default; override it in Profile → Appearance (System / Light / Dark). The dark theme uses a deep blue-black canvas `#0B0F1C`, lifted indigo hero cards and softened accents.
 
 Tokens live in `src/lib/theme.ts` and components in `src/components/ui.tsx`.
 

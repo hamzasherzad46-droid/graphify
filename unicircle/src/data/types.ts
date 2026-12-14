@@ -256,6 +256,7 @@ export interface AppState {
   societies: Society[];
   info: InfoLink[];
   calendarUrl?: string;
+  appearance?: 'system' | 'light' | 'dark';
   studyStreak: number;
   lastStudyDay?: string;
 }

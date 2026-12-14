@@ -151,6 +151,8 @@ export interface Person {
   year: string;
   color: string;
   status?: string;
+  /** Their friends. Friendships are mutual: there are no followers. Used to show friends you share. */
+  friendIds?: ID[];
 }
 
 export interface Comment {
@@ -287,7 +289,8 @@ export interface AppState {
   assistant: ChatMessage[];
   people: Person[];
   friends: ID[];
-  friendRequests: ID[];
+  friendRequests: ID[]; // requests sent to you
+  sentRequests: ID[]; // requests you sent, waiting for them to accept
   posts: Post[];
   communities: Community[];
   threads: Thread[];

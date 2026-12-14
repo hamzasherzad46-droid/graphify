@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, Chip, Empty, FadeIn, Row, SheetHeader, Tag } from '@/components/ui';
-import { actions, personById, useApp } from '@/store';
+import { actions, mutualFriends, mutualLabel, personById, useApp } from '@/store';
 import { colors, radius, space, type } from '@/lib/theme';
 import { matchScore, moveInLabel, priceLabel, type Match } from '@/lib/flatmates';
 import type { FlatmateListing } from '@/data/types';
@@ -88,6 +88,7 @@ export default function Flatmates() {
 function ListingCard({ listing: l, match: m, saved }: { listing: FlatmateListing; match?: Match; saved: boolean }) {
   const s = useApp();
   const p = personById(s, l.personId);
+  const mutual = mutualFriends(s, l.personId);
   return (
     <Card onPress={() => router.push({ pathname: '/flatmates/[id]', params: { id: l.id } })} style={{ padding: space.xl }}>
       <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
@@ -102,6 +103,11 @@ function ListingCard({ listing: l, match: m, saved }: { listing: FlatmateListing
           <Text style={type.caption} numberOfLines={1}>
             {p.course} · {p.year}
           </Text>
+          {mutual.length > 0 && (
+            <Text style={[type.caption, { fontSize: 12, color: colors.lavenderInk, fontWeight: '600' }]} numberOfLines={1}>
+              {mutualLabel(mutual)}
+            </Text>
+          )}
         </View>
         <Pressable onPress={() => actions.toggleSavedFlatmate(l.id)} hitSlop={12} accessibilityRole="button" accessibilityLabel={saved ? 'Remove from saved' : 'Save'}>
           <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={21} color={saved ? colors.lavenderInk : colors.textFaint} />

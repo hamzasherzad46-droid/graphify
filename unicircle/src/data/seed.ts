@@ -1,10 +1,15 @@
-import type { AppState } from './types';
+import type { AppState, Person } from './types';
 import { isoIn, weekday } from '@/lib/date';
 import { summarise, flashcards, quiz, revisionPlan } from '@/ai/local';
 
 const LECTURE_MEMORY = `Today we're looking at working memory, which is one of the most important ideas in cognitive psychology and it will definitely come up in the exam. Working memory is a limited-capacity system that temporarily holds and manipulates information during complex tasks such as reasoning, comprehension and learning. This is different from short-term memory, which is usually described as passive storage. Baddeley and Hitch proposed the multi-component model in 1974. The central executive is the attentional control system that coordinates the subsidiary slave systems. The phonological loop is a store for speech-based information that is refreshed by subvocal rehearsal. The visuospatial sketchpad is a component that holds visual and spatial information, for example when you mentally rotate an object. In 2000 Baddeley added the episodic buffer, which integrates information from the other components and long-term memory into coherent episodes. A key piece of evidence comes from dual-task studies. When two tasks use the same component, performance drops sharply, but when they use different components people can do both reasonably well. The word length effect is the finding that people recall more short words than long words, because long words take longer to rehearse in the phonological loop. Articulatory suppression is a technique where participants repeat an irrelevant word, which blocks rehearsal and removes the word length effect. Remember that capacity estimates have changed over time: Miller suggested seven plus or minus two items, but Cowan argued that the true limit is closer to four chunks. Chunking is the process of grouping items into meaningful units so they take up less capacity. Critics argue that the central executive is vague and risks becoming a homunculus that explains everything and nothing. In summary, the multi-component model remains influential because it explains a wide range of dual-task findings and has clear applications in education.`;
 
 const LECTURE_STATS = `This week we move from describing data to making inferences about populations. A sampling distribution is the distribution of a statistic, such as the mean, across many possible samples from the same population. The standard error is the standard deviation of the sampling distribution, and it gets smaller as the sample size increases. The null hypothesis is the claim that there is no effect or no difference in the population. A p-value is the probability of obtaining results at least as extreme as yours if the null hypothesis were true. It is important to remember that a p-value is not the probability that the null hypothesis is true. A Type I error is rejecting the null hypothesis when it is actually true, and its rate is set by alpha, usually 0.05. A Type II error is failing to reject the null hypothesis when there really is an effect. Statistical power is the probability of detecting an effect when one truly exists, and most researchers aim for at least 0.8. Effect size describes how large an effect is, independent of sample size, and Cohen's d is the most common measure for differences between two means. Crucially, with a very large sample even a trivial effect can be statistically significant, which is why you must always report effect sizes alongside p-values. Confidence intervals give a range of plausible values for the population parameter. In the assessment you will need to interpret an independent samples t-test, so make sure you can explain each value in the output.`;
+
+/** Friendships are mutual, so each pair is listed once and added to both people. */
+function withFriendGraph(people: Person[], pairs: [string, string][]): Person[] {
+  return people.map((p) => ({ ...p, friendIds: pairs.flatMap(([a, b]) => (a === p.id ? [b] : b === p.id ? [a] : [])) }));
+}
 
 export function buildSeed(withSampleSemester: boolean): AppState {
   const today = weekday(new Date());
@@ -167,7 +172,7 @@ export function buildSeed(withSampleSemester: boolean): AppState {
       : [],
     exams: withSampleSemester ? [exam] : [],
     assistant: [],
-    people: [
+    people: withFriendGraph([
       { id: 'p_jay', name: 'Jay Okafor', course: 'Psychology', year: 'Year 2', color: '#3D5BFF', status: 'In the library till 6' },
       { id: 'p_mia', name: 'Mia Thompson', course: 'Psychology', year: 'Year 2', color: '#C2569B', status: 'Stats lab buddy?' },
       { id: 'p_sam', name: 'Sam Patel', course: 'Neuroscience', year: 'Year 2', color: '#1FA38A' },
@@ -180,9 +185,15 @@ export function buildSeed(withSampleSemester: boolean): AppState {
       { id: 'p_hannah', name: 'Hannah Clarke', course: 'English Literature', year: 'Year 2', color: '#1FA38A' },
       { id: 'p_kofi', name: 'Kofi Mensah', course: 'Economics', year: 'Postgraduate', color: '#D4A72C' },
       { id: 'p_zoe', name: 'Zoe Williams', course: 'Nursing', year: 'Year 1', color: '#7B6CF6' },
-    ],
+    ], [
+      ['p_jay', 'p_mia'], ['p_jay', 'p_sam'], ['p_jay', 'p_ellie'], ['p_jay', 'p_aisha'], ['p_jay', 'p_tom'],
+      ['p_mia', 'p_aisha'], ['p_mia', 'p_ellie'], ['p_mia', 'p_priya'], ['p_sam', 'p_leo'], ['p_ellie', 'p_hannah'],
+      ['p_tom', 'p_leo'], ['p_aisha', 'p_hannah'], ['p_dan', 'p_leo'], ['p_dan', 'p_zoe'], ['p_priya', 'p_hannah'],
+      ['p_priya', 'p_zoe'], ['p_sam', 'p_hannah'],
+    ]),
     friends: ['p_jay', 'p_mia', 'p_sam', 'p_ellie'],
     friendRequests: ['p_aisha'],
+    sentRequests: [],
     communities: [
       { id: 'c_uni', name: 'My University', kind: 'University', description: 'Everyone at your university. Campus news, lost & found, housing.', joined: true },
       { id: 'c_course', name: 'Psychology BSc', kind: 'Course', description: 'All years of the Psychology BSc.', joined: true },

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { openPerson } from './people';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar, Card, PressableScale, Row, Tag } from './ui';
 import { actions, personById, useApp } from '@/store';
@@ -24,9 +25,13 @@ export function PostCard({ post }: { post: Post }) {
   return (
     <Card style={{ padding: space.lg }}>
       <Row gap={space.md}>
-        <Avatar name={author.name} color={author.color} size={42} />
+        <Pressable onPress={() => openPerson(post.authorId)} accessibilityRole="button" accessibilityLabel={`${author.name}'s profile`}>
+          <Avatar name={author.name} color={author.color} size={42} />
+        </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={type.bodyStrong}>{author.name}</Text>
+          <Text style={type.bodyStrong} onPress={() => openPerson(post.authorId)}>
+            {author.name}
+          </Text>
           <Text style={[type.caption, { fontSize: 12 }]} numberOfLines={1}>
             {community ? `${community.name} · ` : `${author.course}${author.year ? ` · ${author.year}` : ''} · `}
             {timeAgo(post.at)}

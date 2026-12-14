@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppState, Assignment, ClassSession, Deck, Exam, Lecture, Module, MyFlatmateProfile, Profile, Quiz } from '@/data/types';
+import type { AppState, Assignment, ClassSession, Deck, Exam, Lecture, Module, MyFlatmateProfile, Person, Profile, Quiz } from '@/data/types';
 import { buildSeed } from '@/data/seed';
 import { uid } from '@/lib/id';
 import { addDays, isSameDay, startOfDay } from '@/lib/date';
@@ -46,8 +46,12 @@ export async function hydrate() {
       const seed = buildSeed(false);
       const saved = JSON.parse(raw) as AppState;
       // Bring in students added in later versions (e.g. flatmate listings) without touching saved data.
-      const known = new Set((saved.people || []).map((p) => p.id));
-      state = { ...seed, ...saved, people: [...(saved.people || []), ...seed.people.filter((p) => !known.has(p.id))] };
+      // Saved fields win; seed fills in fields added since (bios, friend graph).
+      const savedPeople = saved.people || [];
+      const known = new Set(savedPeople.map((p) => p.id));
+      const seedById = new Map(seed.people.map((p) => [p.id, p]));
+      const people = [...savedPeople.map((p) => ({ ...seedById.get(p.id), ...p })), ...seed.people.filter((p) => !known.has(p.id))];
+      state = { ...seed, ...saved, people };
     }
   } catch (e) {
     console.warn('[store] load failed', e);
@@ -252,14 +256,27 @@ export const actions = {
     patch('threads', (l) => [{ id, participantIds: [personId], messages: [], unread: 0 }, ...l]);
     return id;
   },
+  /** Friendships are mutual: both people have to agree. Accepting makes you friends with each other. */
   acceptFriend(id: string) {
-    setState((s) => ({ ...s, friends: [...s.friends, id], friendRequests: s.friendRequests.filter((x) => x !== id) }));
+    setState((s) => ({
+      ...s,
+      friends: s.friends.includes(id) ? s.friends : [...s.friends, id],
+      friendRequests: s.friendRequests.filter((x) => x !== id),
+    }));
   },
   declineFriend(id: string) {
     patch('friendRequests', (l) => l.filter((x) => x !== id));
   },
-  addFriend(id: string) {
-    patch('friends', (l) => (l.includes(id) ? l : [...l, id]));
+  /** Sends a request. If they already asked you, this accepts it instead. */
+  requestFriend(id: string) {
+    if (state.friendRequests.includes(id)) return actions.acceptFriend(id);
+    patch('sentRequests', (l) => (l.includes(id) ? l : [...l, id]));
+  },
+  cancelRequest(id: string) {
+    patch('sentRequests', (l) => l.filter((x) => x !== id));
+  },
+  removeFriend(id: string) {
+    patch('friends', (l) => l.filter((x) => x !== id));
   },
   toggleCommunity(id: string) {
     patch('communities', (l) => replaceById(l, id, (c) => ({ ...c, joined: !c.joined })));
@@ -291,10 +308,30 @@ export const actions = {
 // Selectors shared across screens
 export const moduleById = (s: AppState, id?: string): Module => s.modules.find((m) => m.id === id) || { id: 'mod_other', code: '—', name: 'General', color: '#5E6A8F' };
 
-export const personById = (s: AppState, id: string) =>
+export const personById = (s: AppState, id: string): Person =>
   id === 'me'
-    ? { id: 'me', name: s.profile.name || 'You', course: s.profile.course, year: s.profile.year, color: '#0E1A3A' }
+    ? { id: 'me', name: s.profile.name || 'You', course: s.profile.course, year: s.profile.year, color: '#5B4FB3', friendIds: s.friends }
     : s.people.find((p) => p.id === id) || { id, name: 'Student', course: '', year: '', color: '#9CA1B8' };
+
+export type Relationship = 'me' | 'friends' | 'incoming' | 'sent' | 'none';
+export const relationship = (s: AppState, id: string): Relationship =>
+  id === 'me' ? 'me' : s.friends.includes(id) ? 'friends' : s.friendRequests.includes(id) ? 'incoming' : s.sentRequests.includes(id) ? 'sent' : 'none';
+
+/** Your friends who are also friends with this person. Shown instead of any follower or friend count. */
+export const mutualFriends = (s: AppState, id: string): Person[] => {
+  const theirs = new Set(personById(s, id).friendIds || []);
+  return s.people.filter((p) => p.id !== id && s.friends.includes(p.id) && theirs.has(p.id));
+};
+
+/** "Friends with Jay", "Friends with Jay and Mia", "Friends with Jay, Mia and 2 others". */
+export const mutualLabel = (people: Person[]) => {
+  const n = people.map((p) => p.name.split(' ')[0]);
+  if (!n.length) return '';
+  if (n.length === 1) return `Friends with ${n[0]}`;
+  if (n.length === 2) return `Friends with ${n[0]} and ${n[1]}`;
+  const rest = n.length - 2;
+  return `Friends with ${n[0]}, ${n[1]} and ${rest} other${rest > 1 ? 's' : ''}`;
+};
 
 export function sessionsOn(s: AppState, date: Date): ClassSession[] {
   const wd = (date.getDay() + 6) % 7;

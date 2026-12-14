@@ -35,7 +35,7 @@ rather than a set of separate tools.
 | **Today** | What matters right now | Next class with room and countdown, one-tap **Record**, cards due, deadlines this week, study streak, exam readiness, unread messages, your next campus event |
 | **Plan** | Time | **Smart Timetable**: week view, iCal sync, deadlines and exams on the calendar. **Assignment Manager**: coursework with steps, progress and AI guidance |
 | **Study** | Learning | **AI Lecture Assistant** (record → transcript → summary, key points, flagged-important items, key terms, highlights), **Smart Study Tools** (flashcards with spaced repetition, quizzes), **Exam Preparation** (topics, confidence, revision plan, practice), **AI Study Assistant** |
-| **Circle** | People | **UniCircle Social**: chronological feed from friends and joined communities, DMs and group chats, university/course/year/module communities, friend requests. No follower or like counts |
+| **Circle** | People | **UniCircle Social**: chronological feed from friends and joined communities, DMs and group chats, university/course/year/module communities. **Profiles** show name, university and course only. Friendships are mutual (both say yes), shown as friends in common ("Friends with Jay and Mia"). No follower, friend or like counts |
 | **Campus** | Place | **Campus Life**: events with RSVP, study spaces ranked by how busy they are, societies, key info and support. **Find flatmates**: match with students by budget, area, move-in date and lifestyle |
 
 Global surfaces:
@@ -50,6 +50,7 @@ Global surfaces:
 - **Exam prep** pulls in that module's decks and quizzes. Revision tasks count towards your streak, which shows on Today.
 - Adding **coursework** builds a step-by-step plan straight away. Deadlines appear on Today, in Plan's week view and in Coursework.
 - **Module communities** in Circle line up with your timetable modules.
+- **Profiles and flatmates are one system.** If someone has a flatmate listing, it's linked from their profile, and listings show friends you share. The listing is where personal details go (bio, lifestyle, interests). Profiles stay plain.
 - **Find flatmates** (from Campus or Today) scores each listing against your flatmate profile out of 100, and shows the reasons and any clashes. Tapping **Message** opens a normal Circle chat.
 
 ## Design

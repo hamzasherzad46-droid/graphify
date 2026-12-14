@@ -4,7 +4,8 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar, Button, Card, Empty, FadeIn, IconButton, PressableScale, Row, Screen, Section, Segmented, Tag } from '@/components/ui';
 import { PostCard } from '@/components/post';
-import { actions, personById, useApp } from '@/store';
+import { actions, mutualFriends, mutualLabel, personById, useApp } from '@/store';
+import { openPerson } from '@/components/people';
 import { colors, radius, space, type } from '@/lib/theme';
 import { timeAgo } from '@/lib/date';
 
@@ -48,11 +49,15 @@ function Feed() {
             return (
               <Card key={id} tone="lavender" style={{ padding: space.md }}>
                 <Row gap={space.md}>
-                  <Avatar name={p.name} color={p.color} size={40} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={type.bodyStrong}>{p.name}</Text>
-                    <Text style={type.caption}>wants to join your circle · {p.course}</Text>
-                  </View>
+                  <PressableScale onPress={() => openPerson(id)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+                    <Avatar name={p.name} color={p.color} size={40} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={type.bodyStrong}>{p.name}</Text>
+                      <Text style={type.caption} numberOfLines={1}>
+                        {mutualLabel(mutualFriends(s, id)) || `wants to be friends · ${p.course}`}
+                      </Text>
+                    </View>
+                  </PressableScale>
                   <IconButton icon="close" size={34} label="Decline" onPress={() => actions.declineFriend(id)} />
                   <IconButton icon="checkmark" size={34} tone="navy" label="Accept" onPress={() => actions.acceptFriend(id)} />
                 </Row>

@@ -47,6 +47,9 @@ export default function FlatmateSetup() {
   const hi = kind === 'room' ? lo : parseInt(max, 10);
   const valid = lo > 0 && hi >= lo && areas.length > 0;
 
+  // Opened from a link with no screen behind it, go to the flatmates list instead of nowhere.
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/flatmates'));
+
   const save = () => {
     if (!valid) return;
     actions.saveFlatmateProfile({
@@ -64,13 +67,13 @@ export default function FlatmateSetup() {
       bio: bio.trim(),
       visible,
     });
-    router.back();
+    close();
   };
 
   const remove = () => {
     const go = () => {
       actions.removeFlatmateProfile();
-      router.back();
+      close();
     };
     if (Platform.OS === 'web') go();
     else
@@ -82,7 +85,7 @@ export default function FlatmateSetup() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <SheetHeader title={existing ? 'Your flatmate profile' : 'Create your profile'} onClose={() => router.back()} />
+      <SheetHeader title={existing ? 'Your flatmate profile' : 'Create your profile'} onClose={close} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + 48 }} keyboardShouldPersistTaps="handled">
         <Segmented options={[...KINDS]} value={kind === 'room' ? KINDS[1] : KINDS[0]} onChange={(v) => setKind(v === KINDS[1] ? 'room' : 'seeking')} />
         <Text style={[type.caption, { marginTop: space.sm }]}>

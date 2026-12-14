@@ -3,6 +3,8 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, ModuleDot, Row, Segmented, SheetHeader, Tag } from '@/components/ui';
+import { openPerson } from '@/components/people';
+import { priceLabel } from '@/lib/flatmates';
 import { actions, useApp } from '@/store';
 import { aiMode } from '@/ai';
 import { colors, space, type } from '@/lib/theme';
@@ -11,6 +13,7 @@ export default function Profile() {
   const s = useApp();
   const insets = useSafeAreaInsets();
   const p = s.profile;
+  const friends = s.people.filter((x) => s.friends.includes(x.id));
   const stats = [
     { label: 'Lectures', value: s.lectures.length },
     { label: 'Cards', value: s.decks.reduce((a, d) => a + d.cards.length, 0) },
@@ -33,7 +36,7 @@ export default function Profile() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <SheetHeader title="Profile" onClose={() => router.back()} closeIcon="chevron-back" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + 40 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center', marginTop: space.md }}>
           <Avatar name={p.name || 'You'} color={colors.lavenderInk} size={88} />
           <Text style={[type.title, { marginTop: space.md }]}>{p.name}</Text>
@@ -44,7 +47,46 @@ export default function Profile() {
           <Row style={{ marginTop: space.md }}>
             <Tag label={p.level} />
           </Row>
+          <Button label="See how others see you" icon="eye-outline" small variant="ghost" style={{ marginTop: space.lg }} onPress={() => openPerson('me')} />
         </View>
+
+        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.md }]}>Friends</Text>
+        <Card onPress={() => router.push('/friends')} style={{ padding: space.lg }}>
+          <Row gap={space.md}>
+            <View style={{ flexDirection: 'row' }}>
+              {friends.slice(0, 4).map((f, i) => (
+                <View key={f.id} style={{ marginLeft: i ? -10 : 0, borderRadius: 20, borderWidth: 2, borderColor: colors.surface }}>
+                  <Avatar name={f.name} color={f.color} size={32} />
+                </View>
+              ))}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={type.bodyStrong}>{friends.length ? 'Your friends' : 'Add friends'}</Text>
+              <Text style={type.caption} numberOfLines={1}>
+                {s.friendRequests.length ? `${s.friendRequests.length} waiting for you` : friends.length ? friends.map((f) => f.name.split(' ')[0]).join(', ') : 'Find people from your course'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+          </Row>
+        </Card>
+
+        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.md }]}>Flatmates</Text>
+        <Card onPress={() => router.push(s.myFlatmate ? '/flatmates/setup' : '/flatmates')} style={{ padding: space.lg }}>
+          <Row gap={space.md}>
+            <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="home" size={17} color={colors.lavender} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={type.bodyStrong}>{s.myFlatmate ? (s.myFlatmate.kind === 'room' ? 'Room to fill' : 'Looking for flatmates') : 'Not looking right now'}</Text>
+              <Text style={type.caption} numberOfLines={1}>
+                {s.myFlatmate
+                  ? `${priceLabel(s.myFlatmate)} · ${s.myFlatmate.visible ? 'Shown on your profile' : 'Hidden'}`
+                  : 'Add it to your profile to get matched'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+          </Row>
+        </Card>
 
         <Row gap={space.md} style={{ marginTop: space.xl }}>
           {stats.map((st) => (

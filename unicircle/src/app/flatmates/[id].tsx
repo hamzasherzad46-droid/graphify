@@ -1,9 +1,10 @@
-import { Alert, Platform, ScrollView, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, Group, IconButton, ListItem, Ring, Row, SheetHeader, Tag } from '@/components/ui';
 import { actions, personById, useApp } from '@/store';
+import { MutualFriends, openPerson } from '@/components/people';
 import { colors, space, type } from '@/lib/theme';
 import { fmtDate, timeAgo } from '@/lib/date';
 import { matchScore, matchTone, priceLabel, TIDINESS } from '@/lib/flatmates';
@@ -56,11 +57,13 @@ export default function FlatmateDetail() {
       />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 120 }} showsVerticalScrollIndicator={false}>
         <View style={{ alignItems: 'center', paddingHorizontal: space.xl }}>
-          <Avatar name={p.name} color={p.color} size={84} />
-          <Text style={[type.title, { marginTop: space.md }]}>{p.name}</Text>
-          <Text style={[type.caption, { marginTop: 2 }]}>
-            {p.course} · {p.year}
-          </Text>
+          <Pressable onPress={() => openPerson(l.personId)} accessibilityRole="button" accessibilityLabel={`${p.name}'s profile`} style={{ alignItems: 'center' }}>
+            <Avatar name={p.name} color={p.color} size={84} />
+            <Text style={[type.title, { marginTop: space.md }]}>{p.name}</Text>
+            <Text style={[type.caption, { marginTop: 2 }]}>
+              {p.course} · {p.year}
+            </Text>
+          </Pressable>
           <Row gap={6} style={{ marginTop: space.md }}>
             {l.verified ? (
               <Tag label="Verified student" color={colors.blue} bg={colors.blueSoft} />
@@ -73,6 +76,9 @@ export default function FlatmateDetail() {
               bg={l.kind === 'room' ? colors.successSoft : colors.lavenderSoft}
             />
           </Row>
+          <View style={{ marginTop: space.md }}>
+            <MutualFriends id={l.personId} center />
+          </View>
         </View>
 
         <View style={{ paddingHorizontal: space.xl, marginTop: space.xl }}>
@@ -155,7 +161,10 @@ export default function FlatmateDetail() {
           borderTopColor: colors.border,
         }}
       >
-        <Button label={`Message ${first}`} icon="chatbubble-ellipses" onPress={message} />
+        <Row gap={space.sm}>
+          <Button label="Profile" icon="person-outline" variant="ghost" style={{ flex: 1 }} onPress={() => openPerson(l.personId)} />
+          <Button label={`Message ${first}`} icon="chatbubble-ellipses" style={{ flex: 2 }} onPress={message} />
+        </Row>
       </View>
     </View>
   );

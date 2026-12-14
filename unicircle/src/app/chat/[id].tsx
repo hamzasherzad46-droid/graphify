@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, FadeIn, PressableScale, Row, SheetHeader } from '@/components/ui';
 import { actions, personById, useApp } from '@/store';
+import { openPerson } from '@/components/people';
 import { colors, space, type } from '@/lib/theme';
 import { fmtTime } from '@/lib/date';
 
@@ -39,7 +40,15 @@ export default function Chat() {
         title={title}
         onClose={() => router.back()}
         closeIcon="chevron-back"
-        right={<Avatar name={title} color={thread.title ? colors.lavenderInk : people[0]?.color} size={34} />}
+        right={
+          thread.title ? (
+            <Avatar name={title} color={colors.lavenderInk} size={34} />
+          ) : (
+            <PressableScale onPress={() => openPerson(people[0].id)} accessibilityLabel={`${title}'s profile`}>
+              <Avatar name={title} color={people[0]?.color} size={34} />
+            </PressableScale>
+          )
+        }
       />
       <Text style={[type.caption, { textAlign: 'center', marginBottom: space.sm }]}>
         {thread.title ? people.map((p) => p.name.split(' ')[0]).join(', ') + ' & you' : `${people[0]?.course} · ${people[0]?.year}`}

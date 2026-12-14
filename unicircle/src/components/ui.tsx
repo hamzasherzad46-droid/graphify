@@ -462,7 +462,9 @@ export function Group({ children, style }: { children: React.ReactNode; style?: 
   return (
     <View style={[{ marginHorizontal: space.xl, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }, style]}>
       {items.map((c, i) => (
-        <View key={i} style={i ? { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: colors.border, marginLeft: space.lg } : undefined}>
+        <View key={i}>
+          {/* Inset divider: only the line is indented, never the row's content. */}
+          {i ? <View style={{ height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.border, marginLeft: space.lg }} /> : null}
           {c}
         </View>
       ))}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, shrink-to-fit=no" />
+    <title>UniCircle</title>
+    <!-- Add to Home Screen: open full-screen with its own name and icon -->
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="UniCircle" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" content="#F7F6F2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B0F1C" media="(prefers-color-scheme: dark)" />
+    <style id="expo-reset">
+      html, body { height: 100%; }
+      body { overflow: hidden; margin: 0; background: #F7F6F2; }
+      @media (prefers-color-scheme: dark) { body { background: #0B0F1C; } }
+      #root { display: flex; height: 100%; flex: 1; }
+      /* On a computer, keep the app phone-width in the middle. */
+      @media (min-width: 640px) { #root { max-width: 430px; margin: 0 auto; box-shadow: 0 0 0 1px rgba(128,128,128,0.18), 0 20px 60px rgba(14,26,58,0.18); } }
+    </style>
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run UniCircle.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

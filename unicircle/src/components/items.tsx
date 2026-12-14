@@ -74,9 +74,9 @@ export function AssignmentCard({ a, compact }: { a: Assignment; compact?: boolea
   return (
     <Card onPress={() => router.push(`/assignment/${a.id}`)} style={compact ? { width: 250 } : undefined}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Row gap={6}>
+        <Row gap={6} style={{ flex: 1, marginRight: space.sm }}>
           <ModuleDot color={m.color} size={8} />
-          <Text style={[type.caption, { fontWeight: '700' }]}>{m.code}</Text>
+          <Text style={[type.caption, { fontWeight: '700', flexShrink: 1 }]} numberOfLines={1}>{m.name}</Text>
         </Row>
         <Tag label={a.submitted ? 'Submitted' : relativeDay(a.due)} color={a.submitted ? colors.success : tone.color} bg={a.submitted ? colors.successSoft : tone.bg} />
       </Row>

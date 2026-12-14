@@ -106,8 +106,7 @@ export default function Profile() {
           {s.modules.map((m, i) => (
             <Row key={m.id} gap={space.md} style={{ paddingVertical: space.md, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
               <ModuleDot color={m.color} />
-              <Text style={[type.bodyStrong, { width: 90 }]}>{m.code}</Text>
-              <Text style={[type.body, { flex: 1 }]} numberOfLines={1}>
+              <Text style={[type.bodyStrong, { flex: 1 }]} numberOfLines={1}>
                 {m.name}
               </Text>
             </Row>

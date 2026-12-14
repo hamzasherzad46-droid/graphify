@@ -65,7 +65,7 @@ export default function LectureScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <SheetHeader
-        title={m.code}
+        title={m.name}
         onClose={() => router.back()}
         closeIcon="chevron-back"
         right={

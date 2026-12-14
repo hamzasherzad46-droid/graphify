@@ -49,7 +49,7 @@ export default function ExamScreen() {
           <Card tone="navy" style={{ padding: space.xl }}>
             <Row gap={space.lg}>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.lavender, fontWeight: '700', fontSize: 13 }}>{m.code}</Text>
+                <Text style={{ color: colors.lavender, fontWeight: '700', fontSize: 13 }}>{m.name}</Text>
                 <Text style={{ color: colors.white, fontSize: 21, fontWeight: '800', marginTop: 4, letterSpacing: -0.4 }}>{exam.title}</Text>
                 <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 13, marginTop: 6 }}>
                   {fmtDate(exam.date)} · {fmtTime(exam.date)} · {exam.room}

@@ -55,7 +55,6 @@ function ModuleList({ value, onChange, label, optional }: { value: string; onCha
                 <Text style={[type.bodyStrong, { fontSize: 15 }]} numberOfLines={1}>
                   {m.name}
                 </Text>
-                <Text style={[type.caption, { fontSize: 12, marginTop: 1 }]}>{m.code}</Text>
               </View>
               <View
                 style={{
@@ -169,9 +168,9 @@ export default function Add() {
   const save = async () => {
     setMsg('');
     if (kind === 'module') {
-      if (!code.trim() || !title.trim()) return setMsg('Add a module code and name.');
+      if (!title.trim()) return setMsg('Give the module a name.');
       const m = actions.addModule(code.trim(), title.trim());
-      showToast({ title: 'Module added', body: `${m.code} · ${m.name}` });
+      showToast({ title: 'Module added', body: m.name });
       return router.back();
     }
     if (kind === 'class') {
@@ -293,8 +292,11 @@ export default function Add() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
         {kind === 'module' && (
           <>
-            <Input label="Module code" placeholder="e.g. CHEM1101" value={code} onChangeText={setCode} autoCapitalize="characters" autoFocus />
-            <Input label="Module name" placeholder="e.g. Organic Chemistry I" value={title} onChangeText={setTitle} />
+            <Input label="Module" placeholder="e.g. Organic Chemistry" value={title} onChangeText={setTitle} autoFocus />
+            <Input label="Module code (optional)" placeholder="e.g. CHEM1101" value={code} onChangeText={setCode} autoCapitalize="characters" />
+            <Text style={[type.caption, { marginTop: -space.sm, marginBottom: space.lg }]}>
+              The code on your uni timetable. Only used to match classes when you sync it.
+            </Text>
           </>
         )}
 
@@ -399,8 +401,7 @@ export default function Add() {
             <Card tone="blue" style={{ marginBottom: space.lg }}>
               <Text style={type.bodyStrong}>Where to find your link</Text>
               <Text style={[type.caption, { marginTop: 4, lineHeight: 19 }]}>
-                Open your university’s online timetable, look for “Subscribe”, “Export” or “iCal”, and copy the link (it usually ends in .ics). Weekly classes repeat automatically;
-                module codes are matched to your modules.
+                Open your university’s online timetable, look for “Subscribe”, “Export” or “iCal”, and copy the link (it usually ends in .ics). Weekly classes repeat automatically, and each class is matched to the right module.
               </Text>
             </Card>
             <Input label="Calendar link" placeholder="https://timetable.youruni.ac.uk/…/calendar.ics" value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" />

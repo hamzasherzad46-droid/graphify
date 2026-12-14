@@ -64,7 +64,7 @@ export default function DeckScreen() {
       <SheetHeader title={deck.title} onClose={() => router.back()} closeIcon="chevron-back" />
       <View style={{ paddingHorizontal: space.xl }}>
         <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
-          <Text style={[type.caption, { color: m.color, fontWeight: '700' }]}>{m.code} · Flashcards</Text>
+          <Text style={[type.caption, { color: m.color, fontWeight: '700' }]}>{m.name} · Flashcards</Text>
           <Text style={type.caption}>
             {Math.min(index + 1, queue.length)} / {queue.length}
           </Text>

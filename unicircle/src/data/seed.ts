@@ -198,7 +198,7 @@ export function buildSeed(withSampleSemester: boolean): AppState {
       { id: 'c_uni', name: 'My University', kind: 'University', description: 'Everyone at your university. Campus news, lost & found, housing.', joined: true },
       { id: 'c_course', name: 'Psychology BSc', kind: 'Course', description: 'All years of the Psychology BSc.', joined: true },
       { id: 'c_year', name: 'Psychology · Year 2', kind: 'Year group', description: 'Your cohort. Module chat, study groups, socials.', joined: true },
-      { id: 'c_cog', name: 'PSYC2010 Cognitive Neuroscience', kind: 'Module', description: 'Questions and resources for the module.', joined: true, moduleId: 'mod_cog' },
+      { id: 'c_cog', name: 'Cognitive Neuroscience', kind: 'Module', description: 'Questions and resources for the module.', joined: true, moduleId: 'mod_cog' },
       { id: 'c_stats', name: 'Stats survivors', kind: 'Study group', description: 'Weekly SPSS help sessions. Everyone welcome.', joined: false },
       { id: 'c_cs', name: 'Computer Science · Year 1', kind: 'Year group', description: 'First-year CS cohort.', joined: false },
     ],

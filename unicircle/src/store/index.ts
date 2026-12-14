@@ -51,7 +51,9 @@ export async function hydrate() {
       const known = new Set(savedPeople.map((p) => p.id));
       const seedById = new Map(seed.people.map((p) => [p.id, p]));
       const people = [...savedPeople.map((p) => ({ ...seedById.get(p.id), ...p })), ...seed.people.filter((p) => !known.has(p.id))];
-      state = { ...seed, ...saved, people };
+      // Older saves named module groups by code ("PSYC2010 Cognitive Neuroscience"); keep just the name.
+      const communities = saved.communities?.map((c) => ({ ...c, name: c.name.replace(/^[A-Z]{2,5}\d{3,5}\s+/, '') }));
+      state = { ...seed, ...saved, people, ...(communities ? { communities } : {}) };
     }
   } catch (e) {
     console.warn('[store] load failed', e);

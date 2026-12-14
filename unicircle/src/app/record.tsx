@@ -163,9 +163,9 @@ export default function Record() {
         <Text style={[type.micro, { marginBottom: 8 }]}>Module</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {s.modules.map((m) => (
-            <Chip key={m.id} label={m.code} color={m.color} active={moduleId === m.id} onPress={() => setModuleId(m.id)} />
+            <Chip key={m.id} label={m.name} color={m.color} active={moduleId === m.id} onPress={() => setModuleId(m.id)} />
           ))}
-          <Chip label="+ Module" onPress={() => router.push({ pathname: '/add', params: { type: 'module' } })} />
+          <Chip label="+ New module" onPress={() => router.push({ pathname: '/add', params: { type: 'module' } })} />
         </ScrollView>
 
         <View style={{ backgroundColor: colors.navy, borderRadius: 28, padding: space.xl, marginTop: space.xl, alignItems: 'center' }}>

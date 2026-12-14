@@ -88,7 +88,7 @@ export default function Study() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.xl, marginBottom: space.lg }}>
             <Chip label="All" active={filter === 'all'} onPress={() => setFilter('all')} />
             {s.modules.map((m) => (
-              <Chip key={m.id} label={m.code} active={filter === m.id} onPress={() => setFilter(m.id)} />
+              <Chip key={m.id} label={m.name} active={filter === m.id} onPress={() => setFilter(m.id)} />
             ))}
           </ScrollView>
         )}
@@ -100,7 +100,7 @@ export default function Study() {
                 <ListItem
                   key={l.id}
                   title={l.title}
-                  subtitle={`${m.code} · ${fmtDate(l.date)}${l.durationSec ? ` · ${fmtLength(l.durationSec)}` : ''}`}
+                  subtitle={`${m.name} · ${fmtDate(l.date)}${l.durationSec ? ` · ${fmtLength(l.durationSec)}` : ''}`}
                   left={<IconTile icon={l.audioUri ? 'mic-outline' : 'document-text-outline'} color={m.color} bg={m.color + '14'} />}
                   onPress={() => router.push(`/lecture/${l.id}`)}
                 />

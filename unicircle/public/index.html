@@ -2,7 +2,7 @@
 <html lang="en-GB">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, shrink-to-fit=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, shrink-to-fit=no" />
     <title>UniCircle</title>
     <!-- Add to Home Screen: open full-screen with its own name and icon -->
     <link rel="manifest" href="/manifest.json" />
@@ -18,6 +18,15 @@
       body { overflow: hidden; margin: 0; background: #F7F6F2; }
       @media (prefers-color-scheme: dark) { body { background: #0B0F1C; } }
       #root { display: flex; height: 100%; flex: 1; }
+      /* Feel like an app, not a web page: no grey tap flashes, no double-tap zoom delay,
+         no rubber-band pulling the whole page, no accidental text selection on buttons. */
+      html { -webkit-text-size-adjust: 100%; }
+      body { overscroll-behavior: none; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+      * { -webkit-tap-highlight-color: transparent; }
+      #root, #root * { touch-action: manipulation; }
+      [role="button"], [role="tab"], [role="link"] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+      input, textarea { -webkit-user-select: text; user-select: text; }
+      @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
       /* On a computer, keep the app phone-width in the middle. */
       @media (min-width: 640px) { #root { max-width: 430px; margin: 0 auto; box-shadow: 0 0 0 1px rgba(128,128,128,0.18), 0 20px 60px rgba(14,26,58,0.18); } }
     </style>

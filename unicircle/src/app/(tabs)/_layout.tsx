@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '@/store';
 import { colors, shadow } from '@/lib/theme';
 import type { IconName } from '@/components/ui';
+import { TabEnter } from '@/components/screen-enter';
 
 const TABS: { name: string; title: string; icon: IconName; iconActive: IconName }[] = [
   { name: 'index', title: 'Today', icon: 'sunny-outline', iconActive: 'sunny' },
@@ -24,6 +25,7 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      screenLayout={({ navigation, children }) => <TabEnter navigation={navigation}>{children}</TabEnter>}
       safeAreaInsets={{ bottom: 0 }}
       screenOptions={{
         headerShown: false,

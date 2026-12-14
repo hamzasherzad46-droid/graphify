@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { hydrate, useApp, useHydrated } from '@/store';
 import { applyTheme, colors } from '@/lib/theme';
 import { ToastHost } from '@/components/toast';
+import { ScreenEnter } from '@/components/screen-enter';
 
 export default function RootLayout() {
   const ready = useHydrated();
@@ -35,7 +36,7 @@ export default function RootLayout() {
       ) : (
         // Keyed by mode so every screen re-renders with the new palette.
         <View key={mode} style={{ flex: 1, backgroundColor: colors.bg }}>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
+          <Stack screenLayout={({ route, children }) => <ScreenEnter name={route.name}>{children}</ScreenEnter>} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
             <Stack.Screen name="ask" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

@@ -1,4 +1,5 @@
-import { Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, ModuleDot, ProgressBar, Row, Tag } from './ui';
@@ -14,8 +15,13 @@ export function ClassRow({ s, now, added }: { s: ClassSession; now?: Date; added
   const mins = now ? now.getHours() * 60 + now.getMinutes() : -1;
   const live = mins >= minutesOf(s.start) && mins < minutesOf(s.end);
   const past = mins >= minutesOf(s.end);
+  // The green "Added" glow fades in and out rather than snapping.
+  const glow = useRef(new Animated.Value(added ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(glow, { toValue: added ? 1 : 0, duration: added ? 320 : 700, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start();
+  }, [added, glow]);
   return (
-    <View
+    <Animated.View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -23,12 +29,14 @@ export function ClassRow({ s, now, added }: { s: ClassSession; now?: Date; added
         paddingVertical: space.lg,
         paddingHorizontal: space.lg,
         borderRadius: radius.lg,
-        borderWidth: live || added ? 1.5 : 1,
-        borderColor: added ? colors.success : live ? colors.blue : colors.border,
-        backgroundColor: added ? colors.successSoft : colors.surface,
-        opacity: past && !added ? 0.45 : 1,
+        borderWidth: 1.5,
+        borderColor: glow.interpolate({ inputRange: [0, 1], outputRange: [live ? colors.blue : colors.border, colors.success] }),
+        backgroundColor: colors.surface,
+        overflow: 'hidden',
+        opacity: past ? glow.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) : 1,
       }}
     >
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.successSoft, opacity: glow }]} />
       <View style={{ width: 50 }}>
         <Text style={[type.bodyStrong, { fontSize: 15 }]}>{s.start}</Text>
         <Text style={[type.caption, { fontSize: 12 }]}>{s.end}</Text>
@@ -43,11 +51,11 @@ export function ClassRow({ s, now, added }: { s: ClassSession; now?: Date; added
         </Text>
       </View>
       {added ? (
-        <Text style={[type.caption, { color: colors.success, fontWeight: '700' }]}>Added</Text>
+        <Animated.Text style={[type.caption, { color: colors.success, fontWeight: '700', opacity: glow }]}>Added</Animated.Text>
       ) : live ? (
         <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>Now</Text>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 

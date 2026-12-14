@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Animated, Pressable, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hideToast, useToast } from '@/lib/toast';
@@ -7,18 +7,39 @@ import { colors, radius, shadow, space } from '@/lib/theme';
 
 /** The confirmation banner. Rendered once, above every screen. */
 export function ToastHost() {
-  const t = useToast();
+  const live = useToast();
   const insets = useSafeAreaInsets();
-  const y = useRef(new Animated.Value(-120)).current;
+  // Keep the last toast on screen while it glides away, so leaving is as smooth as arriving.
+  const [t, setShown] = useState(live);
+  const p = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.spring(y, { toValue: t ? 0 : -160, useNativeDriver: true, speed: 18, bounciness: 4 }).start();
-  }, [t?.id, y]);
+    if (live) {
+      setShown(live);
+      p.setValue(0);
+      Animated.timing(p, { toValue: 1, duration: 380, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start();
+    } else {
+      Animated.timing(p, { toValue: 0, duration: 260, easing: Easing.bezier(0.4, 0, 1, 1), useNativeDriver: true }).start(({ finished }) => {
+        if (finished) setShown(null);
+      });
+    }
+  }, [live?.id, p]);
 
   return (
     <Animated.View
-      pointerEvents={t ? 'box-none' : 'none'}
-      style={{ position: 'absolute', top: insets.top + space.sm, left: space.lg, right: space.lg, zIndex: 100, transform: [{ translateY: y }] }}
+      pointerEvents={live ? 'box-none' : 'none'}
+      style={{
+        position: 'absolute',
+        top: insets.top + space.sm,
+        left: space.lg,
+        right: space.lg,
+        zIndex: 100,
+        opacity: p,
+        transform: [
+          { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [-28, 0] }) },
+          { scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) },
+        ],
+      }}
     >
       {t && (
         <View

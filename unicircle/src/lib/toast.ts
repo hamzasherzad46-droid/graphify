@@ -3,6 +3,7 @@
  * plus the id of something just created so its screen can point it out.
  */
 import { useSyncExternalStore } from 'react';
+import { playAddSound } from './sound';
 
 export interface Toast {
   id: number;
@@ -22,6 +23,7 @@ const subscribe = (l: () => void) => {
 };
 
 export function showToast(t: Omit<Toast, 'id'>, ms = 5000) {
+  playAddSound();
   current = { ...t, id: Date.now() };
   if (timer) clearTimeout(timer);
   timer = setTimeout(hideToast, ms);

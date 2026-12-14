@@ -277,6 +277,36 @@ export interface FlatmateListing {
 /** The student's own flatmate profile. Only shown to others when `visible`. */
 export type MyFlatmateProfile = Omit<FlatmateListing, 'id' | 'personId' | 'verified' | 'postedAt'> & { visible: boolean; updatedAt: string };
 
+// Money
+export type Freq = 'week' | 'month' | 'term' | 'year';
+
+/** One regular amount in or out, e.g. "Rent, £150 a week" or "Student Finance, £3,200 a term". */
+export interface MoneyLine {
+  id: ID;
+  kind: 'income' | 'cost';
+  label: string;
+  icon: string;
+  amount: number;
+  freq: Freq;
+}
+
+export type SpendCategory = 'Eating out' | 'Going out' | 'Takeaway' | 'Shopping' | 'Other';
+
+/** A bit of fun money spent, logged against this week's allowance. */
+export interface Spend {
+  id: ID;
+  amount: number;
+  category: SpendCategory;
+  note?: string;
+  at: string;
+}
+
+export interface Money {
+  lines: MoneyLine[];
+  saveMonthly: number;
+  spends: Spend[];
+}
+
 export interface AppState {
   profile: Profile;
   modules: Module[];
@@ -301,6 +331,7 @@ export interface AppState {
   flatmates: FlatmateListing[];
   myFlatmate?: MyFlatmateProfile;
   savedFlatmates: ID[];
+  money: Money;
   calendarUrl?: string;
   appearance?: 'system' | 'light' | 'dark';
   studyStreak: number;

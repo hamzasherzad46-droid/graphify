@@ -27,7 +27,7 @@ npm run export:web        # static web build in dist/
 
 ## App structure
 
-There are five tabs. Each one shows data from the others, so the app feels like one companion
+There are six tabs. Each one shows data from the others, so the app feels like one companion
 rather than a set of separate tools.
 
 | Tab | What it's for | Core features |
@@ -36,6 +36,7 @@ rather than a set of separate tools.
 | **Plan** | Time | **Smart Timetable**: week view, iCal sync, deadlines and exams on the calendar. **Assignment Manager**: coursework with steps, progress and AI guidance |
 | **Study** | Learning | **AI Lecture Assistant** (record → transcript → summary, key points, flagged-important items, key terms, highlights), **Smart Study Tools** (flashcards with spaced repetition, quizzes), **Exam Preparation** (topics, confidence, revision plan, practice), **AI Study Assistant** |
 | **Circle** | People | **UniCircle Social**: chronological feed from friends and joined communities, DMs and group chats, university/course/year/module communities. **Profiles** show name, university and course only. Friendships are mutual (both say yes), shown as friends in common ("Friends with Jay and Mia"). No follower, friend or like counts |
+| **Money** | Student finance | Budget calculator: money coming in (Student Finance by term, job, family) against rent, groceries, bills, travel and other costs, plus a monthly saving. Shows what's **left each week for eating out and going out**, and lets you log that spending. Week, month and term views. Shows when the next Student Finance payment is roughly due |
 | **Campus** | Place | **Campus Life**: events with RSVP, study spaces ranked by how busy they are, societies, key info and support. **Find flatmates**: match with students by budget, area, move-in date and lifestyle |
 
 Global surfaces:
@@ -74,6 +75,7 @@ src/ai/index.ts          AI client: cloud server if configured, otherwise on-dev
 src/ai/local.ts          On-device engine: extractive summaries, terms, flashcards, quizzes,
                          retrieval Q&A, coursework guidance, revision planning
 src/lib/ics.ts           iCalendar parser for university timetable feeds
+src/lib/money.ts         Budget maths: everything converted to monthly, then shown per week, month or term
 src/lib/flatmates.ts     Flatmate matching: transparent score with reasons and clashes
 src/data/                Types, sample semester, UK university list
 server/                  Claude-backed AI server (keeps API keys off devices)

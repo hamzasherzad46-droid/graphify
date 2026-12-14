@@ -5,6 +5,7 @@ import { Avatar, Card, FadeIn, Group, IconButton, IconTile, ListItem, ModuleDot,
 import { ClassRow, dueTone } from '@/components/items';
 import { dueCards, examReadiness, moduleById, sessionsOn, useApp } from '@/store';
 import { colors, radius, space, type } from '@/lib/theme';
+import { budget, gbp, spentThisWeek } from '@/lib/money';
 import { daysUntil, DAY_NAMES, fmtDate, greeting, minutesOf, relativeDay, weekday } from '@/lib/date';
 
 export default function Today() {
@@ -18,6 +19,7 @@ export default function Today() {
   const cardsDue = s.decks.reduce((a, d) => a + dueCards(d), 0);
   const exam = [...s.exams].filter((e) => daysUntil(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date))[0];
   const first = s.profile.name.split(' ')[0];
+  const moneyLeft = Math.max(0, budget(s.money).leftWeekly) - spentThisWeek(s.money.spends).reduce((a, x) => a + x.amount, 0);
 
   let nextLabel = '';
   if (next) {
@@ -143,6 +145,12 @@ export default function Today() {
         <Group>
           <ListItem title="Ask UniCircle AI" subtitle="Answers from your own lectures" left={<IconTile icon="sparkles" />} onPress={() => router.push('/ask')} />
           <ListItem title="Review flashcards" subtitle={`${cardsDue} due today`} left={<IconTile icon="layers" color={colors.blue} bg={colors.blueSoft} />} onPress={() => router.push('/study')} />
+          <ListItem
+            title="Money"
+            subtitle={s.money.lines.length ? (moneyLeft >= 0 ? `${gbp(moneyLeft)} left for going out this week` : `${gbp(-moneyLeft)} over this week`) : 'Work out what you can spend'}
+            left={<IconTile icon="wallet" color={colors.blue} bg={colors.blueSoft} />}
+            onPress={() => router.push('/money')}
+          />
           <ListItem title="Find flatmates" subtitle="Rooms and housemates matched to you" left={<IconTile icon="home" color={colors.warning} bg={colors.warningSoft} />} onPress={() => router.push('/flatmates')} />
           <ListItem title="What’s on campus" subtitle="Events, study spaces and societies" left={<IconTile icon="compass" color={colors.success} bg={colors.successSoft} />} onPress={() => router.push('/campus')} />
         </Group>

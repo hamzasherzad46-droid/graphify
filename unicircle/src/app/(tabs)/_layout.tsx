@@ -12,6 +12,7 @@ const TABS: { name: string; title: string; icon: IconName; iconActive: IconName 
   { name: 'plan', title: 'Plan', icon: 'calendar-clear-outline', iconActive: 'calendar-clear' },
   { name: 'study', title: 'Study', icon: 'sparkles-outline', iconActive: 'sparkles' },
   { name: 'circle', title: 'Circle', icon: 'chatbubbles-outline', iconActive: 'chatbubbles' },
+  { name: 'money', title: 'Money', icon: 'wallet-outline', iconActive: 'wallet' },
   { name: 'campus', title: 'Campus', icon: 'compass-outline', iconActive: 'compass' },
 ];
 
@@ -29,11 +30,11 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.bg },
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.textFaint,
-        tabBarLabelStyle: { fontSize: 11, lineHeight: 14, fontWeight: '700', marginTop: 2 },
+        tabBarLabelStyle: { fontSize: 10.5, lineHeight: 14, fontWeight: '700', marginTop: 2 },
         tabBarStyle: {
           position: 'absolute',
-          left: 16,
-          right: 16,
+          left: 12,
+          right: 12,
           bottom: Math.max(insets.bottom, 14),
           height: 74,
           paddingTop: 6,

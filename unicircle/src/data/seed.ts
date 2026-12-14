@@ -451,6 +451,26 @@ export function buildSeed(withSampleSemester: boolean): AppState {
       },
     ],
     savedFlatmates: [],
+    money: withSampleSemester
+      ? {
+          lines: [
+            { id: 'ml1', kind: 'income', label: 'Student Finance', icon: 'school-outline', amount: 3200, freq: 'term' },
+            { id: 'ml2', kind: 'income', label: 'Part-time job', icon: 'briefcase-outline', amount: 90, freq: 'week' },
+            { id: 'ml3', kind: 'cost', label: 'Rent', icon: 'home-outline', amount: 145, freq: 'week' },
+            { id: 'ml4', kind: 'cost', label: 'Groceries', icon: 'cart-outline', amount: 35, freq: 'week' },
+            { id: 'ml5', kind: 'cost', label: 'Bills', icon: 'flash-outline', amount: 45, freq: 'month' },
+            { id: 'ml6', kind: 'cost', label: 'Travel', icon: 'bus-outline', amount: 30, freq: 'month' },
+            { id: 'ml7', kind: 'cost', label: 'Phone', icon: 'phone-portrait-outline', amount: 15, freq: 'month' },
+            { id: 'ml8', kind: 'cost', label: 'Course costs', icon: 'book-outline', amount: 20, freq: 'month' },
+            { id: 'ml9', kind: 'cost', label: 'Subscriptions', icon: 'tv-outline', amount: 11, freq: 'month' },
+          ],
+          saveMonthly: 75,
+          spends: [
+            { id: 'sp1', amount: 12.5, category: 'Eating out', note: 'Brunch with Mia', at: isoIn(-1, 11) },
+            { id: 'sp2', amount: 8, category: 'Takeaway', at: isoIn(-2, 21) },
+          ],
+        }
+      : { lines: [], saveMonthly: 0, spends: [] },
     studyStreak: withSampleSemester ? 4 : 0,
     lastStudyDay: withSampleSemester ? isoIn(-1) : undefined,
   };

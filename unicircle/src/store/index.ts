@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppState, Assignment, ClassSession, Deck, Exam, Lecture, Module, MyFlatmateProfile, Person, Profile, Quiz } from '@/data/types';
+import type { AppState, Assignment, ClassSession, Deck, Exam, Lecture, Module, MoneyLine, MyFlatmateProfile, Person, Profile, Quiz, Spend } from '@/data/types';
 import { buildSeed } from '@/data/seed';
 import { uid } from '@/lib/id';
 import { addDays, isSameDay, startOfDay } from '@/lib/date';
@@ -299,6 +299,22 @@ export const actions = {
   },
   removeFlatmateProfile() {
     setState((s) => ({ ...s, myFlatmate: undefined }));
+  },
+  // Money
+  setMoneyLine(line: MoneyLine) {
+    patch('money', (m) => ({ ...m, lines: m.lines.some((l) => l.id === line.id) ? m.lines.map((l) => (l.id === line.id ? line : l)) : [...m.lines, line] }));
+  },
+  removeMoneyLine(id: string) {
+    patch('money', (m) => ({ ...m, lines: m.lines.filter((l) => l.id !== id) }));
+  },
+  setSaving(saveMonthly: number) {
+    patch('money', (m) => ({ ...m, saveMonthly }));
+  },
+  logSpend(x: Omit<Spend, 'id' | 'at'>) {
+    patch('money', (m) => ({ ...m, spends: [{ ...x, id: uid('sp'), at: new Date().toISOString() }, ...m.spends] }));
+  },
+  removeSpend(id: string) {
+    patch('money', (m) => ({ ...m, spends: m.spends.filter((x) => x.id !== id) }));
   },
   toggleSavedFlatmate(id: string) {
     patch('savedFlatmates', (l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));

@@ -73,6 +73,9 @@ function DatePicker({ value, onChange, label = 'Date', range = 60 }: { value: Da
   );
 }
 
+/** Start times offered when adding a class: on the hour, 8am to 7pm. */
+const HOURS = Array.from({ length: 12 }, (_, i) => `${String(i + 8).padStart(2, '0')}:00`);
+
 const validTime = (t: string) => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t.trim());
 const at = (d: Date, hhmm: string) => {
   const x = new Date(d);
@@ -93,9 +96,9 @@ export default function Add() {
   const [code, setCode] = useState('');
   const [room, setRoom] = useState('');
   const [start, setStart] = useState('09:00');
-  const [end, setEnd] = useState('10:00');
-  const [day, setDay] = useState(weekday(new Date()));
-  const [sessionKind, setSessionKind] = useState<SessionKind>('Lecture');
+  const [day, setDay] = useState(Math.min(4, weekday(new Date())));
+  const [hours, setHours] = useState(1);
+  const [classModule, setClassModule] = useState('');
   const [assignmentKind, setAssignmentKind] = useState<AssignmentKind>('Essay');
   const [date, setDate] = useState(addDays(startOfDay(new Date()), 7));
   const [time, setTime] = useState('12:00');
@@ -118,15 +121,19 @@ export default function Add() {
       return router.back();
     }
     if (kind === 'class') {
-      if (!title.trim() || !validTime(start) || !validTime(end)) return setMsg('Add a title and valid times (HH:MM).');
+      if (!title.trim()) return setMsg('Give the class a name.');
+      const [h] = start.split(':').map(Number);
+      const name = title.trim();
+      // Guess the class type from its name; it isn't asked for.
+      const guess = SESSION_KINDS.find((k) => name.toLowerCase().includes(k.toLowerCase())) ?? 'Lecture';
       actions.addSession({
-        moduleId,
-        title: title.trim(),
-        kind: sessionKind,
+        moduleId: classModule || 'mod_other',
+        title: name,
+        kind: guess,
         day,
-        start: start.padStart(5, '0'),
-        end: end.padStart(5, '0'),
-        room: room.trim() || 'TBC',
+        start,
+        end: `${String(Math.min(23, h + hours)).padStart(2, '0')}:00`,
+        room: room.trim() || 'Room to be confirmed',
         source: 'manual',
       });
       return router.back();
@@ -233,44 +240,47 @@ export default function Add() {
 
         {kind === 'class' && (
           <>
-            <ModulePicker value={moduleId} onChange={setModuleId} />
-            <Input label="Title" placeholder="e.g. Week 5 lecture" value={title} onChangeText={setTitle} />
-            <Text style={[type.micro, { marginBottom: 8 }]}>Type</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: space.lg }}>
-              {SESSION_KINDS.map((k) => (
-                <Chip key={k} label={k} active={sessionKind === k} onPress={() => setSessionKind(k)} />
-              ))}
-            </View>
-            <Text style={[type.micro, { marginBottom: 8 }]}>Every</Text>
-            <Row gap={6} style={{ marginBottom: space.lg }}>
-              {DAY_SHORT.map((d, i) => (
+            <Input label="Class" placeholder="e.g. Psychology lecture" value={title} onChangeText={setTitle} autoFocus />
+
+            <Text style={[type.micro, { marginBottom: 8 }]}>Day</Text>
+            <Row gap={6} style={{ marginBottom: space.xl }}>
+              {DAY_SHORT.slice(0, 5).map((d, i) => (
                 <PressableScale
                   key={d}
                   onPress={() => setDay(i)}
-                  style={{
-                    flex: 1,
-                    height: 40,
-                    borderRadius: radius.md,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: day === i ? colors.navy : colors.surface,
-                    borderWidth: 1,
-                    borderColor: day === i ? colors.navy : colors.border,
-                  }}
+                  style={{ flex: 1, paddingVertical: 12, borderRadius: radius.pill, alignItems: 'center', backgroundColor: day === i ? colors.navy : colors.surface }}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: day === i ? colors.white : colors.ink }}>{d}</Text>
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: day === i ? colors.white : colors.ink }}>{d}</Text>
                 </PressableScale>
               ))}
             </Row>
-            <Row gap={space.md}>
-              <View style={{ flex: 1 }}>
-                <Input label="Starts" value={start} onChangeText={setStart} placeholder="09:00" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Input label="Ends" value={end} onChangeText={setEnd} placeholder="10:00" />
-              </View>
+
+            <Text style={[type.micro, { marginBottom: 8 }]}>Starts at</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: space.xl }}>
+              {HOURS.map((h) => (
+                <Chip key={h} label={h} active={start === h} onPress={() => setStart(h)} />
+              ))}
+            </ScrollView>
+
+            <Text style={[type.micro, { marginBottom: 8 }]}>How long</Text>
+            <Row gap={8} style={{ marginBottom: space.xl }}>
+              {[1, 2, 3].map((n) => (
+                <Chip key={n} label={n === 1 ? '1 hour' : `${n} hours`} active={hours === n} onPress={() => setHours(n)} />
+              ))}
             </Row>
-            <Input label="Room" placeholder="e.g. Lecture Theatre 2" value={room} onChangeText={setRoom} />
+
+            <Input label="Room (optional)" placeholder="e.g. Lecture Theatre 2" value={room} onChangeText={setRoom} />
+
+            {s.modules.length > 0 && (
+              <>
+                <Text style={[type.micro, { marginBottom: 8 }]}>Module (optional)</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: space.lg }}>
+                  {s.modules.map((m) => (
+                    <Chip key={m.id} label={m.code} color={m.color} active={classModule === m.id} onPress={() => setClassModule(classModule === m.id ? '' : m.id)} />
+                  ))}
+                </View>
+              </>
+            )}
           </>
         )}
 

@@ -96,7 +96,7 @@ export default function Today() {
       </FadeIn>
 
       {rest.length > 0 && (
-        <Section title="Later today" action="Week" onAction={() => router.push('/plan')}>
+        <Section title="Later today" action="Timetable" onAction={() => router.push('/plan')}>
           <View style={{ paddingHorizontal: space.xl, gap: space.md }}>
             {rest.map((c) => (
               <ClassRow key={c.id} s={c} now={now} />

@@ -7,6 +7,7 @@ import { colors, radius, space, type } from '@/lib/theme';
 import { daysUntil, fmtDate, minutesOf, relativeDay } from '@/lib/date';
 import type { Assignment, ClassSession } from '@/data/types';
 
+/** One class: the time, what it is, and where. Nothing else. */
 export function ClassRow({ s, now }: { s: ClassSession; now?: Date }) {
   const state = useApp();
   const m = moduleById(state, s.moduleId);
@@ -14,41 +15,34 @@ export function ClassRow({ s, now }: { s: ClassSession; now?: Date }) {
   const live = mins >= minutesOf(s.start) && mins < minutesOf(s.end);
   const past = mins >= minutesOf(s.end);
   return (
-    <View style={{ flexDirection: 'row', gap: space.md, opacity: past ? 0.45 : 1 }}>
-      <View style={{ width: 48, alignItems: 'flex-end', paddingTop: 2 }}>
-        <Text style={[type.bodyStrong, { fontSize: 14 }]}>{s.start}</Text>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.lg,
+        paddingVertical: space.lg,
+        paddingHorizontal: space.lg,
+        backgroundColor: colors.surface,
+        borderRadius: radius.lg,
+        borderWidth: live ? 1.5 : 1,
+        borderColor: live ? colors.blue : colors.border,
+        opacity: past ? 0.45 : 1,
+      }}
+    >
+      <View style={{ width: 50 }}>
+        <Text style={[type.bodyStrong, { fontSize: 15 }]}>{s.start}</Text>
         <Text style={[type.caption, { fontSize: 12 }]}>{s.end}</Text>
       </View>
-      <View
-        style={{
-          flex: 1,
-          flexDirection: 'row',
-          backgroundColor: colors.surface,
-          borderRadius: radius.md,
-          overflow: 'hidden',
-          borderWidth: live ? 1.5 : 1,
-          borderColor: live ? colors.blue : colors.border,
-        }}
-      >
-        <View style={{ width: 4, backgroundColor: m.color }} />
-        <View style={{ flex: 1, padding: space.md }}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Text style={[type.caption, { color: m.color, fontWeight: '700' }]}>
-              {m.code} · {s.kind}
-            </Text>
-            {live ? <Tag label="NOW" color={colors.white} bg={colors.blue} /> : null}
-          </Row>
-          <Text style={[type.bodyStrong, { marginTop: 2 }]} numberOfLines={1}>
-            {s.title}
-          </Text>
-          <Row gap={4} style={{ marginTop: 4 }}>
-            <Ionicons name="location-outline" size={13} color={colors.textMuted} />
-            <Text style={type.caption} numberOfLines={1}>
-              {s.room}
-            </Text>
-          </Row>
-        </View>
+      <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: m.color }} />
+      <View style={{ flex: 1 }}>
+        <Text style={type.bodyStrong} numberOfLines={1}>
+          {s.title}
+        </Text>
+        <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={1}>
+          {s.room}
+        </Text>
       </View>
+      {live ? <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>Now</Text> : null}
     </View>
   );
 }

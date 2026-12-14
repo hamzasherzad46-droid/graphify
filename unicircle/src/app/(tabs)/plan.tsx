@@ -2,18 +2,18 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, Chip, Empty, FadeIn, IconButton, PressableScale, Row, Screen, Section, Segmented, Tag } from '@/components/ui';
-import { AssignmentCard, ClassRow, dueTone } from '@/components/items';
-import { moduleById, sessionsOn, useApp } from '@/store';
+import { Chip, Empty, FadeIn, Group, IconButton, ListItem, PressableScale, Row, Screen, Segmented, Tag } from '@/components/ui';
+import { AssignmentCard, ClassRow } from '@/components/items';
+import { sessionsOn, useApp } from '@/store';
 import { colors, radius, space, type } from '@/lib/theme';
-import { addDays, DAY_NAMES, DAY_SHORT, daysUntil, fmtDate, fmtTime, isSameDay, startOfWeek } from '@/lib/date';
+import { addDays, DAY_NAMES, DAY_SHORT, daysUntil, fmtTime, isSameDay, startOfWeek, weekday } from '@/lib/date';
 
-type Tab = 'Week' | 'Coursework';
+type Tab = 'Timetable' | 'Coursework';
 
 export default function Plan() {
   const s = useApp();
   const params = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<Tab>('Week');
+  const [tab, setTab] = useState<Tab>('Timetable');
   useEffect(() => {
     if (params.tab === 'Coursework') setTab('Coursework');
   }, [params.tab]);
@@ -21,145 +21,79 @@ export default function Plan() {
   return (
     <Screen
       title="Plan"
-      right={<IconButton icon="add" label="Add" onPress={() => router.push({ pathname: '/add', params: { type: tab === 'Week' ? 'class' : 'assignment' } })} />}
+      right={<IconButton icon="add" label="Add" onPress={() => router.push({ pathname: '/add', params: { type: tab === 'Timetable' ? 'class' : 'assignment' } })} />}
     >
-      <Segmented options={['Week', 'Coursework'] as Tab[]} value={tab} onChange={setTab} style={{ marginHorizontal: space.xl }} />
-      {tab === 'Week' ? <Week /> : <Coursework />}
+      <Segmented options={['Timetable', 'Coursework'] as Tab[]} value={tab} onChange={setTab} style={{ marginHorizontal: space.xl }} />
+      {tab === 'Timetable' ? <Week /> : <Coursework />}
     </Screen>
   );
 }
 
+/** The timetable: pick a day, see that day's classes. Classes repeat every week, so there's no week to page through. */
 function Week() {
   const s = useApp();
-  const [weekOffset, setWeekOffset] = useState(0);
   const now = new Date();
-  const monday = addDays(startOfWeek(now), weekOffset * 7);
-  const [selected, setSelected] = useState(weekOffset === 0 ? now : monday);
-  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-  const classes = sessionsOn(s, selected);
-  const deadlines = s.assignments.filter((a) => isSameDay(new Date(a.due), selected));
-  const exams = s.exams.filter((e) => isSameDay(new Date(e.date), selected));
+  const monday = startOfWeek(now);
+  const todayIdx = weekday(now);
+  // Weekdays always; Saturday and Sunday only if something is on.
+  const days = [0, 1, 2, 3, 4, 5, 6].filter((i) => i < 5 || sessionsOn(s, addDays(monday, i)).length > 0);
+  const [day, setDay] = useState(days.includes(todayIdx) ? todayIdx : 0);
+  const date = addDays(monday, day);
+  const isToday = day === todayIdx;
+  const classes = sessionsOn(s, date);
+  const also = [
+    ...s.exams.filter((e) => isSameDay(new Date(e.date), date)).map((e) => ({ id: e.id, icon: 'school-outline' as const, text: `Exam: ${e.title}`, time: fmtTime(e.date), go: `/exam/${e.id}` })),
+    ...s.assignments
+      .filter((a) => !a.submitted && isSameDay(new Date(a.due), date))
+      .map((a) => ({ id: a.id, icon: 'flag-outline' as const, text: `Due: ${a.title}`, time: fmtTime(a.due), go: `/assignment/${a.id}` })),
+  ];
 
   return (
     <FadeIn>
-      <Row style={{ justifyContent: 'space-between', paddingHorizontal: space.xl, marginTop: space.xl }}>
-        <Text style={type.heading}>{weekOffset === 0 ? 'This week' : weekOffset === 1 ? 'Next week' : weekOffset === -1 ? 'Last week' : `w/c ${fmtDate(monday)}`}</Text>
-        <Row>
-          <IconButton
-            icon="chevron-back"
-            size={34}
-            label="Previous week"
-            onPress={() => {
-              setWeekOffset(weekOffset - 1);
-              setSelected(addDays(monday, -7));
-            }}
-          />
-          <IconButton
-            icon="chevron-forward"
-            size={34}
-            label="Next week"
-            onPress={() => {
-              setWeekOffset(weekOffset + 1);
-              setSelected(addDays(monday, 7));
-            }}
-          />
-        </Row>
-      </Row>
-      <Row gap={6} style={{ paddingHorizontal: space.xl, marginTop: space.md }}>
-        {days.map((d, i) => {
-          const active = isSameDay(d, selected);
-          const isToday = isSameDay(d, now);
-          const busy = sessionsOn(s, d).length;
-          const due = s.assignments.some((a) => isSameDay(new Date(a.due), d)) || s.exams.some((e) => isSameDay(new Date(e.date), d));
+      <Row gap={space.sm} style={{ paddingHorizontal: space.xl, marginTop: space.xl }}>
+        {days.map((i) => {
+          const active = i === day;
           return (
             <PressableScale
               key={i}
-              onPress={() => setSelected(d)}
-              style={{
-                flex: 1,
-                alignItems: 'center',
-                paddingVertical: 10,
-                borderRadius: radius.md,
-                backgroundColor: active ? colors.navy : colors.surface,
-                borderWidth: 1,
-                borderColor: active ? colors.navy : isToday ? colors.blue : colors.border,
-              }}
+              onPress={() => setDay(i)}
+              accessibilityLabel={DAY_NAMES[i]}
+              style={{ flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: radius.pill, backgroundColor: active ? colors.navy : 'transparent' }}
             >
-              <Text style={{ fontSize: 11, fontWeight: '700', color: active ? colors.lavender : colors.textMuted }}>{DAY_SHORT[i]}</Text>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: active ? colors.white : colors.ink, marginTop: 2 }}>{d.getDate()}</Text>
-              <Row gap={3} style={{ height: 6, marginTop: 4 }}>
-                {Array.from({ length: Math.min(busy, 3) }).map((_, j) => (
-                  <View key={j} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: active ? colors.lavender : colors.lavenderInk }} />
-                ))}
-                {due && <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: colors.danger }} />}
-              </Row>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: active ? colors.white : i === todayIdx ? colors.blue : colors.textMuted }}>{DAY_SHORT[i]}</Text>
             </PressableScale>
           );
         })}
       </Row>
 
-      <Section title={DAY_NAMES[(selected.getDay() + 6) % 7]}>
-        <View style={{ paddingHorizontal: space.xl, gap: space.sm }}>
-          {exams.map((e) => (
-            <Card key={e.id} tone="lavender" onPress={() => router.push(`/exam/${e.id}`)} style={{ padding: space.md }}>
-              <Row gap={space.md}>
-                <Ionicons name="school" size={20} color={colors.lavenderInk} />
-                <View style={{ flex: 1 }}>
-                  <Text style={type.bodyStrong}>{e.title}</Text>
-                  <Text style={type.caption}>
-                    {fmtTime(e.date)} · {e.room}
-                  </Text>
-                </View>
-              </Row>
-            </Card>
-          ))}
-          {deadlines.map((a) => (
-            <Card key={a.id} onPress={() => router.push(`/assignment/${a.id}`)} style={{ padding: space.md, borderWidth: 1, borderColor: dueTone(a.due).bg }}>
-              <Row gap={space.md}>
-                <Ionicons name="flag" size={18} color={colors.danger} />
-                <View style={{ flex: 1 }}>
-                  <Text style={type.bodyStrong} numberOfLines={1}>
-                    {a.title}
-                  </Text>
-                  <Text style={type.caption}>
-                    Deadline {fmtTime(a.due)} · {moduleById(s, a.moduleId).code}
-                  </Text>
-                </View>
-              </Row>
-            </Card>
-          ))}
-          {classes.map((c) => (
-            <ClassRow key={c.id} s={c} now={isSameDay(selected, now) ? now : undefined} />
-          ))}
-          {!classes.length && !deadlines.length && !exams.length && <Empty icon="sunny-outline" title="A free day" body="No classes or deadlines. Perfect for focused study." />}
-        </View>
-      </Section>
+      <Text style={[type.heading, { marginHorizontal: space.xl, marginTop: space.xl, marginBottom: space.md }]}>
+        {isToday ? 'Today' : DAY_NAMES[day]}
+        <Text style={[type.caption, { fontSize: 14 }]}>{`  ${classes.length ? `${classes.length} ${classes.length === 1 ? 'class' : 'classes'}` : ''}`}</Text>
+      </Text>
+      <View style={{ paddingHorizontal: space.xl, gap: space.sm }}>
+        {classes.map((c) => (
+          <ClassRow key={c.id} s={c} now={isToday ? now : undefined} />
+        ))}
+        {!classes.length && <Text style={[type.body, { color: colors.textMuted, paddingVertical: space.lg }]}>No classes.</Text>}
+      </View>
 
-      <Section title="Timetable sync">
-        <View style={{ paddingHorizontal: space.xl }}>
-          <Card tone="blue">
-            <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
-              <Ionicons name="sync" size={20} color={colors.blue} />
-              <View style={{ flex: 1 }}>
-                <Text style={type.bodyStrong}>{s.calendarUrl ? 'University calendar connected' : 'Sync your university timetable'}</Text>
-                <Text style={[type.caption, { marginTop: 2, lineHeight: 19 }]}>
-                  {s.calendarUrl
-                    ? `${s.sessions.filter((x) => x.source === 'calendar').length} classes imported. Re-sync any time your timetable changes.`
-                    : 'Paste the iCal link from your university’s timetable page. Rooms and times update automatically.'}
-                </Text>
-                <Button
-                  label={s.calendarUrl ? 'Re-sync' : 'Connect calendar'}
-                  icon="link"
-                  small
-                  variant="accent"
-                  style={{ alignSelf: 'flex-start', marginTop: space.md }}
-                  onPress={() => router.push({ pathname: '/add', params: { type: 'calendar' } })}
-                />
-              </View>
-            </Row>
-          </Card>
-        </View>
-      </Section>
+      {also.length > 0 && (
+        <>
+          <Text style={[type.micro, { marginHorizontal: space.xl, marginTop: space.xl, marginBottom: space.sm }]}>Also {isToday ? 'today' : `on ${DAY_NAMES[day]}`}</Text>
+          <Group>
+            {also.map((x) => (
+              <ListItem key={x.id} title={x.text} subtitle={x.time} left={<Ionicons name={x.icon} size={18} color={colors.danger} />} onPress={() => router.push(x.go as never)} />
+            ))}
+          </Group>
+        </>
+      )}
+
+      <PressableScale onPress={() => router.push({ pathname: '/add', params: { type: 'calendar' } })} style={{ alignSelf: 'center', marginTop: space.xxl, padding: space.sm }}>
+        <Row gap={6}>
+          <Ionicons name="sync-outline" size={14} color={colors.blue} />
+          <Text style={[type.caption, { color: colors.blue, fontWeight: '600' }]}>{s.calendarUrl ? 'Re-sync university timetable' : 'Sync from your university timetable'}</Text>
+        </Row>
+      </PressableScale>
     </FadeIn>
   );
 }

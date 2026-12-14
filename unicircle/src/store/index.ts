@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppState, Assignment, ClassSession, Deck, Exam, Lecture, Module, Profile, Quiz } from '@/data/types';
+import type { AppState, Assignment, ClassSession, Deck, Exam, Lecture, Module, MyFlatmateProfile, Profile, Quiz } from '@/data/types';
 import { buildSeed } from '@/data/seed';
 import { uid } from '@/lib/id';
 import { addDays, isSameDay, startOfDay } from '@/lib/date';
@@ -42,7 +42,13 @@ export async function hydrate() {
   if (hydrated) return;
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    if (raw) state = { ...buildSeed(false), ...JSON.parse(raw) };
+    if (raw) {
+      const seed = buildSeed(false);
+      const saved = JSON.parse(raw) as AppState;
+      // Bring in students added in later versions (e.g. flatmate listings) without touching saved data.
+      const known = new Set((saved.people || []).map((p) => p.id));
+      state = { ...seed, ...saved, people: [...(saved.people || []), ...seed.people.filter((p) => !known.has(p.id))] };
+    }
   } catch (e) {
     console.warn('[store] load failed', e);
   }
@@ -268,6 +274,17 @@ export const actions = {
   },
   toggleSociety(id: string) {
     patch('societies', (l) => replaceById(l, id, (e) => ({ ...e, joined: !e.joined })));
+  },
+
+  // Flatmates
+  saveFlatmateProfile(p: Omit<MyFlatmateProfile, 'updatedAt'>) {
+    setState((s) => ({ ...s, myFlatmate: { ...p, updatedAt: new Date().toISOString() } }));
+  },
+  removeFlatmateProfile() {
+    setState((s) => ({ ...s, myFlatmate: undefined }));
+  },
+  toggleSavedFlatmate(id: string) {
+    patch('savedFlatmates', (l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   },
 };
 

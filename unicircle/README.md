@@ -36,7 +36,7 @@ rather than a set of separate tools.
 | **Plan** | Time | **Smart Timetable**: week view, iCal sync, deadlines and exams on the calendar. **Assignment Manager**: coursework with steps, progress and AI guidance |
 | **Study** | Learning | **AI Lecture Assistant** (record → transcript → summary, key points, flagged-important items, key terms, highlights), **Smart Study Tools** (flashcards with spaced repetition, quizzes), **Exam Preparation** (topics, confidence, revision plan, practice), **AI Study Assistant** |
 | **Circle** | People | **UniCircle Social**: chronological feed from friends and joined communities, DMs and group chats, university/course/year/module communities, friend requests. No follower or like counts |
-| **Campus** | Place | **Campus Life**: events with RSVP, study spaces ranked by how busy they are, societies, key info and support |
+| **Campus** | Place | **Campus Life**: events with RSVP, study spaces ranked by how busy they are, societies, key info and support. **Find flatmates**: match with students by budget, area, move-in date and lifestyle |
 
 Global surfaces:
 
@@ -50,6 +50,7 @@ Global surfaces:
 - **Exam prep** pulls in that module's decks and quizzes. Revision tasks count towards your streak, which shows on Today.
 - Adding **coursework** builds a step-by-step plan straight away. Deadlines appear on Today, in Plan's week view and in Coursework.
 - **Module communities** in Circle line up with your timetable modules.
+- **Find flatmates** (from Campus or Today) scores each listing against your flatmate profile out of 100, and shows the reasons and any clashes. Tapping **Message** opens a normal Circle chat.
 
 ## Design
 
@@ -72,6 +73,7 @@ src/ai/index.ts          AI client: cloud server if configured, otherwise on-dev
 src/ai/local.ts          On-device engine: extractive summaries, terms, flashcards, quizzes,
                          retrieval Q&A, coursework guidance, revision planning
 src/lib/ics.ts           iCalendar parser for university timetable feeds
+src/lib/flatmates.ts     Flatmate matching: transparent score with reasons and clashes
 src/data/                Types, sample semester, UK university list
 server/                  Claude-backed AI server (keeps API keys off devices)
 ```
@@ -80,4 +82,4 @@ server/                  Claude-backed AI server (keeps API keys off devices)
 
 - **Works now, on device:** timetable (manual entry and iCal), coursework, recording, the summaries, flashcards, quizzes and Q&A from the on-device engine, exam plans, and saving everything locally.
 - **Needs the server:** Claude-quality summaries and explanations, plus transcription of native recordings, which also needs a speech-to-text provider (see `server/README.md`). The web build transcribes live using the browser's speech recognition.
-- **Demo data for now:** social and campus content (people, posts, events, study-space busyness). A production version needs a backend with university sign-in, moderation, and campus data feeds for each university.
+- **Demo data for now:** social and campus content (people, posts, events, study-space busyness, flatmate listings). Your own flatmate profile is saved on the device only, so other students can't see it until there's a backend. A production version needs a backend with university sign-in, moderation, and campus data feeds for each university.

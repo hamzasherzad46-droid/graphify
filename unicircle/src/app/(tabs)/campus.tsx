@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { Button, Card, Chip, FadeIn, ProgressBar, Row, Screen, Segmented, Tag } from '@/components/ui';
 import { actions, useApp } from '@/store';
 import { colors, radius, space, type } from '@/lib/theme';
@@ -23,12 +24,34 @@ export default function Campus() {
   const [tab, setTab] = useState<Tab>('Events');
   return (
     <Screen title="Campus" subtitle={s.profile.university}>
+      <FlatmatesEntry />
       <Segmented options={['Events', 'Spaces', 'Societies', 'Info'] as Tab[]} value={tab} onChange={setTab} style={{ marginHorizontal: space.xl }} />
       {tab === 'Events' && <Events />}
       {tab === 'Spaces' && <Spaces />}
       {tab === 'Societies' && <Societies />}
       {tab === 'Info' && <Info />}
     </Screen>
+  );
+}
+
+function FlatmatesEntry() {
+  const s = useApp();
+  const rooms = s.flatmates.filter((l) => l.kind === 'room').length;
+  return (
+    <Card onPress={() => router.push('/flatmates')} style={{ marginHorizontal: space.xl, marginBottom: space.xl, padding: space.lg }}>
+      <Row gap={space.md}>
+        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="home" size={20} color={colors.lavender} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={type.subheading}>Find flatmates</Text>
+          <Text style={type.caption} numberOfLines={1}>
+            {s.myFlatmate ? `${s.flatmates.length} students · ${rooms} rooms available` : 'Rooms and housemates matched to you'}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+      </Row>
+    </Card>
   );
 }
 

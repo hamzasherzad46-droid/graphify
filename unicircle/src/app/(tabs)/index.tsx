@@ -143,6 +143,7 @@ export default function Today() {
         <Group>
           <ListItem title="Ask UniCircle AI" subtitle="Answers from your own lectures" left={<IconTile icon="sparkles" />} onPress={() => router.push('/ask')} />
           <ListItem title="Review flashcards" subtitle={`${cardsDue} due today`} left={<IconTile icon="layers" color={colors.blue} bg={colors.blueSoft} />} onPress={() => router.push('/study')} />
+          <ListItem title="Find flatmates" subtitle="Rooms and housemates matched to you" left={<IconTile icon="home" color={colors.warning} bg={colors.warningSoft} />} onPress={() => router.push('/flatmates')} />
           <ListItem title="What’s on campus" subtitle="Events, study spaces and societies" left={<IconTile icon="compass" color={colors.success} bg={colors.successSoft} />} onPress={() => router.push('/campus')} />
         </Group>
       </Section>

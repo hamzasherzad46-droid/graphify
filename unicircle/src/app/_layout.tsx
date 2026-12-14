@@ -41,6 +41,7 @@ export default function RootLayout() {
             <Stack.Screen name="record" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="compose" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="add" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="flatmates/setup" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           </Stack>
         </View>
       )}

@@ -45,6 +45,11 @@ export default function Chat() {
         {thread.title ? people.map((p) => p.name.split(' ')[0]).join(', ') + ' & you' : `${people[0]?.course} · ${people[0]?.year}`}
       </Text>
       <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ padding: space.lg, gap: 6 }}>
+        {!thread.messages.length && (
+          <Text style={[type.caption, { textAlign: 'center', marginTop: space.xxl, paddingHorizontal: space.xl }]}>
+            Say hi to {people[0]?.name.split(' ')[0]}. Messages are private between you{thread.title ? ' and the group' : ' two'}.
+          </Text>
+        )}
         {thread.messages.map((m, i) => {
           const mine = m.fromId === 'me';
           const prev = thread.messages[i - 1];

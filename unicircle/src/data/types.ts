@@ -235,6 +235,46 @@ export interface InfoLink {
   icon: string;
 }
 
+// Flatmates
+export type Sleep = 'Early bird' | 'Night owl' | 'Flexible';
+export type Vibe = 'Quiet' | 'Balanced' | 'Social';
+export type Guests = 'Rarely' | 'Sometimes' | 'Often';
+
+export interface Lifestyle {
+  sleep: Sleep;
+  vibe: Vibe;
+  tidiness: 1 | 2 | 3; // relaxed, tidy, very tidy
+  guests: Guests;
+  smoker: boolean;
+  pets: boolean;
+}
+
+/**
+ * Someone looking for flatmates. `room`: they have a room to fill (rent fixed).
+ * `seeking`: they need a room or want to form a group and find a house together.
+ */
+export interface FlatmateListing {
+  id: ID;
+  personId: ID;
+  kind: 'room' | 'seeking';
+  budgetMin: number; // £ per week
+  budgetMax: number;
+  billsIncluded?: boolean;
+  areas: string[];
+  moveIn: string; // ISO date
+  tenancyMonths: number;
+  rooms?: number; // rooms available (kind = room)
+  housemates?: number; // people already living there (kind = room)
+  lifestyle: Lifestyle;
+  bio: string;
+  tags: string[];
+  verified: boolean;
+  postedAt: string;
+}
+
+/** The student's own flatmate profile. Only shown to others when `visible`. */
+export type MyFlatmateProfile = Omit<FlatmateListing, 'id' | 'personId' | 'verified' | 'postedAt'> & { visible: boolean; updatedAt: string };
+
 export interface AppState {
   profile: Profile;
   modules: Module[];
@@ -255,6 +295,9 @@ export interface AppState {
   spaces: StudySpace[];
   societies: Society[];
   info: InfoLink[];
+  flatmates: FlatmateListing[];
+  myFlatmate?: MyFlatmateProfile;
+  savedFlatmates: ID[];
   calendarUrl?: string;
   appearance?: 'system' | 'light' | 'dark';
   studyStreak: number;

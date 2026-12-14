@@ -45,34 +45,32 @@ function Events() {
       </ScrollView>
       <View style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.lg }}>
         {list.map((e) => (
-          <Card key={e.id} style={{ padding: 0, overflow: 'hidden' }}>
-            <View style={{ height: 6, backgroundColor: CAT_COLOR[e.category] }} />
-            <View style={{ padding: space.lg }}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <Tag label={e.category} color={CAT_COLOR[e.category]} bg={CAT_COLOR[e.category] + '1A'} />
-                <Text style={[type.caption, { fontWeight: '700' }]}>
+          <Card key={e.id} style={{ padding: space.xl }}>
+            <Row gap={space.lg} style={{ alignItems: 'flex-start' }}>
+              <View style={{ width: 48, alignItems: 'center', paddingTop: 2 }}>
+                <Text style={{ fontSize: 11, fontWeight: '600', color: CAT_COLOR[e.category], letterSpacing: 0.6 }}>{fmtDate(e.date).split(' ')[2]?.toUpperCase()}</Text>
+                <Text style={{ fontSize: 24, fontWeight: '700', color: colors.navy, marginTop: 2 }}>{new Date(e.date).getDate()}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[type.caption, { color: CAT_COLOR[e.category], fontWeight: '600' }]}>{e.category}</Text>
+                <Text style={[type.subheading, { marginTop: 4 }]}>{e.title}</Text>
+                <Text style={[type.caption, { marginTop: 6 }]}>
                   {relativeDay(e.date)} · {fmtTime(e.date)}
                 </Text>
-              </Row>
-              <Text style={[type.subheading, { marginTop: space.md }]}>{e.title}</Text>
-              <Text style={[type.caption, { marginTop: 4, lineHeight: 19 }]}>{e.blurb}</Text>
-              <Row gap={6} style={{ marginTop: space.md }}>
-                <Ionicons name="location-outline" size={14} color={colors.textMuted} />
-                <Text style={[type.caption, { flex: 1 }]} numberOfLines={1}>
-                  {e.place} · {e.host}
+                <Text style={type.caption} numberOfLines={1}>
+                  {e.place}
                 </Text>
-              </Row>
-              <Row style={{ marginTop: space.md }}>
+                <Text style={[type.body, { fontSize: 14, color: colors.textMuted, marginTop: space.md }]}>{e.blurb}</Text>
                 <Button
                   label={e.going ? 'Going' : 'I’m going'}
-                  icon={e.going ? 'checkmark' : 'add'}
+                  icon={e.going ? 'checkmark' : undefined}
                   small
-                  variant={e.going ? 'secondary' : 'primary'}
+                  variant={e.going ? 'secondary' : 'ghost'}
+                  style={{ alignSelf: 'flex-start', marginTop: space.lg }}
                   onPress={() => actions.toggleGoing(e.id)}
                 />
-                <Text style={[type.caption, { fontSize: 12 }]}>{e.going ? 'You’re going' : fmtDate(e.date)}</Text>
-              </Row>
-            </View>
+              </View>
+            </Row>
           </Card>
         ))}
       </View>

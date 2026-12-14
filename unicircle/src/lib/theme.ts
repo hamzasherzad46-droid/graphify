@@ -31,29 +31,29 @@ export const colors = {
 /** Module palette: harmonised with the brand, distinct enough to scan a timetable. */
 export const moduleColors = ['#3D5BFF', '#7B6CF6', '#1FA38A', '#E07A5F', '#D4A72C', '#C2569B', '#2B8FD6', '#5E6A8F'];
 
-export const radius = { sm: 10, md: 16, lg: 22, xl: 28, pill: 999 };
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 40 };
+export const radius = { sm: 10, md: 14, lg: 20, xl: 28, pill: 999 };
+export const space = { xs: 4, sm: 8, md: 14, lg: 20, xl: 24, xxl: 44, xxxl: 56 };
 
 const family = Platform.select({ ios: 'System', android: 'sans-serif', default: 'Inter, -apple-system, "SF Pro Display", "Segoe UI", Roboto, sans-serif' });
 
 export const type: Record<string, TextStyle> = {
-  display: { fontFamily: family, fontSize: 34, fontWeight: '800', letterSpacing: -1, color: colors.text },
-  title: { fontFamily: family, fontSize: 26, fontWeight: '800', letterSpacing: -0.6, color: colors.text },
-  heading: { fontFamily: family, fontSize: 19, fontWeight: '700', letterSpacing: -0.3, color: colors.text },
-  subheading: { fontFamily: family, fontSize: 16, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
-  body: { fontFamily: family, fontSize: 15, fontWeight: '400', lineHeight: 22, color: colors.text },
+  display: { fontFamily: family, fontSize: 30, fontWeight: '700', letterSpacing: -0.8, color: colors.text },
+  title: { fontFamily: family, fontSize: 24, fontWeight: '700', letterSpacing: -0.5, color: colors.text },
+  heading: { fontFamily: family, fontSize: 18, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
+  subheading: { fontFamily: family, fontSize: 16, fontWeight: '600', letterSpacing: -0.2, color: colors.text },
+  body: { fontFamily: family, fontSize: 15, fontWeight: '400', lineHeight: 23, color: colors.text },
   bodyStrong: { fontFamily: family, fontSize: 15, fontWeight: '600', lineHeight: 22, color: colors.text },
-  caption: { fontFamily: family, fontSize: 13, fontWeight: '500', color: colors.textMuted },
+  caption: { fontFamily: family, fontSize: 13, fontWeight: '400', lineHeight: 18, color: colors.textMuted },
   micro: { fontFamily: family, fontSize: 11, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textFaint },
 };
 
 export const shadow = Platform.select({
-  web: { boxShadow: '0 1px 2px rgba(14,26,58,0.04), 0 8px 24px rgba(14,26,58,0.06)' } as object,
+  web: { boxShadow: '0 1px 2px rgba(14,26,58,0.03), 0 4px 16px rgba(14,26,58,0.04)' } as object,
   default: {
     shadowColor: '#0E1A3A',
-    shadowOpacity: 0.07,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 2,
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 1,
   },
 });

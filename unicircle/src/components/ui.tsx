@@ -118,7 +118,7 @@ export function Screen({
   const header = title ? (
     <View style={styles.header}>
       <View style={{ flex: 1 }}>
-        {subtitle ? <Text style={type.caption}>{subtitle}</Text> : null}
+        {subtitle ? <Text style={[type.caption, { marginBottom: 4 }]}>{subtitle}</Text> : null}
         <Text style={type.display} accessibilityRole="header">
           {title}
         </Text>
@@ -137,7 +137,7 @@ export function Screen({
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={[{ paddingTop: insets.top + space.md, paddingBottom: 120 }, contentStyle]}
+      contentContainerStyle={[{ paddingTop: insets.top + space.md, paddingBottom: 140 }, contentStyle]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
@@ -456,15 +456,79 @@ export function Pulse({ color = colors.blue, size = 8 }: { color?: string; size?
   );
 }
 
+/** A grouped list: one bordered card with hairline dividers. Calmer than a stack of separate cards. */
+export function Group({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const items = React.Children.toArray(children).filter(Boolean);
+  return (
+    <View style={[{ marginHorizontal: space.xl, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }, style]}>
+      {items.map((c, i) => (
+        <View key={i} style={i ? { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: colors.border, marginLeft: space.lg } : undefined}>
+          {c}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function ListItem({
+  title,
+  subtitle,
+  left,
+  right,
+  onPress,
+  chevron = !!onPress,
+}: {
+  title: string;
+  subtitle?: string;
+  left?: React.ReactNode;
+  right?: React.ReactNode;
+  onPress?: () => void;
+  chevron?: boolean;
+}) {
+  const body = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 16, paddingRight: space.lg, paddingLeft: 0, minHeight: 64 }}>
+      {left}
+      <View style={{ flex: 1 }}>
+        <Text style={type.bodyStrong} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={1}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {right}
+      {chevron ? <Ionicons name="chevron-forward" size={16} color={colors.textFaint} /> : null}
+    </View>
+  );
+  const pad = { paddingLeft: space.lg };
+  if (!onPress) return <View style={pad}>{body}</View>;
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [pad, pressed && { backgroundColor: colors.surfaceAlt }]} accessibilityRole="button">
+      {body}
+    </Pressable>
+  );
+}
+
+/** Small rounded icon tile used at the start of list rows. */
+export function IconTile({ icon, color = colors.lavenderInk, bg = colors.lavenderSoft, size = 36 }: { icon: IconName; color?: string; bg?: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.3, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={icon} size={size * 0.48} color={color} />
+    </View>
+  );
+}
+
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: space.xl, marginBottom: space.lg, gap: space.md },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xl, paddingTop: space.md, marginBottom: space.xl, gap: space.md },
   card: { borderRadius: radius.lg, padding: space.lg },
-  cardDefault: { backgroundColor: colors.surface, ...shadow },
+  cardDefault: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   cardNavy: { backgroundColor: colors.navy },
   cardLavender: { backgroundColor: colors.lavenderSoft },
   cardBlue: { backgroundColor: colors.blueSoft },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xl, marginBottom: space.md },
+  sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: space.xl, marginBottom: space.lg },
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: radius.pill, paddingHorizontal: space.xl },
   buttonSmall: { height: 38, paddingHorizontal: space.lg },
   iconBtn: { borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },

@@ -18,36 +18,14 @@ export default function Circle() {
   return (
     <Screen
       title="Circle"
-      subtitle="Friends, classmates & communities"
       right={
         <Row>
           <IconButton icon="people-outline" label="Friends" onPress={() => router.push('/friends')} />
-          <IconButton icon="create-outline" tone="navy" label="New post" onPress={() => router.push('/compose')} />
+          <IconButton icon="create-outline" label="New post" onPress={() => router.push('/compose')} />
         </Row>
       }
     >
       <Segmented options={['Feed', 'Messages', 'Communities'] as Tab[]} value={tab} onChange={setTab} style={{ marginHorizontal: space.xl }} />
-      {unread > 0 && tab !== 'Messages' && (
-        <PressableScale
-          onPress={() => setTab('Messages')}
-          style={{
-            marginHorizontal: space.xl,
-            marginTop: space.md,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-            backgroundColor: colors.blueSoft,
-            padding: space.md,
-            borderRadius: radius.md,
-          }}
-        >
-          <Ionicons name="chatbubble-ellipses" size={16} color={colors.blue} />
-          <Text style={[type.caption, { color: colors.blue, fontWeight: '700', flex: 1 }]}>
-            {unread} unread message{unread > 1 ? 's' : ''}
-          </Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.blue} />
-        </PressableScale>
-      )}
       {tab === 'Feed' && <Feed />}
       {tab === 'Messages' && <Messages />}
       {tab === 'Communities' && <Communities />}

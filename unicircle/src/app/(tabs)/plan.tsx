@@ -21,8 +21,7 @@ export default function Plan() {
   return (
     <Screen
       title="Plan"
-      subtitle="Timetable & coursework"
-      right={<IconButton icon="add" tone="navy" label="Add" onPress={() => router.push({ pathname: '/add', params: { type: tab === 'Week' ? 'class' : 'assignment' } })} />}
+      right={<IconButton icon="add" label="Add" onPress={() => router.push({ pathname: '/add', params: { type: tab === 'Week' ? 'class' : 'assignment' } })} />}
     >
       <Segmented options={['Week', 'Coursework'] as Tab[]} value={tab} onChange={setTab} style={{ marginHorizontal: space.xl }} />
       {tab === 'Week' ? <Week /> : <Coursework />}

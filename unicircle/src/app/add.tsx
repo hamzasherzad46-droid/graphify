@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Chip, Input, PressableScale, Row, SheetHeader } from '@/components/ui';
@@ -26,19 +27,70 @@ const TITLES: Record<Kind, string> = {
 const SESSION_KINDS: SessionKind[] = ['Lecture', 'Seminar', 'Lab', 'Tutorial', 'Workshop'];
 const ASSIGNMENT_KINDS: AssignmentKind[] = ['Essay', 'Report', 'Lab report', 'Problem set', 'Presentation', 'Project', 'Dissertation', 'Portfolio'];
 
-function ModulePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+/** A tidy list of modules: the name you know first, the code small underneath. */
+function ModuleList({ value, onChange, label, optional }: { value: string; onChange: (id: string) => void; label: string; optional?: boolean }) {
   const s = useApp();
+  const mods = s.modules.filter((m) => m.id !== 'mod_other');
+  const row = (key: string, first: boolean, children: React.ReactNode, onPress: () => void) => (
+    <PressableScale
+      key={key}
+      onPress={onPress}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 14, paddingHorizontal: space.lg, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth * 2, borderTopColor: colors.border }}
+    >
+      {children}
+    </PressableScale>
+  );
   return (
     <>
-      <Text style={[type.micro, { marginBottom: 8 }]}>Module</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: space.lg }}>
-        {s.modules.map((m) => (
-          <Chip key={m.id} label={m.code} color={m.color} active={value === m.id} onPress={() => onChange(m.id)} />
-        ))}
-        <Chip label="+ New module" onPress={() => router.push({ pathname: '/add', params: { type: 'module' } })} />
+      <Text style={[type.micro, { marginBottom: 8 }]}>{label}</Text>
+      <View style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden', marginBottom: space.xl }}>
+        {mods.map((m, i) => {
+          const on = value === m.id;
+          return row(
+            m.id,
+            i === 0,
+            <>
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: m.color }} />
+              <View style={{ flex: 1 }}>
+                <Text style={[type.bodyStrong, { fontSize: 15 }]} numberOfLines={1}>
+                  {m.name}
+                </Text>
+                <Text style={[type.caption, { fontSize: 12, marginTop: 1 }]}>{m.code}</Text>
+              </View>
+              <View
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: 11,
+                  borderWidth: on ? 0 : 1.5,
+                  borderColor: colors.border,
+                  backgroundColor: on ? colors.blue : 'transparent',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {on && <Ionicons name="checkmark" size={14} color={colors.white} />}
+              </View>
+            </>,
+            () => onChange(optional && on ? '' : m.id),
+          );
+        })}
+        {row(
+          'new',
+          mods.length === 0,
+          <>
+            <Ionicons name="add" size={18} color={colors.blue} />
+            <Text style={[type.bodyStrong, { fontSize: 15, color: colors.blue }]}>New module</Text>
+          </>,
+          () => router.push({ pathname: '/add', params: { type: 'module' } }),
+        )}
       </View>
     </>
   );
+}
+
+function ModulePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  return <ModuleList label="Module" value={value} onChange={onChange} />;
 }
 
 function DatePicker({ value, onChange, label = 'Date', range = 60 }: { value: Date; onChange: (d: Date) => void; label?: string; range?: number }) {
@@ -279,16 +331,7 @@ export default function Add() {
 
             <Input label="Room (optional)" placeholder="e.g. Lecture Theatre 2" value={room} onChangeText={setRoom} />
 
-            {s.modules.length > 0 && (
-              <>
-                <Text style={[type.micro, { marginBottom: 8 }]}>Module (optional)</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: space.lg }}>
-                  {s.modules.map((m) => (
-                    <Chip key={m.id} label={m.code} color={m.color} active={classModule === m.id} onPress={() => setClassModule(classModule === m.id ? '' : m.id)} />
-                  ))}
-                </View>
-              </>
-            )}
+            <ModuleList label="Module (optional)" optional value={classModule} onChange={setClassModule} />
           </>
         )}
 

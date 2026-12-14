@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { hydrate, useApp, useHydrated } from '@/store';
 import { applyTheme, colors } from '@/lib/theme';
+import { ToastHost } from '@/components/toast';
 
 export default function RootLayout() {
   const ready = useHydrated();
@@ -46,6 +47,7 @@ export default function RootLayout() {
             <Stack.Screen name="money/edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="money/spend" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           </Stack>
+          <ToastHost />
         </View>
       )}
     </SafeAreaProvider>

@@ -7,8 +7,9 @@ import { actions, getState, useApp } from '@/store';
 import { ai } from '@/ai';
 import { parseIcs } from '@/lib/ics';
 import { colors, radius, space, type } from '@/lib/theme';
-import { addDays, DAY_SHORT, startOfDay, weekday } from '@/lib/date';
+import { addDays, DAY_NAMES, DAY_SHORT, startOfDay, weekday } from '@/lib/date';
 import { uid } from '@/lib/id';
+import { markAdded, showToast } from '@/lib/toast';
 import type { AssignmentKind, SessionKind } from '@/data/types';
 
 type Kind = 'class' | 'assignment' | 'calendar' | 'module' | 'exam' | 'lecture';
@@ -117,7 +118,8 @@ export default function Add() {
     setMsg('');
     if (kind === 'module') {
       if (!code.trim() || !title.trim()) return setMsg('Add a module code and name.');
-      actions.addModule(code.trim(), title.trim());
+      const m = actions.addModule(code.trim(), title.trim());
+      showToast({ title: 'Module added', body: `${m.code} · ${m.name}` });
       return router.back();
     }
     if (kind === 'class') {
@@ -126,7 +128,7 @@ export default function Add() {
       const name = title.trim();
       // Guess the class type from its name; it isn't asked for.
       const guess = SESSION_KINDS.find((k) => name.toLowerCase().includes(k.toLowerCase())) ?? 'Lecture';
-      actions.addSession({
+      const id = actions.addSession({
         moduleId: classModule || 'mod_other',
         title: name,
         kind: guess,
@@ -136,7 +138,13 @@ export default function Add() {
         room: room.trim() || 'Room to be confirmed',
         source: 'manual',
       });
-      return router.back();
+      markAdded(id);
+      showToast({
+        title: 'Class added',
+        body: `${name}\n${DAY_NAMES[day]}s at ${start}`,
+        action: { label: 'Add another', onPress: () => router.push({ pathname: '/add', params: { type: 'class' } }) },
+      });
+      return router.canGoBack() ? router.back() : router.replace('/plan');
     }
     if (kind === 'assignment') {
       if (!title.trim() || !validTime(time)) return setMsg('Add a title and a valid deadline time.');

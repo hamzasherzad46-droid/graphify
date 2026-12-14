@@ -125,8 +125,10 @@ export const actions = {
     patch('modules', (l) => [...l, m]);
     return m;
   },
-  addSession(s: Omit<ClassSession, 'id'>) {
-    patch('sessions', (l) => [...l, { ...s, id: uid('ses') }]);
+  addSession(s: Omit<ClassSession, 'id'>): string {
+    const id = uid('ses');
+    patch('sessions', (l) => [...l, { ...s, id }]);
+    return id;
   },
   removeSession(id: string) {
     patch('sessions', (l) => l.filter((x) => x.id !== id));

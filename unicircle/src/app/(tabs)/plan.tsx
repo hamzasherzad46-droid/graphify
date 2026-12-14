@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Chip, Empty, FadeIn, Group, IconButton, ListItem, PressableScale, Row, Screen, Segmented, Tag } from '@/components/ui';
 import { AssignmentCard, ClassRow } from '@/components/items';
 import { sessionsOn, useApp } from '@/store';
+import { useJustAdded } from '@/lib/toast';
 import { colors, radius, space, type } from '@/lib/theme';
 import { addDays, DAY_NAMES, DAY_SHORT, daysUntil, fmtTime, isSameDay, startOfWeek, weekday } from '@/lib/date';
 
@@ -38,6 +39,17 @@ function Week() {
   // Weekdays always; Saturday and Sunday only if something is on.
   const days = [0, 1, 2, 3, 4, 5, 6].filter((i) => i < 5 || sessionsOn(s, addDays(monday, i)).length > 0);
   const [day, setDay] = useState(days.includes(todayIdx) ? todayIdx : 0);
+  // After adding a class, show its day and point it out for a few seconds.
+  const added = useJustAdded();
+  const [flash, setFlash] = useState<string | null>(null);
+  useEffect(() => {
+    const c = added && Date.now() - added.at < 10000 ? s.sessions.find((x) => x.id === added.id) : undefined;
+    if (!c) return;
+    if (c.day !== undefined) setDay(c.day);
+    setFlash(c.id);
+    const t = setTimeout(() => setFlash(null), 4000);
+    return () => clearTimeout(t);
+  }, [added?.at]);
   const date = addDays(monday, day);
   const isToday = day === todayIdx;
   const classes = sessionsOn(s, date);
@@ -72,7 +84,7 @@ function Week() {
       </Text>
       <View style={{ paddingHorizontal: space.xl, gap: space.sm }}>
         {classes.map((c) => (
-          <ClassRow key={c.id} s={c} now={isToday ? now : undefined} />
+          <ClassRow key={c.id} s={c} now={isToday ? now : undefined} added={flash === c.id} />
         ))}
         {!classes.length && <Text style={[type.body, { color: colors.textMuted, paddingVertical: space.lg }]}>No classes.</Text>}
       </View>

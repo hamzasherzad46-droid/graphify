@@ -8,7 +8,7 @@ import { daysUntil, fmtDate, minutesOf, relativeDay } from '@/lib/date';
 import type { Assignment, ClassSession } from '@/data/types';
 
 /** One class: the time, what it is, and where. Nothing else. */
-export function ClassRow({ s, now }: { s: ClassSession; now?: Date }) {
+export function ClassRow({ s, now, added }: { s: ClassSession; now?: Date; added?: boolean }) {
   const state = useApp();
   const m = moduleById(state, s.moduleId);
   const mins = now ? now.getHours() * 60 + now.getMinutes() : -1;
@@ -22,11 +22,11 @@ export function ClassRow({ s, now }: { s: ClassSession; now?: Date }) {
         gap: space.lg,
         paddingVertical: space.lg,
         paddingHorizontal: space.lg,
-        backgroundColor: colors.surface,
         borderRadius: radius.lg,
-        borderWidth: live ? 1.5 : 1,
-        borderColor: live ? colors.blue : colors.border,
-        opacity: past ? 0.45 : 1,
+        borderWidth: live || added ? 1.5 : 1,
+        borderColor: added ? colors.success : live ? colors.blue : colors.border,
+        backgroundColor: added ? colors.successSoft : colors.surface,
+        opacity: past && !added ? 0.45 : 1,
       }}
     >
       <View style={{ width: 50 }}>
@@ -42,7 +42,11 @@ export function ClassRow({ s, now }: { s: ClassSession; now?: Date }) {
           {s.room}
         </Text>
       </View>
-      {live ? <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>Now</Text> : null}
+      {added ? (
+        <Text style={[type.caption, { color: colors.success, fontWeight: '700' }]}>Added</Text>
+      ) : live ? (
+        <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>Now</Text>
+      ) : null}
     </View>
   );
 }

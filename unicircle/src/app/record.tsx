@@ -1,0 +1,252 @@
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, Chip, Input, PressableScale, Pulse, Row, SheetHeader } from '@/components/ui';
+import { actions, useApp } from '@/store';
+import { ai } from '@/ai';
+import { colors, space, type } from '@/lib/theme';
+import { fmtDuration } from '@/lib/date';
+
+/** Browser live captions (Chrome/Edge/Safari) for the web build; native uses server transcription. */
+function useWebSpeech(onText: (finalText: string, interim: string) => void) {
+  const rec = useRef<any>(null);
+  const supported = Platform.OS === 'web' && typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+  const start = () => {
+    if (!supported) return;
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const r = new SR();
+    r.continuous = true;
+    r.interimResults = true;
+    r.lang = 'en-GB';
+    let finalText = '';
+    r.onresult = (e: any) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) finalText += t.trim().replace(/^./, (c: string) => c.toUpperCase()) + '. ';
+        else interim += t;
+      }
+      onText(finalText, interim);
+    };
+    r.onend = () => {
+      if (rec.current === r) r.start(); // keep listening through pauses
+    };
+    rec.current = r;
+    r.start();
+  };
+  const stop = () => {
+    const r = rec.current;
+    rec.current = null;
+    r?.stop();
+  };
+  return { supported, start, stop };
+}
+
+function Waveform({ active }: { active: boolean }) {
+  const bars = useRef(Array.from({ length: 28 }, () => new Animated.Value(0.2))).current;
+  useEffect(() => {
+    if (!active) {
+      bars.forEach((b) => b.setValue(0.2));
+      return;
+    }
+    const loops = bars.map((b, i) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(b, { toValue: 0.3 + Math.random() * 0.7, duration: 260 + ((i * 37) % 200), easing: Easing.inOut(Easing.quad), useNativeDriver: false }),
+          Animated.timing(b, { toValue: 0.15 + Math.random() * 0.3, duration: 260 + ((i * 53) % 200), easing: Easing.inOut(Easing.quad), useNativeDriver: false }),
+        ]),
+      ),
+    );
+    loops.forEach((l) => l.start());
+    return () => loops.forEach((l) => l.stop());
+  }, [active, bars]);
+  return (
+    <Row gap={4} style={{ height: 64, justifyContent: 'center' }}>
+      {bars.map((b, i) => (
+        <Animated.View
+          key={i}
+          style={{
+            width: 4,
+            borderRadius: 2,
+            backgroundColor: active ? colors.lavender : 'rgba(255,255,255,0.2)',
+            height: b.interpolate({ inputRange: [0, 1], outputRange: [4, 64] }),
+          }}
+        />
+      ))}
+    </Row>
+  );
+}
+
+export default function Record() {
+  const s = useApp();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ moduleId?: string; title?: string }>();
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const status = useAudioRecorderState(recorder, 500);
+  const [moduleId, setModuleId] = useState(params.moduleId || s.modules[0]?.id || 'mod_other');
+  const [title, setTitle] = useState(params.title || '');
+  const [transcript, setTranscript] = useState('');
+  const [interim, setInterim] = useState('');
+  const [phase, setPhase] = useState<'idle' | 'recording' | 'paused' | 'processing'>('idle');
+  const [elapsed, setElapsed] = useState(0);
+  const speech = useWebSpeech((f, i) => {
+    setTranscript(f);
+    setInterim(i);
+  });
+
+  useEffect(() => {
+    if (status.durationMillis) setElapsed(Math.floor(status.durationMillis / 1000));
+  }, [status.durationMillis]);
+
+  const start = async () => {
+    try {
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Microphone needed', 'Allow microphone access in Settings to record lectures. You can still paste notes instead.');
+        return;
+      }
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      speech.start();
+      setPhase('recording');
+    } catch (e) {
+      console.warn(e);
+      Alert.alert('Could not start recording', 'You can type or paste your lecture notes below instead.');
+    }
+  };
+
+  const pause = () => {
+    if (phase === 'recording') {
+      recorder.pause();
+      speech.stop();
+      setPhase('paused');
+    } else {
+      recorder.record();
+      speech.start();
+      setPhase('recording');
+    }
+  };
+
+  const finish = async () => {
+    setPhase('processing');
+    let uri: string | null = null;
+    if (status.isRecording || phase === 'paused') {
+      speech.stop();
+      try {
+        await recorder.stop();
+        uri = recorder.uri;
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+    let text = (transcript + ' ' + interim).trim();
+    if (!text && uri) text = (await ai.transcribe(uri)) || '';
+    const m = s.modules.find((x) => x.id === moduleId);
+    const lectureTitle = title.trim() || `${m?.name || 'Lecture'} — ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+    const summary = text ? await ai.summarise(text, lectureTitle) : undefined;
+    const id = actions.addLecture({ moduleId, title: lectureTitle, date: new Date().toISOString(), durationSec: elapsed, audioUri: uri || undefined, transcript: text, summary });
+    router.replace(`/lecture/${id}`);
+  };
+
+  const recording = phase === 'recording';
+  const canSave = phase !== 'idle' || transcript.trim().length > 30;
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SheetHeader title="Record lecture" onClose={() => router.back()} />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+        <Input label="Title" placeholder="e.g. Week 6 — Attention" value={title} onChangeText={setTitle} />
+        <Text style={[type.micro, { marginBottom: 8 }]}>Module</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {s.modules.map((m) => (
+            <Chip key={m.id} label={m.code} color={m.color} active={moduleId === m.id} onPress={() => setModuleId(m.id)} />
+          ))}
+          <Chip label="+ Module" onPress={() => router.push({ pathname: '/add', params: { type: 'module' } })} />
+        </ScrollView>
+
+        <View style={{ backgroundColor: colors.navy, borderRadius: 28, padding: space.xl, marginTop: space.xl, alignItems: 'center' }}>
+          <Row gap={8}>
+            {recording ? <Pulse color="#FF5A6E" /> : <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' }} />}
+            <Text style={{ color: colors.lavender, fontWeight: '700', fontSize: 13 }}>
+              {phase === 'idle' ? 'Ready' : phase === 'paused' ? 'Paused' : phase === 'processing' ? 'Summarising…' : 'Recording'}
+            </Text>
+          </Row>
+          <Text style={{ color: colors.white, fontSize: 52, fontWeight: '800', letterSpacing: -1.5, marginTop: space.sm, fontVariant: ['tabular-nums'] }}>
+            {fmtDuration(elapsed)}
+          </Text>
+          <Waveform active={recording} />
+          <Row gap={space.xl} style={{ marginTop: space.lg }}>
+            {phase !== 'idle' && phase !== 'processing' && (
+              <PressableScale
+                onPress={pause}
+                style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}
+                accessibilityLabel={recording ? 'Pause' : 'Resume'}
+              >
+                <Ionicons name={recording ? 'pause' : 'play'} size={22} color={colors.white} />
+              </PressableScale>
+            )}
+            <PressableScale
+              onPress={phase === 'idle' ? start : finish}
+              style={{
+                width: 76,
+                height: 76,
+                borderRadius: 38,
+                backgroundColor: phase === 'idle' ? '#FF5A6E' : colors.white,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderWidth: 5,
+                borderColor: 'rgba(255,255,255,0.18)',
+              }}
+              accessibilityLabel={phase === 'idle' ? 'Start recording' : 'Stop and save'}
+            >
+              <Ionicons name={phase === 'idle' ? 'mic' : 'stop'} size={30} color={phase === 'idle' ? colors.white : colors.navy} />
+            </PressableScale>
+          </Row>
+        </View>
+
+        <Text style={[type.micro, { marginTop: space.xl, marginBottom: 8 }]}>{speech.supported ? 'Live transcript' : 'Transcript & notes'}</Text>
+        <TextInput
+          value={transcript + (interim ? interim : '')}
+          onChangeText={(t) => {
+            setTranscript(t);
+            setInterim('');
+          }}
+          multiline
+          placeholder={
+            speech.supported
+              ? 'Your words appear here as the lecturer speaks. You can edit at any time.'
+              : 'Recordings are transcribed when you save (needs UniCircle Cloud). You can also type or paste notes here — they’ll be summarised the same way.'
+          }
+          placeholderTextColor={colors.textFaint}
+          style={{
+            minHeight: 160,
+            backgroundColor: colors.surface,
+            borderRadius: 18,
+            borderWidth: 1,
+            borderColor: colors.border,
+            padding: space.lg,
+            fontSize: 15,
+            lineHeight: 22,
+            color: colors.text,
+            textAlignVertical: 'top',
+          }}
+        />
+        <Button
+          label={phase === 'processing' ? 'Summarising…' : 'Save & summarise'}
+          icon="sparkles"
+          loading={phase === 'processing'}
+          disabled={!canSave}
+          onPress={finish}
+          style={{ marginTop: space.xl }}
+        />
+        <Text style={[type.caption, { textAlign: 'center', marginTop: space.md, fontSize: 12 }]}>
+          Always check your university’s policy and ask permission before recording a lecture.
+        </Text>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}

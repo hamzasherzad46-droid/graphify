@@ -1,0 +1,292 @@
+/**
+ * App state: one connected store for timetable, study, social and campus data,
+ * persisted on-device with AsyncStorage.
+ */
+import { useSyncExternalStore } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { AppState, Assignment, ClassSession, Deck, Exam, Lecture, Module, Profile, Quiz } from '@/data/types';
+import { buildSeed } from '@/data/seed';
+import { uid } from '@/lib/id';
+import { addDays, isSameDay, startOfDay } from '@/lib/date';
+import { moduleColors } from '@/lib/theme';
+
+const KEY = 'unicircle:v1';
+
+let state: AppState = buildSeed(true);
+let hydrated = false;
+const listeners = new Set<() => void>();
+
+function emit() {
+  listeners.forEach((l) => l());
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+function persist() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    AsyncStorage.setItem(KEY, JSON.stringify(state)).catch((e) => console.warn('[store] save failed', e));
+  }, 250);
+}
+
+export function setState(fn: (s: AppState) => AppState) {
+  state = fn(state);
+  emit();
+  persist();
+}
+
+export function getState() {
+  return state;
+}
+
+export async function hydrate() {
+  if (hydrated) return;
+  try {
+    const raw = await AsyncStorage.getItem(KEY);
+    if (raw) state = { ...buildSeed(false), ...JSON.parse(raw) };
+  } catch (e) {
+    console.warn('[store] load failed', e);
+  }
+  hydrated = true;
+  emit();
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+export function useApp(): AppState {
+  return useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => state,
+  );
+}
+
+export function useHydrated(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => hydrated,
+    () => hydrated,
+  );
+}
+
+const patch = <K extends keyof AppState>(key: K, fn: (v: AppState[K]) => AppState[K]) => setState((s) => ({ ...s, [key]: fn(s[key]) }));
+const replaceById = <T extends { id: string }>(list: T[], id: string, fn: (x: T) => T) => list.map((x) => (x.id === id ? fn(x) : x));
+
+/** Marks study activity today and maintains the streak. */
+function touchStudy() {
+  setState((s) => {
+    const now = new Date();
+    if (s.lastStudyDay && isSameDay(new Date(s.lastStudyDay), now)) return s;
+    const yesterday = addDays(startOfDay(now), -1);
+    const continued = s.lastStudyDay && isSameDay(new Date(s.lastStudyDay), yesterday);
+    return { ...s, studyStreak: continued ? s.studyStreak + 1 : 1, lastStudyDay: now.toISOString() };
+  });
+}
+
+export const actions = {
+  completeOnboarding(profile: Omit<Profile, 'onboarded'>, sample: boolean) {
+    const seed = buildSeed(sample);
+    setState(() => ({
+      ...seed,
+      profile: { ...profile, onboarded: true },
+      communities: seed.communities.map((c) => {
+        if (c.id === 'c_uni') return { ...c, name: profile.university };
+        if (c.id === 'c_course') return { ...c, name: profile.course };
+        if (c.id === 'c_year') return { ...c, name: `${profile.course} · ${profile.year}` };
+        return c;
+      }),
+    }));
+  },
+  updateProfile(p: Partial<Profile>) {
+    patch('profile', (x) => ({ ...x, ...p }));
+  },
+  reset() {
+    setState(() => buildSeed(true));
+  },
+
+  // Modules & timetable
+  addModule(code: string, name: string): Module {
+    const m: Module = { id: uid('mod'), code: code.toUpperCase(), name, color: moduleColors[state.modules.length % moduleColors.length] };
+    patch('modules', (l) => [...l, m]);
+    return m;
+  },
+  addSession(s: Omit<ClassSession, 'id'>) {
+    patch('sessions', (l) => [...l, { ...s, id: uid('ses') }]);
+  },
+  removeSession(id: string) {
+    patch('sessions', (l) => l.filter((x) => x.id !== id));
+  },
+  importCalendar(url: string, sessions: ClassSession[]) {
+    setState((s) => ({ ...s, calendarUrl: url, sessions: [...s.sessions.filter((x) => x.source !== 'calendar'), ...sessions] }));
+  },
+
+  // Assignments
+  addAssignment(a: Omit<Assignment, 'id'>): string {
+    const id = uid('as');
+    patch('assignments', (l) => [...l, { ...a, id }]);
+    return id;
+  },
+  updateAssignment(id: string, fn: (a: Assignment) => Assignment) {
+    patch('assignments', (l) => replaceById(l, id, fn));
+  },
+  toggleMilestone(assignmentId: string, milestoneId: string) {
+    actions.updateAssignment(assignmentId, (a) => ({ ...a, milestones: a.milestones.map((m) => (m.id === milestoneId ? { ...m, done: !m.done } : m)) }));
+  },
+  removeAssignment(id: string) {
+    patch('assignments', (l) => l.filter((x) => x.id !== id));
+  },
+
+  // Lectures
+  addLecture(l: Omit<Lecture, 'id' | 'highlights'>): string {
+    const id = uid('lec');
+    patch('lectures', (list) => [{ ...l, id, highlights: [] }, ...list]);
+    touchStudy();
+    return id;
+  },
+  updateLecture(id: string, fn: (l: Lecture) => Lecture) {
+    patch('lectures', (l) => replaceById(l, id, fn));
+  },
+  toggleHighlight(id: string, sentence: string) {
+    actions.updateLecture(id, (l) => ({
+      ...l,
+      highlights: l.highlights.includes(sentence) ? l.highlights.filter((h) => h !== sentence) : [...l.highlights, sentence],
+    }));
+  },
+  removeLecture(id: string) {
+    patch('lectures', (l) => l.filter((x) => x.id !== id));
+  },
+
+  // Study tools
+  addDeck(d: Omit<Deck, 'id'>): string {
+    const id = uid('deck');
+    patch('decks', (l) => [{ ...d, id }, ...l]);
+    return id;
+  },
+  /** Leitner spaced repetition: correct moves a card up a box (longer interval), wrong resets it. */
+  reviewCard(deckId: string, cardId: string, correct: boolean) {
+    const intervals = [0, 1, 3, 7, 16];
+    patch('decks', (l) =>
+      replaceById(l, deckId, (d) => ({
+        ...d,
+        cards: d.cards.map((c) => {
+          if (c.id !== cardId) return c;
+          const box = correct ? Math.min(4, c.box + 1) : 0;
+          return { ...c, box, due: addDays(startOfDay(new Date()), intervals[box]).toISOString() };
+        }),
+      })),
+    );
+    touchStudy();
+  },
+  addQuiz(q: Omit<Quiz, 'id'>): string {
+    const id = uid('quiz');
+    patch('quizzes', (l) => [{ ...q, id }, ...l]);
+    return id;
+  },
+  recordQuizAttempt(id: string, score: number, total: number) {
+    patch('quizzes', (l) => replaceById(l, id, (q) => ({ ...q, attempts: [...q.attempts, { date: new Date().toISOString(), score, total }] })));
+    touchStudy();
+  },
+
+  // Exams
+  addExam(e: Omit<Exam, 'id'>): string {
+    const id = uid('exam');
+    patch('exams', (l) => [...l, { ...e, id }]);
+    return id;
+  },
+  updateExam(id: string, fn: (e: Exam) => Exam) {
+    patch('exams', (l) => replaceById(l, id, fn));
+  },
+  toggleRevisionTask(examId: string, taskId: string) {
+    actions.updateExam(examId, (e) => ({ ...e, plan: e.plan.map((t) => (t.id === taskId ? { ...t, done: !t.done } : t)) }));
+    touchStudy();
+  },
+
+  // Assistant
+  addAssistantMessage(role: 'user' | 'assistant', text: string, sources?: string[]) {
+    patch('assistant', (l) => [...l, { id: uid('msg'), role, text, at: new Date().toISOString(), sources }]);
+  },
+  clearAssistant() {
+    patch('assistant', () => []);
+  },
+
+  // Social
+  addPost(text: string, communityId?: string, tag?: string) {
+    patch('posts', (l) => [{ id: uid('post'), authorId: 'me', text, communityId, tag, at: new Date().toISOString(), reactions: {}, comments: [] }, ...l]);
+  },
+  react(postId: string, emoji: string) {
+    patch('posts', (l) =>
+      replaceById(l, postId, (p) => {
+        const reactions: Record<string, string[]> = {};
+        for (const [k, v] of Object.entries(p.reactions)) reactions[k] = v.filter((x) => x !== 'me');
+        const had = (p.reactions[emoji] || []).includes('me');
+        if (!had) reactions[emoji] = [...(reactions[emoji] || []), 'me'];
+        for (const k of Object.keys(reactions)) if (!reactions[k].length) delete reactions[k];
+        return { ...p, reactions };
+      }),
+    );
+  },
+  comment(postId: string, text: string) {
+    patch('posts', (l) => replaceById(l, postId, (p) => ({ ...p, comments: [...p.comments, { id: uid('cm'), authorId: 'me', text, at: new Date().toISOString() }] })));
+  },
+  sendMessage(threadId: string, text: string) {
+    patch('threads', (l) => replaceById(l, threadId, (t) => ({ ...t, messages: [...t.messages, { id: uid('dm'), fromId: 'me', text, at: new Date().toISOString() }] })));
+  },
+  openThread(threadId: string) {
+    patch('threads', (l) => replaceById(l, threadId, (t) => ({ ...t, unread: 0 })));
+  },
+  threadWith(personId: string): string {
+    const existing = state.threads.find((t) => t.participantIds.length === 1 && t.participantIds[0] === personId);
+    if (existing) return existing.id;
+    const id = uid('th');
+    patch('threads', (l) => [{ id, participantIds: [personId], messages: [], unread: 0 }, ...l]);
+    return id;
+  },
+  acceptFriend(id: string) {
+    setState((s) => ({ ...s, friends: [...s.friends, id], friendRequests: s.friendRequests.filter((x) => x !== id) }));
+  },
+  declineFriend(id: string) {
+    patch('friendRequests', (l) => l.filter((x) => x !== id));
+  },
+  addFriend(id: string) {
+    patch('friends', (l) => (l.includes(id) ? l : [...l, id]));
+  },
+  toggleCommunity(id: string) {
+    patch('communities', (l) => replaceById(l, id, (c) => ({ ...c, joined: !c.joined })));
+  },
+
+  // Campus
+  toggleGoing(id: string) {
+    patch('events', (l) => replaceById(l, id, (e) => ({ ...e, going: !e.going })));
+  },
+  toggleSpace(id: string) {
+    patch('spaces', (l) => replaceById(l, id, (e) => ({ ...e, saved: !e.saved })));
+  },
+  toggleSociety(id: string) {
+    patch('societies', (l) => replaceById(l, id, (e) => ({ ...e, joined: !e.joined })));
+  },
+};
+
+// Selectors shared across screens
+export const moduleById = (s: AppState, id?: string): Module => s.modules.find((m) => m.id === id) || { id: 'mod_other', code: '—', name: 'General', color: '#5E6A8F' };
+
+export const personById = (s: AppState, id: string) =>
+  id === 'me'
+    ? { id: 'me', name: s.profile.name || 'You', course: s.profile.course, year: s.profile.year, color: '#0E1A3A' }
+    : s.people.find((p) => p.id === id) || { id, name: 'Student', course: '', year: '', color: '#9CA1B8' };
+
+export function sessionsOn(s: AppState, date: Date): ClassSession[] {
+  const wd = (date.getDay() + 6) % 7;
+  return s.sessions.filter((x) => (x.day !== undefined ? x.day === wd : x.date ? isSameDay(new Date(x.date), date) : false)).sort((a, b) => a.start.localeCompare(b.start));
+}
+
+export const assignmentProgress = (a: Assignment) => (a.milestones.length ? a.milestones.filter((m) => m.done).length / a.milestones.length : 0);
+
+export const dueCards = (d: Deck) => d.cards.filter((c) => new Date(c.due) <= new Date()).length;
+
+export const examReadiness = (e: Exam) => {
+  const conf = e.topics.length ? e.topics.reduce((a, t) => a + t.confidence, 0) / (e.topics.length * 3) : 0;
+  const done = e.plan.length ? e.plan.filter((t) => t.done).length / e.plan.length : 0;
+  return Math.round((conf * 0.6 + done * 0.4) * 100);
+};

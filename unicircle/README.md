@@ -1,0 +1,79 @@
+# UniCircle
+
+A university companion for UK students: timetable, lectures, revision, coursework, friends and
+campus life in one app. Built with Expo (React Native) for iOS and Android, plus a web build.
+
+![UniCircle screens](docs/screenshots/overview.png)
+
+## Run it
+
+```bash
+npm install
+npx expo start            # press i (iOS simulator), a (Android) or w (web)
+```
+
+Recording lectures uses `expo-audio`, which is included in Expo Go. For store builds use EAS
+(`npx eas-cli@latest build`).
+
+AI features work offline straight away in **on-device mode**. For Claude-powered AI, run the
+server in [`server/`](server/README.md) and set `EXPO_PUBLIC_UNICIRCLE_API_URL` (see `.env.example`).
+
+```bash
+npm run typecheck
+npm run export:web        # static web build in dist/
+```
+
+## App structure
+
+There are five tabs. Each one shows data from the others, so the app feels like one companion
+rather than a set of separate tools.
+
+| Tab | What it's for | Core features |
+|---|---|---|
+| **Today** | What matters right now | Next class with room and countdown, one-tap **Record**, cards due, deadlines this week, study streak, exam readiness, unread messages, your next campus event |
+| **Plan** | Time | **Smart Timetable**: week view, iCal sync, deadlines and exams on the calendar. **Assignment Manager**: coursework with steps, progress and AI guidance |
+| **Study** | Learning | **AI Lecture Assistant** (record → transcript → summary, key points, flagged-important items, key terms, highlights), **Smart Study Tools** (flashcards with spaced repetition, quizzes), **Exam Preparation** (topics, confidence, revision plan, practice), **AI Study Assistant** |
+| **Circle** | People | **UniCircle Social**: chronological feed from friends and joined communities, DMs and group chats, university/course/year/module communities, friend requests. No follower or like counts |
+| **Campus** | Place | **Campus Life**: events with RSVP, study spaces ranked by how busy they are, societies, key info and support |
+
+Global surfaces:
+
+- **Ask AI** (sparkle button) is a modal you can open from Today, Study, any lecture or an exam. It can answer from all your lectures or just one.
+- **Record** is a modal. It's prefilled with the module of your current class.
+- **Add** is a single modal that handles classes, coursework, modules, exams, pasted lecture notes and calendar sync.
+
+### How the features connect
+
+- A **lecture** belongs to a module. It feeds its summary, flashcards, quiz and AI answers, and your highlights are added to the generated cards.
+- **Exam prep** pulls in that module's decks and quizzes. Revision tasks count towards your streak, which shows on Today.
+- Adding **coursework** builds a step-by-step plan straight away. Deadlines appear on Today, in Plan's week view and in Coursework.
+- **Module communities** in Circle line up with your timetable modules.
+
+## Design
+
+- **Palette:** off-white canvas `#F7F6F2`, deep navy `#0E1A3A` for ink and hero cards, soft lavender `#C9C2F2` / `#ECE9FB` for surfaces, and electric blue `#3D5BFF` used sparingly for "now" and actions.
+- **Type:** system sans-serif (SF Pro on iOS, Roboto on Android) with heavy, tightly tracked headings and 15 pt body text.
+- **Shape and motion:** 22 pt rounded cards with soft shadows, a floating pill tab bar, spring-scale presses with haptics, fade-and-lift entrances, a sliding segmented control, 3D flip flashcards and a live waveform.
+- **Social tone:** BeReal-style. Reactions show which friends reacted, never a tally. The feed is chronological and ends with "You're all caught up".
+
+Tokens live in `src/lib/theme.ts` and components in `src/components/ui.tsx`.
+
+## Code map
+
+```
+src/app/                 Expo Router screens (tabs + modals + detail screens)
+src/components/          UI kit, list items, post card
+src/store/               Single persisted store (AsyncStorage) + actions + selectors
+src/ai/index.ts          AI client: cloud server if configured, otherwise on-device
+src/ai/local.ts          On-device engine: extractive summaries, terms, flashcards, quizzes,
+                         retrieval Q&A, coursework guidance, revision planning
+src/lib/ics.ts           iCalendar parser for university timetable feeds
+src/data/                Types, sample semester, UK university list
+server/                  Claude-backed AI server (keeps API keys off devices)
+```
+
+## What's real and what's still to do
+
+- **Works now, on device:** timetable (manual entry and iCal), coursework, recording, the summaries, flashcards, quizzes and Q&A from the on-device engine, exam plans, and saving everything locally.
+- **Needs the server:** Claude-quality summaries and explanations, plus transcription of native recordings, which also needs a speech-to-text provider (see `server/README.md`). The web build transcribes live using the browser's speech recognition.
+- **Demo data for now:** social and campus content (people, posts, events, study-space busyness). A production version needs a backend with university sign-in, moderation, and campus data feeds for each university.

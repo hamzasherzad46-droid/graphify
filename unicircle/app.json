@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "UniCircle",
+    "slug": "unicircle",
+    "scheme": "unicircle",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F7F6F2",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "uk.unicircle.app",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "UniCircle uses the microphone to record lectures so they can be transcribed and summarised."
+      }
+    },
+    "android": {
+      "package": "uk.unicircle.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0E1A3A",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": ["android.permission.RECORD_AUDIO"],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "UniCircle uses the microphone to record lectures so they can be transcribed and summarised."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

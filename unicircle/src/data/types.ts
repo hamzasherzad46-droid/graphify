@@ -1,0 +1,261 @@
+export type ID = string;
+
+export type StudyLevel = 'Foundation' | 'Undergraduate' | 'Postgraduate taught' | 'Postgraduate research';
+
+export interface Profile {
+  name: string;
+  university: string;
+  course: string;
+  year: string;
+  level: StudyLevel;
+  onboarded: boolean;
+}
+
+export interface Module {
+  id: ID;
+  code: string;
+  name: string;
+  color: string;
+}
+
+export type SessionKind = 'Lecture' | 'Seminar' | 'Lab' | 'Tutorial' | 'Workshop' | 'Other';
+
+/** A timetabled class. Either repeats weekly on `day` or happens once on `date`. */
+export interface ClassSession {
+  id: ID;
+  moduleId: ID;
+  title: string;
+  kind: SessionKind;
+  day?: number; // 0 = Monday
+  date?: string; // ISO date for one-off sessions
+  start: string; // HH:MM
+  end: string; // HH:MM
+  room: string;
+  source: 'manual' | 'calendar';
+}
+
+export interface Milestone {
+  id: ID;
+  title: string;
+  due?: string;
+  done: boolean;
+}
+
+export type AssignmentKind = 'Essay' | 'Report' | 'Lab report' | 'Problem set' | 'Presentation' | 'Project' | 'Dissertation' | 'Portfolio';
+
+export interface Assignment {
+  id: ID;
+  moduleId: ID;
+  title: string;
+  kind: AssignmentKind;
+  due: string; // ISO
+  weight: number; // % of module
+  wordCount?: number;
+  brief: string;
+  milestones: Milestone[];
+  draft: string;
+  submitted: boolean;
+}
+
+export interface LectureSummary {
+  overview: string;
+  keyPoints: string[];
+  important: string[];
+  terms: { term: string; definition: string }[];
+  generatedBy: 'cloud' | 'device';
+}
+
+export interface Lecture {
+  id: ID;
+  moduleId: ID;
+  title: string;
+  date: string;
+  durationSec: number;
+  audioUri?: string;
+  transcript: string;
+  summary?: LectureSummary;
+  highlights: string[]; // sentences the student starred
+}
+
+export interface Flashcard {
+  id: ID;
+  front: string;
+  back: string;
+  box: number; // Leitner box 0-4
+  due: string;
+}
+
+export interface Deck {
+  id: ID;
+  moduleId: ID;
+  title: string;
+  lectureId?: ID;
+  cards: Flashcard[];
+}
+
+export interface QuizQuestion {
+  id: ID;
+  prompt: string;
+  options: string[];
+  answer: number;
+  explanation: string;
+}
+
+export interface Quiz {
+  id: ID;
+  moduleId: ID;
+  title: string;
+  lectureId?: ID;
+  questions: QuizQuestion[];
+  attempts: { date: string; score: number; total: number }[];
+}
+
+export interface ExamTopic {
+  id: ID;
+  name: string;
+  confidence: number; // 0-3
+}
+
+export interface RevisionTask {
+  id: ID;
+  date: string;
+  topicId: ID;
+  task: string;
+  done: boolean;
+}
+
+export interface Exam {
+  id: ID;
+  moduleId: ID;
+  title: string;
+  date: string;
+  room: string;
+  format: string;
+  topics: ExamTopic[];
+  plan: RevisionTask[];
+}
+
+export interface ChatMessage {
+  id: ID;
+  role: 'user' | 'assistant';
+  text: string;
+  at: string;
+  sources?: string[];
+}
+
+// Social
+export interface Person {
+  id: ID;
+  name: string;
+  course: string;
+  year: string;
+  color: string;
+  status?: string;
+}
+
+export interface Comment {
+  id: ID;
+  authorId: ID;
+  text: string;
+  at: string;
+}
+
+export interface Post {
+  id: ID;
+  authorId: ID; // 'me' for the user
+  communityId?: ID;
+  text: string;
+  at: string;
+  tag?: string;
+  reactions: Record<string, ID[]>; // emoji -> who reacted (never shown as public counts)
+  comments: Comment[];
+}
+
+export type CommunityKind = 'University' | 'Course' | 'Year group' | 'Module' | 'Study group';
+
+export interface Community {
+  id: ID;
+  name: string;
+  kind: CommunityKind;
+  description: string;
+  joined: boolean;
+  moduleId?: ID;
+}
+
+export interface DirectMessage {
+  id: ID;
+  fromId: ID;
+  text: string;
+  at: string;
+}
+
+export interface Thread {
+  id: ID;
+  title?: string;
+  participantIds: ID[];
+  messages: DirectMessage[];
+  unread: number;
+}
+
+// Campus
+export interface CampusEvent {
+  id: ID;
+  title: string;
+  date: string;
+  place: string;
+  host: string;
+  category: 'Social' | 'Careers' | 'Academic' | 'Wellbeing' | 'Sport' | 'Society';
+  going: boolean;
+  blurb: string;
+}
+
+export interface StudySpace {
+  id: ID;
+  name: string;
+  building: string;
+  busyness: number; // 0-100
+  hours: string;
+  features: string[];
+  saved: boolean;
+}
+
+export interface Society {
+  id: ID;
+  name: string;
+  category: string;
+  blurb: string;
+  joined: boolean;
+  nextMeet: string;
+}
+
+export interface InfoLink {
+  id: ID;
+  title: string;
+  detail: string;
+  icon: string;
+}
+
+export interface AppState {
+  profile: Profile;
+  modules: Module[];
+  sessions: ClassSession[];
+  assignments: Assignment[];
+  lectures: Lecture[];
+  decks: Deck[];
+  quizzes: Quiz[];
+  exams: Exam[];
+  assistant: ChatMessage[];
+  people: Person[];
+  friends: ID[];
+  friendRequests: ID[];
+  posts: Post[];
+  communities: Community[];
+  threads: Thread[];
+  events: CampusEvent[];
+  spaces: StudySpace[];
+  societies: Society[];
+  info: InfoLink[];
+  calendarUrl?: string;
+  studyStreak: number;
+  lastStudyDay?: string;
+}

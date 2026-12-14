@@ -1,0 +1,361 @@
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, Card, Chip, Input, PressableScale, Row, SheetHeader } from '@/components/ui';
+import { actions, getState, useApp } from '@/store';
+import { ai } from '@/ai';
+import { parseIcs } from '@/lib/ics';
+import { colors, radius, space, type } from '@/lib/theme';
+import { addDays, DAY_SHORT, startOfDay, weekday } from '@/lib/date';
+import { uid } from '@/lib/id';
+import type { AssignmentKind, SessionKind } from '@/data/types';
+
+type Kind = 'class' | 'assignment' | 'calendar' | 'module' | 'exam' | 'lecture';
+
+const TITLES: Record<Kind, string> = {
+  class: 'Add class',
+  assignment: 'Add coursework',
+  calendar: 'Sync timetable',
+  module: 'Add module',
+  exam: 'Add exam',
+  lecture: 'Lecture notes',
+};
+
+const SESSION_KINDS: SessionKind[] = ['Lecture', 'Seminar', 'Lab', 'Tutorial', 'Workshop'];
+const ASSIGNMENT_KINDS: AssignmentKind[] = ['Essay', 'Report', 'Lab report', 'Problem set', 'Presentation', 'Project', 'Dissertation', 'Portfolio'];
+
+function ModulePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const s = useApp();
+  return (
+    <>
+      <Text style={[type.micro, { marginBottom: 8 }]}>Module</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: space.lg }}>
+        {s.modules.map((m) => (
+          <Chip key={m.id} label={m.code} color={m.color} active={value === m.id} onPress={() => onChange(m.id)} />
+        ))}
+        <Chip label="+ New module" onPress={() => router.push({ pathname: '/add', params: { type: 'module' } })} />
+      </View>
+    </>
+  );
+}
+
+function DatePicker({ value, onChange, label = 'Date', range = 60 }: { value: Date; onChange: (d: Date) => void; label?: string; range?: number }) {
+  const today = startOfDay(new Date());
+  return (
+    <>
+      <Text style={[type.micro, { marginBottom: 8 }]}>{label}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: space.lg }}>
+        {Array.from({ length: range }, (_, i) => addDays(today, i)).map((d) => {
+          const active = startOfDay(value).getTime() === d.getTime();
+          return (
+            <PressableScale
+              key={d.toISOString()}
+              onPress={() => onChange(d)}
+              style={{
+                width: 52,
+                paddingVertical: 8,
+                alignItems: 'center',
+                borderRadius: radius.md,
+                backgroundColor: active ? colors.navy : colors.surface,
+                borderWidth: 1,
+                borderColor: active ? colors.navy : colors.border,
+              }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '700', color: active ? colors.lavender : colors.textMuted }}>{DAY_SHORT[weekday(d)]}</Text>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: active ? colors.white : colors.navy }}>{d.getDate()}</Text>
+              <Text style={{ fontSize: 10, color: active ? colors.lavender : colors.textFaint }}>{d.toLocaleDateString('en-GB', { month: 'short' })}</Text>
+            </PressableScale>
+          );
+        })}
+      </ScrollView>
+    </>
+  );
+}
+
+const validTime = (t: string) => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t.trim());
+const at = (d: Date, hhmm: string) => {
+  const x = new Date(d);
+  const [h, m] = hhmm.split(':').map(Number);
+  x.setHours(h, m, 0, 0);
+  return x.toISOString();
+};
+
+export default function Add() {
+  const params = useLocalSearchParams<{ type?: Kind; lectureId?: string }>();
+  const kind: Kind = (params.type as Kind) || 'class';
+  const s = useApp();
+  const insets = useSafeAreaInsets();
+  const editing = params.lectureId ? s.lectures.find((l) => l.id === params.lectureId) : undefined;
+
+  const [moduleId, setModuleId] = useState(editing?.moduleId || s.modules[0]?.id || 'mod_other');
+  const [title, setTitle] = useState(editing?.title || '');
+  const [code, setCode] = useState('');
+  const [room, setRoom] = useState('');
+  const [start, setStart] = useState('09:00');
+  const [end, setEnd] = useState('10:00');
+  const [day, setDay] = useState(weekday(new Date()));
+  const [sessionKind, setSessionKind] = useState<SessionKind>('Lecture');
+  const [assignmentKind, setAssignmentKind] = useState<AssignmentKind>('Essay');
+  const [date, setDate] = useState(addDays(startOfDay(new Date()), 7));
+  const [time, setTime] = useState('12:00');
+  const [weight, setWeight] = useState('');
+  const [words, setWords] = useState('');
+  const [brief, setBrief] = useState('');
+  const [url, setUrl] = useState(s.calendarUrl || '');
+  const [icsText, setIcsText] = useState('');
+  const [topics, setTopics] = useState('');
+  const [format, setFormat] = useState('');
+  const [notes, setNotes] = useState(editing?.transcript || '');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  const save = async () => {
+    setMsg('');
+    if (kind === 'module') {
+      if (!code.trim() || !title.trim()) return setMsg('Add a module code and name.');
+      actions.addModule(code.trim(), title.trim());
+      return router.back();
+    }
+    if (kind === 'class') {
+      if (!title.trim() || !validTime(start) || !validTime(end)) return setMsg('Add a title and valid times (HH:MM).');
+      actions.addSession({
+        moduleId,
+        title: title.trim(),
+        kind: sessionKind,
+        day,
+        start: start.padStart(5, '0'),
+        end: end.padStart(5, '0'),
+        room: room.trim() || 'TBC',
+        source: 'manual',
+      });
+      return router.back();
+    }
+    if (kind === 'assignment') {
+      if (!title.trim() || !validTime(time)) return setMsg('Add a title and a valid deadline time.');
+      const id = actions.addAssignment({
+        moduleId,
+        title: title.trim(),
+        kind: assignmentKind,
+        due: at(date, time),
+        weight: Number(weight) || 0,
+        wordCount: Number(words) || undefined,
+        brief: brief.trim(),
+        milestones: [],
+        draft: '',
+        submitted: false,
+      });
+      // Seed a sensible step-by-step plan straight away.
+      setBusy(true);
+      const a = getState().assignments.find((x) => x.id === id)!;
+      const g = await ai.assignment(a, s.modules.find((m) => m.id === moduleId)?.name || '');
+      actions.updateAssignment(id, (x) => ({ ...x, milestones: g.plan.map((p) => ({ id: uid('ms'), title: p.title, due: p.due, done: false })) }));
+      setBusy(false);
+      return router.replace(`/assignment/${id}`);
+    }
+    if (kind === 'exam') {
+      if (!title.trim()) return setMsg('Add an exam title.');
+      const list = topics
+        .split(/[\n,]/)
+        .map((t) => t.trim())
+        .filter(Boolean);
+      const exam = {
+        moduleId,
+        title: title.trim(),
+        date: at(date, validTime(time) ? time : '09:30'),
+        room: room.trim() || 'TBC',
+        format: format.trim() || 'Written exam',
+        topics: list.map((n) => ({ id: uid('t'), name: n, confidence: 0 })),
+        plan: [],
+      };
+      setBusy(true);
+      const tasks = await ai.revisionPlan({ ...exam, id: 'tmp' });
+      const id = actions.addExam({ ...exam, plan: tasks.map((t) => ({ ...t, id: uid('rt') })) });
+      setBusy(false);
+      return router.replace(`/exam/${id}`);
+    }
+    if (kind === 'lecture') {
+      if (notes.trim().length < 40) return setMsg('Paste a bit more — at least a few sentences.');
+      setBusy(true);
+      const lectureTitle = title.trim() || 'Lecture notes';
+      const summary = await ai.summarise(notes.trim(), lectureTitle);
+      if (editing) {
+        actions.updateLecture(editing.id, (l) => ({ ...l, title: lectureTitle, moduleId, transcript: notes.trim(), summary }));
+        setBusy(false);
+        return router.back();
+      }
+      const id = actions.addLecture({ moduleId, title: lectureTitle, date: new Date().toISOString(), durationSec: 0, transcript: notes.trim(), summary });
+      setBusy(false);
+      return router.replace(`/lecture/${id}`);
+    }
+    if (kind === 'calendar') {
+      setBusy(true);
+      try {
+        let text = icsText.trim();
+        if (!text) {
+          const res = await fetch(url.trim().replace(/^webcal:/, 'https:'));
+          text = await res.text();
+        }
+        const { sessions, unknownCodes } = parseIcs(text, getState().modules);
+        if (!sessions.length) throw new Error('No events found');
+        unknownCodes.forEach((c) => actions.addModule(c, c));
+        const mods = getState().modules;
+        const fixed = sessions.map((x) => {
+          if (x.moduleId !== 'mod_other') return x;
+          const m = mods.find((mm) => x.title.includes(mm.code));
+          return m ? { ...x, moduleId: m.id } : x;
+        });
+        actions.importCalendar(url.trim() || 'pasted', fixed);
+        setBusy(false);
+        setMsg(`Imported ${fixed.length} classes.`);
+        setTimeout(() => router.back(), 900);
+      } catch (e) {
+        setBusy(false);
+        setMsg(
+          Platform.OS === 'web'
+            ? 'Couldn’t fetch that link from the browser (CORS). Paste the .ics contents below, or use the mobile app.'
+            : 'Couldn’t read that calendar. Check the link is your iCal/ICS feed.',
+        );
+      }
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SheetHeader title={editing ? 'Edit transcript' : TITLES[kind]} onClose={() => router.back()} closeIcon="close" />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+        {kind === 'module' && (
+          <>
+            <Input label="Module code" placeholder="e.g. CHEM1101" value={code} onChangeText={setCode} autoCapitalize="characters" autoFocus />
+            <Input label="Module name" placeholder="e.g. Organic Chemistry I" value={title} onChangeText={setTitle} />
+          </>
+        )}
+
+        {kind === 'class' && (
+          <>
+            <ModulePicker value={moduleId} onChange={setModuleId} />
+            <Input label="Title" placeholder="e.g. Week 5 lecture" value={title} onChangeText={setTitle} />
+            <Text style={[type.micro, { marginBottom: 8 }]}>Type</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: space.lg }}>
+              {SESSION_KINDS.map((k) => (
+                <Chip key={k} label={k} active={sessionKind === k} onPress={() => setSessionKind(k)} />
+              ))}
+            </View>
+            <Text style={[type.micro, { marginBottom: 8 }]}>Every</Text>
+            <Row gap={6} style={{ marginBottom: space.lg }}>
+              {DAY_SHORT.map((d, i) => (
+                <PressableScale
+                  key={d}
+                  onPress={() => setDay(i)}
+                  style={{
+                    flex: 1,
+                    height: 40,
+                    borderRadius: radius.md,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: day === i ? colors.navy : colors.surface,
+                    borderWidth: 1,
+                    borderColor: day === i ? colors.navy : colors.border,
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: day === i ? colors.white : colors.navy }}>{d}</Text>
+                </PressableScale>
+              ))}
+            </Row>
+            <Row gap={space.md}>
+              <View style={{ flex: 1 }}>
+                <Input label="Starts" value={start} onChangeText={setStart} placeholder="09:00" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Input label="Ends" value={end} onChangeText={setEnd} placeholder="10:00" />
+              </View>
+            </Row>
+            <Input label="Room" placeholder="e.g. Lecture Theatre 2" value={room} onChangeText={setRoom} />
+          </>
+        )}
+
+        {kind === 'assignment' && (
+          <>
+            <ModulePicker value={moduleId} onChange={setModuleId} />
+            <Input label="Title" placeholder="e.g. Critical review essay" value={title} onChangeText={setTitle} />
+            <Text style={[type.micro, { marginBottom: 8 }]}>Type</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: space.lg }}>
+              {ASSIGNMENT_KINDS.map((k) => (
+                <Chip key={k} label={k} active={assignmentKind === k} onPress={() => setAssignmentKind(k)} />
+              ))}
+            </View>
+            <DatePicker label="Deadline" value={date} onChange={setDate} range={120} />
+            <Row gap={space.md}>
+              <View style={{ flex: 1 }}>
+                <Input label="Time" value={time} onChangeText={setTime} placeholder="12:00" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Input label="Weight %" value={weight} onChangeText={setWeight} keyboardType="number-pad" placeholder="40" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Input label="Words" value={words} onChangeText={setWords} keyboardType="number-pad" placeholder="2000" />
+              </View>
+            </Row>
+            <Input label="Brief" placeholder="Paste the assignment brief or question" value={brief} onChangeText={setBrief} multiline />
+          </>
+        )}
+
+        {kind === 'exam' && (
+          <>
+            <ModulePicker value={moduleId} onChange={setModuleId} />
+            <Input label="Exam" placeholder="e.g. Semester 1 exam" value={title} onChangeText={setTitle} />
+            <DatePicker label="Exam date" value={date} onChange={setDate} range={180} />
+            <Row gap={space.md}>
+              <View style={{ flex: 1 }}>
+                <Input label="Time" value={time} onChangeText={setTime} placeholder="09:30" />
+              </View>
+              <View style={{ flex: 2 }}>
+                <Input label="Room" value={room} onChangeText={setRoom} placeholder="Exam hall" />
+              </View>
+            </Row>
+            <Input label="Format" placeholder="e.g. 2 hours · 3 essay questions" value={format} onChangeText={setFormat} />
+            <Input label="Topics (one per line)" placeholder={'Topic 1\nTopic 2\nTopic 3'} value={topics} onChangeText={setTopics} multiline />
+          </>
+        )}
+
+        {kind === 'lecture' && (
+          <>
+            <ModulePicker value={moduleId} onChange={setModuleId} />
+            <Input label="Title" placeholder="e.g. Week 4 — Thermodynamics" value={title} onChangeText={setTitle} />
+            <Input
+              label="Transcript or notes"
+              placeholder="Paste a transcript, your notes or lecture slides text…"
+              value={notes}
+              onChangeText={setNotes}
+              multiline
+              style={{ minHeight: 240 }}
+            />
+          </>
+        )}
+
+        {kind === 'calendar' && (
+          <>
+            <Card tone="blue" style={{ marginBottom: space.lg }}>
+              <Text style={type.bodyStrong}>Where to find your link</Text>
+              <Text style={[type.caption, { marginTop: 4, lineHeight: 19 }]}>
+                Open your university’s online timetable, look for “Subscribe”, “Export” or “iCal”, and copy the link (it usually ends in .ics). Weekly classes repeat automatically;
+                module codes are matched to your modules.
+              </Text>
+            </Card>
+            <Input label="Calendar link" placeholder="https://timetable.youruni.ac.uk/…/calendar.ics" value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" />
+            <Input label="Or paste .ics contents" placeholder="BEGIN:VCALENDAR…" value={icsText} onChangeText={setIcsText} multiline autoCapitalize="none" />
+          </>
+        )}
+
+        {msg ? <Text style={[type.caption, { color: msg.startsWith('Imported') ? colors.success : colors.danger, marginBottom: space.md, fontWeight: '600' }]}>{msg}</Text> : null}
+        <Button
+          label={kind === 'calendar' ? 'Sync now' : kind === 'lecture' ? 'Save & summarise' : 'Save'}
+          icon={kind === 'lecture' || kind === 'assignment' || kind === 'exam' ? 'sparkles' : 'checkmark'}
+          loading={busy}
+          onPress={save}
+          style={{ marginTop: space.sm }}
+        />
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}

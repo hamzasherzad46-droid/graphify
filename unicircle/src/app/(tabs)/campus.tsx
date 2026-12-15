@@ -71,7 +71,7 @@ function Events() {
           <Card key={e.id} style={{ padding: space.xl }}>
             <Row gap={space.lg} style={{ alignItems: 'flex-start' }}>
               <View style={{ width: 48, alignItems: 'center', paddingTop: 2 }}>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: CAT_COLOR[e.category], letterSpacing: 0.6 }}>{fmtDate(e.date).split(' ')[2]?.toUpperCase()}</Text>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: CAT_COLOR[e.category], letterSpacing: 0.6 }}>{fmtDate(e.date).split(' ')[2]?.toUpperCase()}</Text>
                 <Text style={{ fontSize: 24, fontWeight: '700', color: colors.ink, marginTop: 2 }}>{new Date(e.date).getDate()}</Text>
               </View>
               <View style={{ flex: 1 }}>
@@ -204,7 +204,7 @@ function Info() {
           <Ionicons name="heart" size={20} color={colors.lavender} />
           <View style={{ flex: 1 }}>
             <Text style={{ color: colors.white, fontWeight: '700', fontSize: 15 }}>Need to talk to someone?</Text>
-            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, marginTop: 2, lineHeight: 18 }}>
+            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginTop: 2, lineHeight: 20 }}>
               Text SHOUT to 85258 for free, 24/7 support, or call Samaritans on 116 123.
             </Text>
           </View>

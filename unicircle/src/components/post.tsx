@@ -32,7 +32,7 @@ export function PostCard({ post }: { post: Post }) {
           <Text style={type.bodyStrong} onPress={() => openPerson(post.authorId)}>
             {author.name}
           </Text>
-          <Text style={[type.caption, { fontSize: 12 }]} numberOfLines={1}>
+          <Text style={[type.caption, { fontSize: 13 }]} numberOfLines={1}>
             {community ? `${community.name} · ` : `${author.course}${author.year ? ` · ${author.year}` : ''} · `}
             {timeAgo(post.at)}
           </Text>
@@ -82,7 +82,7 @@ export function PostCard({ post }: { post: Post }) {
         >
           <Ionicons name={open ? 'close' : mine ? 'happy' : 'happy-outline'} size={16} color={colors.textMuted} />
           <Ionicons name="chatbubble-outline" size={15} color={colors.textMuted} />
-          {post.comments.length ? <Text style={[type.caption, { fontSize: 12 }]}>{post.comments.length}</Text> : null}
+          {post.comments.length ? <Text style={[type.caption, { fontSize: 13 }]}>{post.comments.length}</Text> : null}
         </PressableScale>
       </Row>
 

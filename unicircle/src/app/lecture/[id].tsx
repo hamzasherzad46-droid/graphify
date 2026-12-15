@@ -124,9 +124,9 @@ export default function LectureScreen() {
               <>
                 <Card tone="navy">
                   <Row style={{ justifyContent: 'space-between' }}>
-                    <Text style={{ color: colors.lavender, fontSize: 12, fontWeight: '800', letterSpacing: 0.8 }}>OVERVIEW</Text>
+                    <Text style={{ color: colors.lavender, fontSize: 13, fontWeight: '800', letterSpacing: 0.8 }}>OVERVIEW</Text>
                     <Pressable onPress={summarise} hitSlop={8}>
-                      <Ionicons name="refresh" size={16} color="rgba(255,255,255,0.5)" />
+                      <Ionicons name="refresh" size={16} color="rgba(255,255,255,0.68)" />
                     </Pressable>
                   </Row>
                   <Text style={{ color: colors.white, fontSize: 16, lineHeight: 24, marginTop: space.sm }}>{sum.overview}</Text>
@@ -151,7 +151,7 @@ export default function LectureScreen() {
                   {sum.keyPoints.map((p, i) => (
                     <Row key={i} gap={space.md} style={{ alignItems: 'flex-start', marginTop: space.md }}>
                       <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors.lavenderSoft, alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ fontSize: 12, fontWeight: '800', color: colors.lavenderInk }}>{i + 1}</Text>
+                        <Text style={{ fontSize: 13, fontWeight: '800', color: colors.lavenderInk }}>{i + 1}</Text>
                       </View>
                       <Text style={[type.body, { flex: 1 }]}>{p}</Text>
                     </Row>

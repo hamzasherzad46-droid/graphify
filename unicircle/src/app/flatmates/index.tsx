@@ -104,7 +104,7 @@ function ListingCard({ listing: l, match: m, saved }: { listing: FlatmateListing
             {p.course} · {p.year}
           </Text>
           {mutual.length > 0 && (
-            <Text style={[type.caption, { fontSize: 12, color: colors.lavenderInk, fontWeight: '600' }]} numberOfLines={1}>
+            <Text style={[type.caption, { fontSize: 13, color: colors.lavenderInk, fontWeight: '600' }]} numberOfLines={1}>
               {mutualLabel(mutual)}
             </Text>
           )}
@@ -123,7 +123,7 @@ function ListingCard({ listing: l, match: m, saved }: { listing: FlatmateListing
           />
           <Text style={[type.title, { fontSize: 20, marginTop: space.md }]}>
             {priceLabel(l)}
-            {l.kind === 'room' && <Text style={[type.caption, { fontSize: 13 }]}>{l.billsIncluded ? '  bills incl.' : '  + bills'}</Text>}
+            {l.kind === 'room' && <Text style={[type.caption, { fontSize: 14 }]}>{l.billsIncluded ? '  bills incl.' : '  + bills'}</Text>}
           </Text>
           <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={1}>
             {l.areas.join(', ')} · {moveInLabel(l.moveIn)}
@@ -132,7 +132,7 @@ function ListingCard({ listing: l, match: m, saved }: { listing: FlatmateListing
         {m && (
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={{ fontSize: 22, fontWeight: '700', color: m.score >= 55 ? colors.blue : colors.textMuted, letterSpacing: -0.4 }}>{m.score}%</Text>
-            <Text style={[type.caption, { fontSize: 12 }]}>match</Text>
+            <Text style={[type.caption, { fontSize: 13 }]}>match</Text>
           </View>
         )}
       </Row>
@@ -142,7 +142,7 @@ function ListingCard({ listing: l, match: m, saved }: { listing: FlatmateListing
           {m.good.slice(0, 2).map((g) => (
             <View key={g} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: colors.blueSoft }}>
               <Ionicons name="checkmark" size={12} color={colors.blue} />
-              <Text style={{ fontSize: 12, fontWeight: '600', color: colors.blue }}>{g}</Text>
+              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.blue }}>{g}</Text>
             </View>
           ))}
         </Row>

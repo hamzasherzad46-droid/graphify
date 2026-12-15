@@ -82,7 +82,7 @@ export function PersonRow({ person: p, right, subtitle }: { person: Person; righ
             {subtitle ?? `${p.course} · ${p.year}`}
           </Text>
           {mutual.length > 0 && !subtitle && (
-            <Text style={[type.caption, { fontSize: 12, color: colors.lavenderInk }]} numberOfLines={1}>
+            <Text style={[type.caption, { fontSize: 13, color: colors.lavenderInk }]} numberOfLines={1}>
               {mutualLabel(mutual)}
             </Text>
           )}

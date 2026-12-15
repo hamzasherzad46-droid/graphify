@@ -173,7 +173,7 @@ export default function Record() {
         <View style={{ backgroundColor: colors.navy, borderRadius: 28, padding: space.xl, marginTop: space.xl, alignItems: 'center' }}>
           <Row gap={8}>
             {recording ? <Pulse color="#FF5A6E" /> : <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' }} />}
-            <Text style={{ color: colors.lavender, fontWeight: '700', fontSize: 13 }}>
+            <Text style={{ color: colors.lavender, fontWeight: '700', fontSize: 14 }}>
               {phase === 'idle' ? 'Ready' : phase === 'paused' ? 'Paused' : phase === 'processing' ? 'Summarising…' : 'Recording'}
             </Text>
           </Row>
@@ -231,7 +231,7 @@ export default function Record() {
             borderWidth: 1,
             borderColor: colors.border,
             padding: space.lg,
-            fontSize: 15,
+            fontSize: 16,
             lineHeight: 22,
             color: colors.text,
             textAlignVertical: 'top',
@@ -245,7 +245,7 @@ export default function Record() {
           onPress={finish}
           style={{ marginTop: space.xl }}
         />
-        <Text style={[type.caption, { textAlign: 'center', marginTop: space.md, fontSize: 12 }]}>
+        <Text style={[type.caption, { textAlign: 'center', marginTop: space.md, fontSize: 13 }]}>
           Always check your university’s policy and ask permission before recording a lecture.
         </Text>
       </ScrollView>

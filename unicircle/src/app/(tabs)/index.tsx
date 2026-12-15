@@ -58,14 +58,14 @@ export default function Today() {
             <Row style={{ justifyContent: 'space-between' }}>
               <Row gap={8}>
                 {live ? <Beacon color="#5BE3A1" size={7} /> : <Beacon color={colors.blue} size={7} />}
-                <Text style={{ color: live ? '#8EF0C0' : colors.lavender, fontWeight: '600', fontSize: 13 }}>{nextLabel}</Text>
+                <Text style={{ color: live ? '#8EF0C0' : colors.lavender, fontWeight: '600', fontSize: 14 }}>{nextLabel}</Text>
               </Row>
-              <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13 }}>
+              <Text style={{ color: 'rgba(255,255,255,0.68)', fontSize: 14 }}>
                 {next.start} – {next.end}
               </Text>
             </Row>
             <Text style={{ color: colors.white, fontSize: 24, fontWeight: '700', letterSpacing: -0.5, marginTop: space.lg }}>{next.title}</Text>
-            <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, marginTop: 6 }}>
+            <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 14, marginTop: 6 }}>
               {moduleById(s, next.moduleId).name} · {next.kind}
             </Text>
             <View style={{ marginVertical: space.lg }}>
@@ -83,13 +83,13 @@ export default function Today() {
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.white, paddingHorizontal: 16, height: 36, borderRadius: radius.pill }}
               >
                 <Ionicons name="mic" size={14} color={colors.navy} />
-                <Text style={{ color: colors.navy, fontWeight: '700', fontSize: 13 }}>Record</Text>
+                <Text style={{ color: colors.navy, fontWeight: '700', fontSize: 14 }}>Record</Text>
               </PressableScale>
             </Row>
           </Card>
         ) : (
           <Card tone="navy" style={{ padding: space.xl }}>
-            <Text style={{ color: colors.lavender, fontWeight: '600', fontSize: 13 }}>{today.length ? 'Classes finished for today' : 'No classes today'}</Text>
+            <Text style={{ color: colors.lavender, fontWeight: '600', fontSize: 14 }}>{today.length ? 'Classes finished for today' : 'No classes today'}</Text>
             <Text style={{ color: colors.white, fontSize: 20, fontWeight: '700', letterSpacing: -0.4, marginTop: space.md, lineHeight: 27 }}>
               {upcoming[0] ? 'A good time to make progress on your coursework.' : 'Enjoy the breathing room.'}
             </Text>

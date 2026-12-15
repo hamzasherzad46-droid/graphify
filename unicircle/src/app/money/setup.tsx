@@ -56,7 +56,7 @@ export default function MoneySetup() {
       <Ionicons name={f.icon as never} size={20} color={f.kind === 'income' ? colors.success : colors.textMuted} />
       <View style={{ flex: 1 }}>
         <Text style={type.bodyStrong}>{f.label}</Text>
-        <Text style={[type.caption, { fontSize: 12 }]} numberOfLines={2}>
+        <Text style={[type.caption, { fontSize: 13 }]} numberOfLines={2}>
           {f.hint ?? FREQ_LABEL[f.freq].replace('a ', 'per ')}
           {f.hint ? ` · per ${f.freq}` : ''}
         </Text>
@@ -82,7 +82,7 @@ export default function MoneySetup() {
           <Ionicons name="leaf-outline" size={20} color={colors.success} />
           <View style={{ flex: 1 }}>
             <Text style={type.bodyStrong}>Put aside</Text>
-            <Text style={[type.caption, { fontSize: 12 }]}>per month</Text>
+            <Text style={[type.caption, { fontSize: 13 }]}>per month</Text>
           </View>
           <MoneyInput value={save} onChange={setSave} />
         </Row>

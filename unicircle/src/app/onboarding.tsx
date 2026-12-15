@@ -80,7 +80,7 @@ export default function Onboarding() {
             <Text style={{ color: colors.navy, fontSize: 16, fontWeight: '800' }}>Get started</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.navy} />
           </PressableScale>
-          <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12, textAlign: 'center', marginTop: space.md }}>
+          <Text style={{ color: 'rgba(255,255,255,0.68)', fontSize: 13, textAlign: 'center', marginTop: space.md }}>
             Built for every UK university student, any subject, any level.
           </Text>
         </FadeIn>
@@ -211,7 +211,7 @@ export default function Onboarding() {
                   <Ionicons name={o.icon} size={22} color={colors.lavenderInk} />
                   <View style={{ flex: 1 }}>
                     <Text style={type.subheading}>{o.title}</Text>
-                    <Text style={[type.caption, { marginTop: 4, lineHeight: 19 }]}>{o.body}</Text>
+                    <Text style={[type.caption, { marginTop: 4, lineHeight: 21 }]}>{o.body}</Text>
                   </View>
                   <Ionicons name={sample === o.v ? 'radio-button-on' : 'radio-button-off'} size={20} color={colors.lavenderInk} />
                 </PressableScale>

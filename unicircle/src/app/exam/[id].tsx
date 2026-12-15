@@ -49,16 +49,16 @@ export default function ExamScreen() {
           <Card tone="navy" style={{ padding: space.xl }}>
             <Row gap={space.lg}>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.lavender, fontWeight: '700', fontSize: 13 }}>{m.name}</Text>
+                <Text style={{ color: colors.lavender, fontWeight: '700', fontSize: 14 }}>{m.name}</Text>
                 <Text style={{ color: colors.white, fontSize: 21, fontWeight: '800', marginTop: 4, letterSpacing: -0.4 }}>{exam.title}</Text>
-                <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 13, marginTop: 6 }}>
+                <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 14, marginTop: 6 }}>
                   {fmtDate(exam.date)} · {fmtTime(exam.date)} · {exam.room}
                 </Text>
-                <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 13, marginTop: 2 }}>{exam.format}</Text>
+                <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 14, marginTop: 2 }}>{exam.format}</Text>
               </View>
               <View style={{ alignItems: 'center' }}>
                 <Ring value={ready / 100} size={78} color={colors.lavender} dark />
-                <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 4, fontWeight: '700' }}>READINESS</Text>
+                <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 12, marginTop: 4, fontWeight: '700' }}>READINESS</Text>
               </View>
             </Row>
             <View style={{ marginTop: space.lg, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: radius.md, padding: space.md }}>
@@ -82,7 +82,7 @@ export default function ExamScreen() {
                   <View key={k} style={{ width: 18, height: 6, borderRadius: 3, backgroundColor: k < t.confidence ? CONF_COLOR[t.confidence] : colors.surfaceAlt }} />
                 ))}
               </Row>
-              <Text style={[type.caption, { width: 92, textAlign: 'right', color: CONF_COLOR[t.confidence], fontWeight: '700', fontSize: 12 }]}>{CONF[t.confidence]}</Text>
+              <Text style={[type.caption, { width: 92, textAlign: 'right', color: CONF_COLOR[t.confidence], fontWeight: '700', fontSize: 13 }]}>{CONF[t.confidence]}</Text>
             </PressableScale>
           ))}
           <TextInput

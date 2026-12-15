@@ -64,7 +64,7 @@ export function ToastHost() {
           <Pressable style={{ flex: 1 }} onPress={hideToast}>
             <Text style={{ color: colors.white, fontSize: 16, fontWeight: '700' }}>{t.title}</Text>
             {t.body ? (
-              <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 13, marginTop: 2 }} numberOfLines={3}>
+              <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 14, marginTop: 2 }} numberOfLines={3}>
                 {t.body}
               </Text>
             ) : null}
@@ -78,7 +78,7 @@ export function ToastHost() {
               hitSlop={8}
               style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.14)' }}
             >
-              <Text style={{ color: colors.white, fontSize: 13, fontWeight: '700' }}>{t.action.label}</Text>
+              <Text style={{ color: colors.white, fontSize: 14, fontWeight: '700' }}>{t.action.label}</Text>
             </Pressable>
           )}
         </View>

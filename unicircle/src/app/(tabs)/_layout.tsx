@@ -33,7 +33,7 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.bg },
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.textFaint,
-        tabBarLabelStyle: { fontSize: 10.5, lineHeight: 14, fontWeight: '700', marginTop: 2 },
+        tabBarLabelStyle: { fontSize: 11.5, lineHeight: 15, fontWeight: '700', marginTop: 2 },
         tabBarStyle: {
           position: 'absolute',
           left: 12,
@@ -58,7 +58,7 @@ export default function TabsLayout() {
           options={{
             title: t.title,
             tabBarBadge: t.name === 'circle' && unread ? unread : undefined,
-            tabBarBadgeStyle: { backgroundColor: colors.blue, fontSize: 10, fontWeight: '800' },
+            tabBarBadgeStyle: { backgroundColor: colors.blue, fontSize: 11, fontWeight: '800' },
             tabBarIcon: ({ focused, color }) => <TabIcon focused={focused} icon={focused ? t.iconActive : t.icon} color={focused ? colors.ink : (color as string)} />,
           }}
         />

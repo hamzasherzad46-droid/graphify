@@ -100,7 +100,7 @@ export default function AssignmentScreen() {
               >
                 <Ionicons name={ms.done ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={ms.done ? m.color : colors.textFaint} />
                 <Text style={[type.body, { flex: 1, color: ms.done ? colors.textMuted : colors.text, textDecorationLine: ms.done ? 'line-through' : 'none' }]}>{ms.title}</Text>
-                {ms.due ? <Text style={[type.caption, { fontSize: 12 }]}>{fmtDate(ms.due)}</Text> : null}
+                {ms.due ? <Text style={[type.caption, { fontSize: 13 }]}>{fmtDate(ms.due)}</Text> : null}
               </PressableScale>
             ))}
             <Row gap={space.sm} style={{ marginTop: space.sm }}>
@@ -130,7 +130,7 @@ export default function AssignmentScreen() {
             <Text style={type.heading}>AI guidance</Text>
             <Tag label="Guidance, not ghost-writing" color={colors.textMuted} bg={colors.surfaceAlt} />
           </Row>
-          <Text style={[type.caption, { marginTop: 4, lineHeight: 19 }]}>
+          <Text style={[type.caption, { marginTop: 4, lineHeight: 21 }]}>
             Get a plan, research and writing tips, and feedback on your draft. UniCircle never writes your work for you.
           </Text>
           <Button
@@ -205,7 +205,7 @@ export default function AssignmentScreen() {
               borderWidth: 1,
               borderColor: colors.border,
               padding: space.lg,
-              fontSize: 15,
+              fontSize: 16,
               lineHeight: 23,
               color: colors.text,
               textAlignVertical: 'top',

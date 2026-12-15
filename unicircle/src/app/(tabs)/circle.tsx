@@ -89,7 +89,7 @@ function Feed() {
           <PostCard key={p.id} post={p} />
         ))}
         {!posts.length && <Empty icon="people-outline" title="Your circle is quiet" body="Add friends or join your course communities to see posts here." />}
-        <Text style={[type.caption, { textAlign: 'center', fontSize: 12, marginTop: space.sm }]}>You’re all caught up · no follower counts, ever</Text>
+        <Text style={[type.caption, { textAlign: 'center', fontSize: 13, marginTop: space.sm }]}>You’re all caught up · no follower counts, ever</Text>
       </View>
     </FadeIn>
   );
@@ -106,7 +106,7 @@ function Messages() {
           return (
             <PressableScale key={id} onPress={() => router.push(`/chat/${actions.threadWith(id)}`)} style={{ alignItems: 'center', width: 62 }}>
               <Avatar name={p.name} color={p.color} size={54} photo={photoOf(s, p.id)} />
-              <Text style={[type.caption, { fontSize: 12, marginTop: 6 }]} numberOfLines={1}>
+              <Text style={[type.caption, { fontSize: 13, marginTop: 6 }]} numberOfLines={1}>
                 {p.name.split(' ')[0]}
               </Text>
             </PressableScale>
@@ -136,7 +136,7 @@ function Messages() {
                   <Text style={type.bodyStrong} numberOfLines={1}>
                     {title}
                   </Text>
-                  <Text style={[type.caption, { fontSize: 12 }]}>{last ? timeAgo(last.at) : ''}</Text>
+                  <Text style={[type.caption, { fontSize: 13 }]}>{last ? timeAgo(last.at) : ''}</Text>
                 </Row>
                 <Text style={[type.caption, t.unread ? { color: colors.ink, fontWeight: '700' } : null]} numberOfLines={1}>
                   {last ? `${last.fromId === 'me' ? 'You: ' : ''}${last.text}` : 'Say hello 👋'}

@@ -521,7 +521,7 @@ export function Button({
       ) : icon ? (
         <Ionicons name={icon} size={small ? 15 : 18} color={fg} />
       ) : null}
-      <Text style={[type.bodyStrong, { color: fg, fontSize: small ? 13 : 15 }]}>
+      <Text style={[type.bodyStrong, { color: fg, fontSize: small ? 14 : 16 }]}>
         {label}
       </Text>
     </PressableScale>
@@ -622,7 +622,7 @@ export function Tag({
   return (
     <View style={[S().tag, { backgroundColor: bg }]}>
       <Text
-        style={{ fontSize: 11, fontWeight: "700", color, letterSpacing: 0.2 }}
+        style={{ fontSize: 12, fontWeight: "700", color, letterSpacing: 0.2 }}
       >
         {label}
       </Text>
@@ -915,7 +915,7 @@ export function Empty({
       <Text
         style={[
           type.caption,
-          { textAlign: "center", marginTop: 4, lineHeight: 19 },
+          { textAlign: "center", marginTop: 4, lineHeight: 21 },
         ]}
       >
         {body}
@@ -1115,11 +1115,11 @@ export function ListItem({
     >
       {left}
       <View style={{ flex: 1 }}>
-        <Text style={type.bodyStrong} numberOfLines={1}>
+        <Text style={type.bodyStrong} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (
-          <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={1}>
+          <Text style={[type.caption, { marginTop: 3 }]} numberOfLines={2}>
             {subtitle}
           </Text>
         ) : null}
@@ -1200,7 +1200,7 @@ const makeStyles = () =>
       alignItems: "baseline",
       justifyContent: "space-between",
       paddingHorizontal: space.xl,
-      marginBottom: space.lg,
+      marginBottom: space.md,
     },
     button: {
       flexDirection: "row",
@@ -1259,7 +1259,7 @@ const makeStyles = () =>
       borderColor: colors.border,
       paddingHorizontal: 14,
       height: 48,
-      fontSize: 15,
+      fontSize: 16,
       color: colors.text,
     },
     empty: {

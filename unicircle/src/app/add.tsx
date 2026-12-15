@@ -114,9 +114,9 @@ function DatePicker({ value, onChange, label = 'Date', range = 60 }: { value: Da
                 borderColor: active ? colors.navy : colors.border,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: '700', color: active ? colors.lavender : colors.textMuted }}>{DAY_SHORT[weekday(d)]}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: active ? colors.lavender : colors.textMuted }}>{DAY_SHORT[weekday(d)]}</Text>
               <Text style={{ fontSize: 17, fontWeight: '800', color: active ? colors.white : colors.ink }}>{d.getDate()}</Text>
-              <Text style={{ fontSize: 10, color: active ? colors.lavender : colors.textFaint }}>{d.toLocaleDateString('en-GB', { month: 'short' })}</Text>
+              <Text style={{ fontSize: 11, color: active ? colors.lavender : colors.textFaint }}>{d.toLocaleDateString('en-GB', { month: 'short' })}</Text>
             </PressableScale>
           );
         })}
@@ -403,7 +403,7 @@ export default function Add() {
           <>
             <Card tone="blue" style={{ marginBottom: space.lg }}>
               <Text style={type.bodyStrong}>Where to find your link</Text>
-              <Text style={[type.caption, { marginTop: 4, lineHeight: 19 }]}>
+              <Text style={[type.caption, { marginTop: 4, lineHeight: 21 }]}>
                 Open your university’s online timetable, look for “Subscribe”, “Export” or “iCal”, and copy the link (it usually ends in .ics). Weekly classes repeat automatically, and each class is matched to the right module.
               </Text>
             </Card>

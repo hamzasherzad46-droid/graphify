@@ -118,7 +118,7 @@ export default function PersonProfile() {
                   {match ? (
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text style={{ fontSize: 18, fontWeight: '700', color: colors.blue }}>{match.score}%</Text>
-                      <Text style={[type.caption, { fontSize: 11 }]}>match</Text>
+                      <Text style={[type.caption, { fontSize: 12 }]}>match</Text>
                     </View>
                   ) : (
                     <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
@@ -142,7 +142,7 @@ export default function PersonProfile() {
           </>
         ) : null}
 
-        <Text style={[type.caption, { textAlign: 'center', fontSize: 12, marginTop: space.xxl, paddingHorizontal: space.xl }]}>
+        <Text style={[type.caption, { textAlign: 'center', fontSize: 13, marginTop: space.xxl, paddingHorizontal: space.xl }]}>
           Friendships on UniCircle are mutual. No followers, no counts.
         </Text>
 
@@ -151,7 +151,7 @@ export default function PersonProfile() {
             {reported ? (
               <Row gap={6}>
                 <Ionicons name="flag" size={13} color={colors.textFaint} />
-                <Text style={[type.caption, { fontSize: 12 }]}>You reported this profile. Their photo is hidden for you.</Text>
+                <Text style={[type.caption, { fontSize: 13 }]}>You reported this profile. Their photo is hidden for you.</Text>
               </Row>
             ) : reporting ? (
               <Card style={{ width: '100%', padding: space.lg }}>
@@ -172,7 +172,7 @@ export default function PersonProfile() {
             ) : (
               <PressableScale onPress={() => setReporting(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8 }}>
                 <Ionicons name="flag-outline" size={13} color={colors.textFaint} />
-                <Text style={[type.caption, { fontSize: 12 }]}>Report profile</Text>
+                <Text style={[type.caption, { fontSize: 13 }]}>Report profile</Text>
               </PressableScale>
             )}
           </View>

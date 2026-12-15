@@ -39,7 +39,7 @@ export function ClassRow({ s, now, added }: { s: ClassSession; now?: Date; added
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.successSoft, opacity: glow }]} />
       <View style={{ width: 50 }}>
         <Text style={[type.bodyStrong, { fontSize: 15 }]}>{s.start}</Text>
-        <Text style={[type.caption, { fontSize: 12 }]}>{s.end}</Text>
+        <Text style={[type.caption, { fontSize: 13 }]}>{s.end}</Text>
       </View>
       <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: m.color }} />
       <View style={{ flex: 1 }}>
@@ -88,7 +88,7 @@ export function AssignmentCard({ a, compact }: { a: Assignment; compact?: boolea
       </Text>
       <View style={{ marginTop: space.md }}>
         <ProgressBar value={p} color={m.color} />
-        <Text style={[type.caption, { marginTop: 6, fontSize: 12 }]}>
+        <Text style={[type.caption, { marginTop: 6, fontSize: 13 }]}>
           {a.milestones.filter((x) => x.done).length}/{a.milestones.length} steps done
         </Text>
       </View>

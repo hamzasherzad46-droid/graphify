@@ -20,12 +20,12 @@ export default function Study() {
         <Card tone="navy" onPress={() => router.push('/record')} style={{ flex: 1, padding: space.xl }}>
           <Ionicons name="mic-outline" size={22} color={colors.lavender} />
           <Text style={{ color: colors.white, fontSize: 16, fontWeight: '600', marginTop: space.xl }}>Record lecture</Text>
-          <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13, marginTop: 4 }}>Transcribe & summarise</Text>
+          <Text style={{ color: 'rgba(255,255,255,0.68)', fontSize: 14, marginTop: 4 }}>Transcribe & summarise</Text>
         </Card>
         <Card tone="lavender" onPress={() => router.push('/ask')} style={{ flex: 1, padding: space.xl }}>
           <Ionicons name="sparkles-outline" size={22} color={colors.lavenderInk} />
           <Text style={{ color: colors.ink, fontSize: 16, fontWeight: '600', marginTop: space.xl }}>Ask AI</Text>
-          <Text style={{ color: colors.textMuted, fontSize: 13, marginTop: 4 }}>From your lectures</Text>
+          <Text style={{ color: colors.textMuted, fontSize: 14, marginTop: 4 }}>From your lectures</Text>
         </Card>
       </FadeIn>
 
@@ -111,7 +111,7 @@ export default function Study() {
           <Empty icon="mic-outline" title="No lectures yet" body="Record a lecture or paste your notes to get started." action="Record a lecture" onAction={() => router.push('/record')} />
         )}
         <Row style={{ justifyContent: 'center', marginTop: space.xl }}>
-          <Text style={[type.caption, { fontSize: 12 }]}>{aiMode === 'cloud' ? 'AI by UniCircle Cloud' : 'On-device AI · works offline'}</Text>
+          <Text style={[type.caption, { fontSize: 13 }]}>{aiMode === 'cloud' ? 'AI by UniCircle Cloud' : 'On-device AI · works offline'}</Text>
         </Row>
       </Section>
     </Screen>

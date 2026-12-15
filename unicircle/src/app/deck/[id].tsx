@@ -100,7 +100,7 @@ export default function DeckScreen() {
             <Button label="Still learning" icon="refresh" variant="ghost" style={{ flex: 1 }} disabled={!flipped} onPress={() => grade(false)} />
             <Button label="Knew it" icon="checkmark" variant="accent" style={{ flex: 1 }} disabled={!flipped} onPress={() => grade(true)} />
           </Row>
-          <Text style={[type.caption, { textAlign: 'center', marginTop: space.md, fontSize: 12 }]}>Spaced repetition · box {card.box + 1} of 5</Text>
+          <Text style={[type.caption, { textAlign: 'center', marginTop: space.md, fontSize: 13 }]}>Spaced repetition · box {card.box + 1} of 5</Text>
         </>
       ) : null}
     </View>

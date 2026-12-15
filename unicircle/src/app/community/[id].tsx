@@ -26,7 +26,7 @@ export default function CommunityScreen() {
               <Ionicons name="people" size={24} color={colors.lavender} />
             </View>
             <Text style={{ color: colors.white, fontSize: 24, fontWeight: '800', letterSpacing: -0.5, marginTop: space.lg }}>{c.name}</Text>
-            <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 14, marginTop: 4, lineHeight: 20 }}>{c.description}</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 14, marginTop: 4, lineHeight: 20 }}>{c.description}</Text>
             <Row style={{ marginTop: space.lg }}>
               <Button
                 label={c.joined ? 'Joined' : 'Join community'}

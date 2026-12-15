@@ -17,7 +17,7 @@ const light = {
   blueSoft: '#E6EBFF',
   text: '#0E1A3A',
   textMuted: '#6A7191',
-  textFaint: '#9CA1B8',
+  textFaint: '#858BA5',
   border: '#E8E6EF',
   success: '#2E9E78',
   successSoft: '#E2F4EC',
@@ -41,7 +41,7 @@ const dark: typeof light = {
   blueSoft: '#18214A',
   text: '#ECEEF7',
   textMuted: '#9CA3C0',
-  textFaint: '#6B7293',
+  textFaint: '#7F87A9',
   border: '#242B43',
   success: '#45C095',
   successSoft: '#12302A',
@@ -67,19 +67,19 @@ export let mode: ThemeMode = 'light';
 export const moduleColors = ['#3D5BFF', '#7B6CF6', '#1FA38A', '#E07A5F', '#D4A72C', '#C2569B', '#2B8FD6', '#5E6A8F'];
 
 export const radius = { sm: 10, md: 14, lg: 20, xl: 28, pill: 999 };
-export const space = { xs: 4, sm: 8, md: 14, lg: 20, xl: 24, xxl: 44, xxxl: 56 };
+export const space = { xs: 4, sm: 10, md: 16, lg: 22, xl: 24, xxl: 52, xxxl: 64 };
 
 const family = Platform.select({ ios: 'System', android: 'sans-serif', default: 'Inter, -apple-system, "SF Pro Display", "Segoe UI", Roboto, sans-serif' });
 
 export const type: Record<string, TextStyle> = {
   display: { fontFamily: family, fontSize: 30, fontWeight: '700', letterSpacing: -0.8, color: colors.text },
   title: { fontFamily: family, fontSize: 24, fontWeight: '700', letterSpacing: -0.5, color: colors.text },
-  heading: { fontFamily: family, fontSize: 18, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
-  subheading: { fontFamily: family, fontSize: 16, fontWeight: '600', letterSpacing: -0.2, color: colors.text },
-  body: { fontFamily: family, fontSize: 15, fontWeight: '400', lineHeight: 23, color: colors.text },
-  bodyStrong: { fontFamily: family, fontSize: 15, fontWeight: '600', lineHeight: 22, color: colors.text },
-  caption: { fontFamily: family, fontSize: 13, fontWeight: '400', lineHeight: 18, color: colors.textMuted },
-  micro: { fontFamily: family, fontSize: 11, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textFaint },
+  heading: { fontFamily: family, fontSize: 19, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
+  subheading: { fontFamily: family, fontSize: 17, fontWeight: '600', letterSpacing: -0.2, color: colors.text },
+  body: { fontFamily: family, fontSize: 16, fontWeight: '400', lineHeight: 24, color: colors.text },
+  bodyStrong: { fontFamily: family, fontSize: 16, fontWeight: '600', lineHeight: 23, color: colors.text },
+  caption: { fontFamily: family, fontSize: 14, fontWeight: '400', lineHeight: 20, color: colors.textMuted },
+  micro: { fontFamily: family, fontSize: 12, fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', color: colors.textFaint },
 };
 
 export function applyTheme(next: ThemeMode) {

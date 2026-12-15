@@ -63,7 +63,7 @@ export default function MoneyTab() {
         <Card tone="navy" style={{ padding: space.xl }}>
           {short ? (
             <>
-              <Text style={{ color: colors.lavender, fontWeight: '600', fontSize: 13 }}>Your budget doesn’t add up yet</Text>
+              <Text style={{ color: colors.lavender, fontWeight: '600', fontSize: 14 }}>Your budget doesn’t add up yet</Text>
               <Text style={{ color: colors.white, fontSize: 34, fontWeight: '700', letterSpacing: -1, marginTop: space.md }}>{gbp(Math.abs(b.left))} short</Text>
               <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, lineHeight: 20, marginTop: 6 }}>
                 each month after your costs{b.save ? ' and saving' : ''}. Try lowering a cost or your saving, or see the tips below.
@@ -71,9 +71,9 @@ export default function MoneyTab() {
             </>
           ) : (
             <>
-              <Text style={{ color: colors.lavender, fontWeight: '600', fontSize: 13 }}>Left for eating and going out this week</Text>
+              <Text style={{ color: colors.lavender, fontWeight: '600', fontSize: 14 }}>Left for eating and going out this week</Text>
               <CountUp value={Math.max(0, remaining)} format={gbp} style={{ color: colors.white, fontSize: 40, fontWeight: '700', letterSpacing: -1.2, marginTop: space.md }} />
-              <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, marginTop: 4 }}>
+              <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 14, marginTop: 4 }}>
                 {remaining < 0 ? `${gbp(-remaining)} over this week` : `of ${gbp(allowance)} · resets Monday`}
               </Text>
               <View style={{ marginTop: space.lg }}>

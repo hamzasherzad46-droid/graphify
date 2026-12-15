@@ -133,7 +133,7 @@ export function Timetable({
     let from = edge;
     for (const c of rows.flatMap((r) => r.classes)) {
       const a = minutesOf(c.start);
-      if (a < edge && minutesOf(c.end) > edge && focus - a <= 90) from = Math.min(from, a - 10);
+      if (a < edge && minutesOf(c.end) > edge && focus - a <= 90) from = Math.min(from, a);
     }
     const target = Math.max(0, Math.min(width - view, x(from)));
     const t = setTimeout(() => scroll.current?.scrollTo({ x: target, animated }), 0);

@@ -19,6 +19,7 @@ shape the app expects. Server-side refusal fallback is on (`fallbacks: "default"
 | `POST /ai/ask` | Answers grounded in the student's lectures |
 | `POST /ai/assignment` | Dated plan, tips and draft feedback (never writes the work) |
 | `POST /ai/revision-plan` | Day-by-day plan weighted to weaker topics |
+| `POST /safety/photo` | Checks a profile photo (base64 JPEG) before anyone else sees it. Turns down nudity and sexual content, racism and hate symbols, violence, terrorist or extremist material, threatening weapons, self-harm and drugs. Fails closed, and limits each client to 20 checks an hour |
 | `POST /ai/transcribe` | Returns 501 until you connect a speech-to-text provider |
 
 **Transcription.** Claude does not take audio input, so `/ai/transcribe` needs a speech-to-text

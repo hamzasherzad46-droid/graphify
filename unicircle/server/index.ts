@@ -8,7 +8,8 @@
  *   ANTHROPIC_API_KEY=... npm start         (listens on PORT, default 8787)
  *
  * Endpoints: POST /ai/summarise, /ai/flashcards, /ai/quiz, /ai/ask, /ai/assignment, /ai/revision-plan,
- *            /ai/transcribe (needs a speech-to-text provider; see README).
+ *            /ai/transcribe (needs a speech-to-text provider; see README),
+ *            /safety/photo (checks a profile photo before anyone else can see it).
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import Anthropic from '@anthropic-ai/sdk';
@@ -68,9 +69,81 @@ const Guidance = z.object({
 });
 const Plan = z.object({ tasks: z.array(z.object({ date: z.string().describe('ISO 8601 date'), topicId: z.string(), task: z.string(), done: z.boolean() })) });
 
-type Handler = (body: any) => Promise<unknown>;
+type Handler = (body: any, req: IncomingMessage) => Promise<unknown>;
+
+/* ------------------------------------------------------------------ */
+/* Profile photo safety                                                */
+/* ------------------------------------------------------------------ */
+
+const PhotoVerdict = z.object({
+  allowed: z.boolean().describe('true only if the photo is fine as a profile picture on a student app'),
+  category: z
+    .enum(['ok', 'sexual', 'nudity', 'hate', 'violence', 'terrorism', 'self_harm', 'drugs', 'weapons', 'harassment', 'other'])
+    .describe('the main problem, or ok'),
+  reason: z.string().describe('one short, neutral sentence the student will see, e.g. "It shows a hate symbol."'),
+});
+
+const PHOTO_POLICY = `You check profile photos for UniCircle, an app for UK university students. Many users are 18-19 and it is used on campus, so photos must be fine for a professional, mixed audience.
+
+Reject (allowed=false) if the image contains or promotes any of:
+- sexual: sexual acts, sexually suggestive poses or focus, lingerie or underwear as the focus, fetish content, sexualised minors (always reject)
+- nudity: exposed genitals, buttocks or female nipples, including cartoons or art
+- hate: racism or any hate against people for race, ethnicity, nationality, religion, sex, gender identity, sexuality or disability; hate symbols (e.g. swastikas, SS runes, white-power or other extremist hand signs, Confederate battle flag used as hate), slurs or hateful text, blackface, mocking stereotypes
+- violence: gore, blood, injuries, dead bodies, people being hurt, threats, animal cruelty
+- terrorism: terrorist or violent-extremist groups, flags, logos, leaders or propaganda; glorifying attacks
+- weapons: guns, knives or other weapons shown in a threatening way or as the focus
+- self_harm: self-harm or suicide
+- drugs: illegal drug use or paraphernalia as the focus
+- harassment: a photo meant to mock, shame or target a real person, or someone else's private image
+- other: anything else clearly unsuitable for a student profile (e.g. graphic shock content, explicit text)
+
+Allow ordinary photos: a face or selfie, a group of friends, a pet, a landscape, a hobby, sport, graduation, a meme or drawing that breaks none of the rules above, a blank or abstract image. Swimwear at a beach or pool, religious dress, tattoos, and fancy dress are fine unless they break a rule. Do not judge looks, race, gender or disability: those are never a reason to reject. When something is genuinely unclear, reject it: the student can choose another photo.
+
+Write "reason" as one short, neutral sentence addressed to the student, without repeating slurs or describing explicit details.`;
+
+/** Recent photo checks per client, to stop someone hammering the checker with bad uploads. */
+const photoChecks = new Map<string, number[]>();
+function rateLimitPhoto(req: IncomingMessage) {
+  const who = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+  const hourAgo = Date.now() - 3_600_000;
+  const recent = (photoChecks.get(who) || []).filter((t) => t > hourAgo);
+  if (recent.length >= 20) throw new HttpError(429, 'Too many photos tried. Try again in an hour.');
+  photoChecks.set(who, [...recent, Date.now()]);
+}
+
+async function checkPhoto(image: unknown, req: IncomingMessage) {
+  if (typeof image !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(image) || image.length < 100) throw new HttpError(400, 'Send the photo as a base64 JPEG.');
+  if (image.length > 1_500_000) throw new HttpError(413, 'Photo too large');
+  rateLimitPhoto(req);
+  const res = await client.beta.messages.parse({
+    model: MODEL,
+    max_tokens: 2000,
+    system: PHOTO_POLICY,
+    output_config: { effort: 'low', format: betaZodOutputFormat(PhotoVerdict) },
+    // If a safety classifier declines, the default fallback model gives the verdict instead.
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } },
+          { type: 'text', text: 'Can this be used as a profile photo?' },
+        ],
+      },
+    ],
+  });
+  // Fail closed: if no model would assess it, or the answer is unusable, the photo is not allowed.
+  if (res.stop_reason === 'refusal' || !res.parsed_output) {
+    return { allowed: false, category: 'other', reason: 'This photo can’t be used. Please choose a different one.' };
+  }
+  const v = res.parsed_output;
+  return v.allowed && v.category === 'ok' ? { allowed: true, category: 'ok', reason: '' } : { ...v, allowed: false };
+}
 
 const routes: Record<string, Handler> = {
+  '/safety/photo': ({ image }, req) => checkPhoto(image, req),
+
   '/ai/summarise': ({ transcript, title }) =>
     structured(Summary, `Summarise this lecture "${title}" for revision.\n\n<transcript>\n${transcript}\n</transcript>`),
 
@@ -136,7 +209,7 @@ createServer(async (req, res) => {
   if (req.url === '/ai/transcribe') return send(res, 501, { error: 'Transcription needs a speech-to-text provider. See server/README.md.' });
   if (req.method !== 'POST' || !route) return send(res, 404, { error: 'Not found' });
   try {
-    send(res, 200, await route(await readJson(req)));
+    send(res, 200, await route(await readJson(req), req));
   } catch (e) {
     if (e instanceof HttpError) return send(res, e.status, { error: e.message });
     if (e instanceof Anthropic.RateLimitError) return send(res, 429, { error: 'Busy, try again shortly' });

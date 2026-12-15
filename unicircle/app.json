@@ -48,6 +48,13 @@
         {
           "microphonePermission": "UniCircle uses the microphone to record lectures so they can be transcribed and summarised."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "UniCircle uses your photos so you can choose a profile picture.",
+          "cameraPermission": false
+        }
       ]
     ],
     "experiments": {

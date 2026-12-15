@@ -33,7 +33,7 @@ export default function Today() {
       title={`${greeting(now)}${first ? `, ${first}` : ''}`}
       right={
         <PressableScale onPress={() => router.push('/profile')} accessibilityLabel="Profile">
-          <Avatar name={s.profile.name || 'You'} color={colors.lavenderInk} size={40} />
+          <Avatar name={s.profile.name || 'You'} color={colors.lavenderInk} size={40} photo={s.profile.photo?.uri} />
         </PressableScale>
       }
     >

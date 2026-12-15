@@ -22,8 +22,8 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
-export function showToast(t: Omit<Toast, 'id'>, ms = 5000) {
-  playAddSound();
+export function showToast(t: Omit<Toast, 'id'> & { quiet?: boolean }, ms = 5000) {
+  if (!t.quiet) playAddSound();
   current = { ...t, id: Date.now() };
   if (timer) clearTimeout(timer);
   timer = setTimeout(hideToast, ms);

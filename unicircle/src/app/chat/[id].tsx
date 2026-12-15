@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, FadeIn, PressableScale, Row, SheetHeader } from '@/components/ui';
-import { actions, personById, useApp } from '@/store';
+import { actions, personById, useApp, photoOf } from '@/store';
 import { openPerson } from '@/components/people';
 import { colors, space, type } from '@/lib/theme';
 import { fmtTime } from '@/lib/date';
@@ -45,7 +45,7 @@ export default function Chat() {
             <Avatar name={title} color={colors.lavenderInk} size={34} />
           ) : (
             <PressableScale onPress={() => openPerson(people[0].id)} accessibilityLabel={`${title}'s profile`}>
-              <Avatar name={title} color={people[0]?.color} size={34} />
+              <Avatar name={title} color={people[0]?.color} size={34} photo={people[0] ? photoOf(s, people[0].id) : undefined} />
             </PressableScale>
           )
         }

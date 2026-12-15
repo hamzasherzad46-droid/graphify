@@ -1,13 +1,25 @@
+import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar, Button, Card, Row, SheetHeader } from '@/components/ui';
+import { Avatar, Button, Card, PressableScale, Row, SheetHeader } from '@/components/ui';
+import { showToast } from '@/lib/toast';
 import { FriendButton, MutualFriends } from '@/components/people';
-import { actions, personById, relationship, useApp } from '@/store';
+import { actions, personById, relationship, useApp, photoOf } from '@/store';
 import { colors, space, type } from '@/lib/theme';
 import { matchScore, moveInLabel, priceLabel } from '@/lib/flatmates';
-import type { FlatmateListing } from '@/data/types';
+import type { FlatmateListing, ReportReason } from '@/data/types';
+
+const REPORT_REASONS: { id: ReportReason; label: string }[] = [
+  { id: 'photo', label: 'Inappropriate photo' },
+  { id: 'hate', label: 'Racism or hate' },
+  { id: 'sexual', label: 'Sexual content' },
+  { id: 'violence', label: 'Violence, threats or extremism' },
+  { id: 'harassment', label: 'Bullying or harassment' },
+  { id: 'fake', label: 'Fake profile' },
+  { id: 'other', label: 'Something else' },
+];
 
 /**
  * A student's profile: who they are and where they study, nothing more. Friendship is mutual
@@ -33,6 +45,14 @@ export default function PersonProfile() {
   const match = listing && !isMe && s.myFlatmate ? matchScore(s.myFlatmate, listing) : undefined;
 
 
+  const [reporting, setReporting] = useState(false);
+  const reported = s.reports?.find((r) => r.personId === id);
+  const report = (reason: ReportReason) => {
+    actions.report(id, reason);
+    setReporting(false);
+    showToast({ title: 'Thanks for reporting', body: `${first}’s photo is hidden for you while it’s reviewed. They won’t know it was you.`, quiet: true });
+  };
+
   const message = () => router.push({ pathname: '/chat/[id]', params: { id: actions.threadWith(id) } });
 
   return (
@@ -40,7 +60,7 @@ export default function PersonProfile() {
       <SheetHeader title={isMe ? 'Your profile' : ''} onClose={() => router.back()} closeIcon="chevron-back" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 48 }} showsVerticalScrollIndicator={false}>
         <View style={{ alignItems: 'center', paddingHorizontal: space.xl }}>
-          <Avatar name={p.name} color={p.color} size={92} />
+          <Avatar name={p.name} color={p.color} size={92} photo={photoOf(s, id)} />
           <Text style={[type.title, { marginTop: space.md }]}>{p.name}</Text>
           <Text style={[type.caption, { marginTop: 2 }]}>
             {p.course} · {p.year}
@@ -125,6 +145,38 @@ export default function PersonProfile() {
         <Text style={[type.caption, { textAlign: 'center', fontSize: 12, marginTop: space.xxl, paddingHorizontal: space.xl }]}>
           Friendships on UniCircle are mutual. No followers, no counts.
         </Text>
+
+        {!isMe && (
+          <View style={{ paddingHorizontal: space.xl, marginTop: space.xl, alignItems: 'center' }}>
+            {reported ? (
+              <Row gap={6}>
+                <Ionicons name="flag" size={13} color={colors.textFaint} />
+                <Text style={[type.caption, { fontSize: 12 }]}>You reported this profile. Their photo is hidden for you.</Text>
+              </Row>
+            ) : reporting ? (
+              <Card style={{ width: '100%', padding: space.lg }}>
+                <Text style={type.bodyStrong}>What’s wrong?</Text>
+                <Text style={[type.caption, { marginTop: 2, marginBottom: space.sm }]}>Reports are private. {first} won’t know it was you.</Text>
+                {REPORT_REASONS.map((r, i) => (
+                  <PressableScale
+                    key={r.id}
+                    onPress={() => report(r.id)}
+                    style={{ paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border, flexDirection: 'row', alignItems: 'center' }}
+                  >
+                    <Text style={[type.body, { flex: 1 }]}>{r.label}</Text>
+                    <Ionicons name="chevron-forward" size={14} color={colors.textFaint} />
+                  </PressableScale>
+                ))}
+                <Button label="Cancel" small variant="ghost" style={{ marginTop: space.sm }} onPress={() => setReporting(false)} />
+              </Card>
+            ) : (
+              <PressableScale onPress={() => setReporting(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8 }}>
+                <Ionicons name="flag-outline" size={13} color={colors.textFaint} />
+                <Text style={[type.caption, { fontSize: 12 }]}>Report profile</Text>
+              </PressableScale>
+            )}
+          </View>
+        )}
       </ScrollView>
     </View>
   );

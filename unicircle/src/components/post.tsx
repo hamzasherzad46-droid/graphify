@@ -3,7 +3,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { openPerson } from './people';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar, Card, PressableScale, Row, Tag } from './ui';
-import { actions, personById, useApp } from '@/store';
+import { actions, personById, useApp, photoOf } from '@/store';
 import { colors, radius, space, type } from '@/lib/theme';
 import { timeAgo } from '@/lib/date';
 import type { Post } from '@/data/types';
@@ -26,7 +26,7 @@ export function PostCard({ post }: { post: Post }) {
     <Card style={{ padding: space.lg }}>
       <Row gap={space.md}>
         <Pressable onPress={() => openPerson(post.authorId)} accessibilityRole="button" accessibilityLabel={`${author.name}'s profile`}>
-          <Avatar name={author.name} color={author.color} size={42} />
+          <Avatar name={author.name} color={author.color} size={42} photo={photoOf(s, author.id)} />
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={type.bodyStrong} onPress={() => openPerson(post.authorId)}>
@@ -69,7 +69,7 @@ export function PostCard({ post }: { post: Post }) {
                   .slice(0, 3)
                   .map((w, i) => (
                     <View key={w} style={{ marginLeft: i ? -6 : 0 }}>
-                      <Avatar name={personById(s, w).name} color={personById(s, w).color} size={18} ring />
+                      <Avatar name={personById(s, w).name} color={personById(s, w).color} size={18} ring photo={photoOf(s, w)} />
                     </View>
                   ))}
               </Row>
@@ -92,7 +92,7 @@ export function PostCard({ post }: { post: Post }) {
             const p = personById(s, c.authorId);
             return (
               <Row key={c.id} gap={space.sm} style={{ alignItems: 'flex-start' }}>
-                <Avatar name={p.name} color={p.color} size={26} />
+                <Avatar name={p.name} color={p.color} size={26} photo={photoOf(s, p.id)} />
                 <View style={{ flex: 1, backgroundColor: colors.surfaceAlt, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 }}>
                   <Text style={[type.caption, { color: colors.ink, fontWeight: '700' }]}>{p.name}</Text>
                   <Text style={[type.body, { fontSize: 14 }]}>{c.text}</Text>

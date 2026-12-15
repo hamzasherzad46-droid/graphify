@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, Group, IconButton, ListItem, Ring, Row, SheetHeader, Tag } from '@/components/ui';
-import { actions, personById, useApp } from '@/store';
+import { actions, personById, useApp, photoOf } from '@/store';
 import { MutualFriends, openPerson } from '@/components/people';
 import { colors, space, type } from '@/lib/theme';
 import { fmtDate, timeAgo } from '@/lib/date';
@@ -58,7 +58,7 @@ export default function FlatmateDetail() {
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 120 }} showsVerticalScrollIndicator={false}>
         <View style={{ alignItems: 'center', paddingHorizontal: space.xl }}>
           <Pressable onPress={() => openPerson(l.personId)} accessibilityRole="button" accessibilityLabel={`${p.name}'s profile`} style={{ alignItems: 'center' }}>
-            <Avatar name={p.name} color={p.color} size={84} />
+            <Avatar name={p.name} color={p.color} size={84} photo={photoOf(s, p.id)} />
             <Text style={[type.title, { marginTop: space.md }]}>{p.name}</Text>
             <Text style={[type.caption, { marginTop: 2 }]}>
               {p.course} · {p.year}

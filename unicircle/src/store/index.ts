@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppState, Assignment, ClassSession, Deck, Exam, Lecture, Module, MoneyLine, MyFlatmateProfile, Person, Profile, Quiz, Spend } from '@/data/types';
+import type { AppState, Assignment, ClassSession, Deck, Exam, Lecture, Module, MoneyLine, MyFlatmateProfile, Person, Profile, ProfilePhoto, Quiz, ReportReason, Spend } from '@/data/types';
 import { buildSeed } from '@/data/seed';
 import { uid } from '@/lib/id';
 import { addDays, isSameDay, startOfDay } from '@/lib/date';
@@ -113,6 +113,18 @@ export const actions = {
   },
   updateProfile(p: Partial<Profile>) {
     patch('profile', (x) => ({ ...x, ...p }));
+  },
+  setPhoto(photo: ProfilePhoto | undefined) {
+    setState((s) => ({ ...s, profile: { ...s.profile, photo } }));
+  },
+  setPhotoVisibility(photoVisibility: 'friends' | 'everyone') {
+    setState((s) => ({ ...s, profile: { ...s.profile, photoVisibility } }));
+  },
+  addPhotoStrike() {
+    setState((s) => ({ ...s, photoStrikes: [...(s.photoStrikes || []).filter((t) => Date.now() - t < 86_400_000), Date.now()] }));
+  },
+  report(personId: string, reason: ReportReason) {
+    setState((s) => ({ ...s, reports: [...(s.reports || []).filter((r) => r.personId !== personId), { personId, reason, at: Date.now() }] }));
   },
   setAppearance(appearance: 'system' | 'light' | 'dark') {
     setState((s) => ({ ...s, appearance }));
@@ -330,8 +342,22 @@ export const moduleById = (s: AppState, id?: string): Module => s.modules.find((
 
 export const personById = (s: AppState, id: string): Person =>
   id === 'me'
-    ? { id: 'me', name: s.profile.name || 'You', course: s.profile.course, year: s.profile.year, color: '#5B4FB3', friendIds: s.friends }
+    ? { id: 'me', name: s.profile.name || 'You', course: s.profile.course, year: s.profile.year, color: '#5B4FB3', friendIds: s.friends, photo: s.profile.photo?.uri }
     : s.people.find((p) => p.id === id) || { id, name: 'Student', course: '', year: '', color: '#9CA1B8' };
+
+/** The photo to show for someone, or undefined for initials. Photos of people you reported are hidden for you. */
+export const photoOf = (s: AppState, id: string): string | undefined => {
+  if (id === 'me') return s.profile.photo?.uri;
+  if (s.reports?.some((r) => r.personId === id)) return undefined;
+  return s.people.find((p) => p.id === id)?.photo;
+};
+
+const DAY = 86_400_000;
+/** Uploads pause for a day after 3 photos are turned down within 24 hours. */
+export const photoPausedUntil = (s: AppState): number | undefined => {
+  const recent = (s.photoStrikes || []).filter((t) => Date.now() - t < DAY);
+  return recent.length >= 3 ? Math.max(...recent) + DAY : undefined;
+};
 
 export type Relationship = 'me' | 'friends' | 'incoming' | 'sent' | 'none';
 export const relationship = (s: AppState, id: string): Relationship =>

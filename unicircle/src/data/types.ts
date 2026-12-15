@@ -9,6 +9,23 @@ export interface Profile {
   year: string;
   level: StudyLevel;
   onboarded: boolean;
+  photo?: ProfilePhoto;
+  /** Who can see your photo. Everyone else sees your initials. */
+  photoVisibility?: 'friends' | 'everyone';
+}
+
+/** A small square JPEG. 'checked' photos passed the safety check; 'waiting' ones are shown only to you. */
+export interface ProfilePhoto {
+  uri: string;
+  status: 'checked' | 'waiting';
+  at: number;
+}
+
+export type ReportReason = 'photo' | 'hate' | 'sexual' | 'violence' | 'harassment' | 'fake' | 'other';
+export interface Report {
+  personId: ID;
+  reason: ReportReason;
+  at: number;
 }
 
 export interface Module {
@@ -153,6 +170,7 @@ export interface Person {
   status?: string;
   /** Their friends. Friendships are mutual: there are no followers. Used to show friends you share. */
   friendIds?: ID[];
+  photo?: string;
 }
 
 export interface Comment {
@@ -336,4 +354,8 @@ export interface AppState {
   appearance?: 'system' | 'light' | 'dark';
   studyStreak: number;
   lastStudyDay?: string;
+  /** Profiles you reported. Their photo is hidden for you straight away. */
+  reports?: Report[];
+  /** When photos you tried were turned down. Too many in a day pauses uploads. */
+  photoStrikes?: number[];
 }

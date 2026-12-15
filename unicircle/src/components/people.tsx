@@ -1,7 +1,7 @@
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Avatar, Button, Row } from './ui';
-import { actions, mutualFriends, mutualLabel, personById, relationship, useApp } from '@/store';
+import { actions, mutualFriends, mutualLabel, personById, relationship, useApp, photoOf } from '@/store';
 import { colors, space, type } from '@/lib/theme';
 import type { Person } from '@/data/types';
 
@@ -17,7 +17,7 @@ export function MutualFriends({ id, size = 24, center, empty }: { id: string; si
       <View style={{ flexDirection: 'row' }}>
         {mutual.slice(0, 3).map((p, i) => (
           <View key={p.id} style={{ marginLeft: i ? -size * 0.35 : 0, borderRadius: size, borderWidth: 2, borderColor: colors.bg }}>
-            <Avatar name={p.name} color={p.color} size={size} />
+            <Avatar name={p.name} color={p.color} size={size} photo={photoOf(s, p.id)} />
           </View>
         ))}
       </View>
@@ -63,7 +63,7 @@ export function PersonRow({ person: p, right, subtitle }: { person: Person; righ
   return (
     <Pressable onPress={() => openPerson(p.id)} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
       <Row gap={space.md}>
-        <Avatar name={p.name} color={p.color} size={46} />
+        <Avatar name={p.name} color={p.color} size={46} photo={photoOf(s, p.id)} />
         <View style={{ flex: 1 }}>
           <Text style={type.bodyStrong} numberOfLines={1}>
             {p.name}

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar, Button, Card, Empty, FadeIn, IconButton, PressableScale, Row, Screen, Section, Segmented, Tag } from '@/components/ui';
 import { PostCard } from '@/components/post';
-import { actions, mutualFriends, mutualLabel, personById, useApp } from '@/store';
+import { actions, mutualFriends, mutualLabel, personById, useApp, photoOf } from '@/store';
 import { openPerson } from '@/components/people';
 import { colors, radius, space, type } from '@/lib/theme';
 import { timeAgo } from '@/lib/date';
@@ -50,7 +50,7 @@ function Feed() {
               <Card key={id} tone="lavender" style={{ padding: space.md }}>
                 <Row gap={space.md}>
                   <PressableScale onPress={() => openPerson(id)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-                    <Avatar name={p.name} color={p.color} size={40} />
+                    <Avatar name={p.name} color={p.color} size={40} photo={photoOf(s, p.id)} />
                     <View style={{ flex: 1 }}>
                       <Text style={type.bodyStrong}>{p.name}</Text>
                       <Text style={type.caption} numberOfLines={1}>
@@ -80,7 +80,7 @@ function Feed() {
           borderColor: colors.border,
         }}
       >
-        <Avatar name={s.profile.name || 'You'} color={colors.lavenderInk} size={34} />
+        <Avatar name={s.profile.name || 'You'} color={colors.lavenderInk} size={34} photo={s.profile.photo?.uri} />
         <Text style={[type.body, { color: colors.textFaint, flex: 1 }]}>Share something with your circle…</Text>
         <Ionicons name="image-outline" size={20} color={colors.textMuted} />
       </PressableScale>
@@ -105,7 +105,7 @@ function Messages() {
           const p = personById(s, id);
           return (
             <PressableScale key={id} onPress={() => router.push(`/chat/${actions.threadWith(id)}`)} style={{ alignItems: 'center', width: 62 }}>
-              <Avatar name={p.name} color={p.color} size={54} />
+              <Avatar name={p.name} color={p.color} size={54} photo={photoOf(s, p.id)} />
               <Text style={[type.caption, { fontSize: 12, marginTop: 6 }]} numberOfLines={1}>
                 {p.name.split(' ')[0]}
               </Text>
@@ -129,7 +129,7 @@ function Messages() {
                   <Ionicons name="people" size={22} color={colors.lavenderInk} />
                 </View>
               ) : (
-                <Avatar name={title} color={people[0]?.color} size={48} />
+                <Avatar name={title} color={people[0]?.color} size={48} photo={people.length === 1 ? photoOf(s, people[0].id) : undefined} />
               )}
               <View style={{ flex: 1 }}>
                 <Row style={{ justifyContent: 'space-between' }}>

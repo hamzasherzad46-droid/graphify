@@ -9,6 +9,7 @@ import {
   PressableProps,
   ScrollView,
   StyleProp,
+  Image,
   StyleSheet,
   Text,
   TextInput,
@@ -347,7 +348,7 @@ export function Ring({ value, size = 64, label, color = colors.blue, dark }: { v
   );
 }
 
-export function Avatar({ name, color = colors.lavender, size = 40, ring }: { name: string; color?: string; size?: number; ring?: boolean }) {
+export function Avatar({ name, color = colors.lavender, size = 40, ring, photo }: { name: string; color?: string; size?: number; ring?: boolean; photo?: string }) {
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -365,9 +366,14 @@ export function Avatar({ name, color = colors.lavender, size = 40, ring }: { nam
         justifyContent: 'center',
         borderWidth: ring ? 2 : 0,
         borderColor: colors.white,
+        overflow: 'hidden',
       }}
     >
-      <Text style={{ color: colors.white, fontWeight: '800', fontSize: size * 0.36, letterSpacing: 0.3 }}>{initials || '•'}</Text>
+      {photo ? (
+        <Image source={{ uri: photo }} style={{ width: size, height: size }} accessibilityLabel={`${name}'s photo`} />
+      ) : (
+        <Text style={{ color: colors.white, fontWeight: '800', fontSize: size * 0.36, letterSpacing: 0.3 }}>{initials || '•'}</Text>
+      )}
     </View>
   );
 }

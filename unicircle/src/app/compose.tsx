@@ -25,7 +25,7 @@ export default function Compose() {
       <SheetHeader title="New post" onClose={() => router.back()} closeIcon="close" right={<Button label="Post" small variant="accent" disabled={!text.trim()} onPress={post} />} />
       <ScrollView contentContainerStyle={{ padding: space.xl }} keyboardShouldPersistTaps="handled">
         <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
-          <Avatar name={s.profile.name || 'You'} color={colors.lavenderInk} size={42} />
+          <Avatar name={s.profile.name || 'You'} color={colors.lavenderInk} size={42} photo={s.profile.photo?.uri} />
           <TextInput
             value={text}
             onChangeText={setText}

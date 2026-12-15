@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, Chip, Empty, FadeIn, Row, SheetHeader, Tag } from '@/components/ui';
-import { actions, mutualFriends, mutualLabel, personById, useApp } from '@/store';
+import { actions, mutualFriends, mutualLabel, personById, useApp, photoOf } from '@/store';
 import { colors, radius, space, type } from '@/lib/theme';
 import { matchScore, moveInLabel, priceLabel, type Match } from '@/lib/flatmates';
 import type { FlatmateListing } from '@/data/types';
@@ -34,7 +34,7 @@ export default function Flatmates() {
           {me ? (
             <Card onPress={() => router.push('/flatmates/setup')} style={{ padding: space.lg }}>
               <Row gap={space.md}>
-                <Avatar name={s.profile.name || 'You'} color={colors.lavenderInk} size={44} />
+                <Avatar name={s.profile.name || 'You'} color={colors.lavenderInk} size={44} photo={s.profile.photo?.uri} />
                 <View style={{ flex: 1 }}>
                   <Text style={type.bodyStrong}>Your flatmate profile</Text>
                   <Text style={type.caption} numberOfLines={1}>
@@ -92,7 +92,7 @@ function ListingCard({ listing: l, match: m, saved }: { listing: FlatmateListing
   return (
     <Card onPress={() => router.push({ pathname: '/flatmates/[id]', params: { id: l.id } })} style={{ padding: space.xl }}>
       <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
-        <Avatar name={p.name} color={p.color} size={48} />
+        <Avatar name={p.name} color={p.color} size={48} photo={photoOf(s, p.id)} />
         <View style={{ flex: 1 }}>
           <Row gap={6}>
             <Text style={type.subheading} numberOfLines={1}>

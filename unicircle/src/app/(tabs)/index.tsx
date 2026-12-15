@@ -1,11 +1,11 @@
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Avatar, Card, FadeIn, LiveBar, Beacon, Group, IconButton, IconTile, ListItem, ModuleDot, PressableScale, Ring, Row, Screen, Section } from '@/components/ui';
-import { ClassRow, dueTone } from '@/components/items';
+import { Avatar, Card, FadeIn, LiveBar, Beacon, Group, ListItem, ModuleDot, PressableScale, Ring, Row, Screen, Section } from '@/components/ui';
+import { dueTone } from '@/components/items';
+import { dayHours, Timetable } from '@/components/timetable';
 import { dueCards, examReadiness, moduleById, sessionsOn, useApp } from '@/store';
 import { colors, radius, space, type } from '@/lib/theme';
-import { budget, gbp, spentThisWeek } from '@/lib/money';
 import { useNow } from '@/lib/useNow';
 import { daysUntil, DAY_NAMES, fmtDate, greeting, minutesOf, relativeDay, weekday } from '@/lib/date';
 
@@ -20,7 +20,6 @@ export default function Today() {
   const cardsDue = s.decks.reduce((a, d) => a + dueCards(d), 0);
   const exam = [...s.exams].filter((e) => daysUntil(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date))[0];
   const first = s.profile.name.split(' ')[0];
-  const moneyLeft = Math.max(0, budget(s.money).leftWeekly) - spentThisWeek(s.money.spends).reduce((a, x) => a + x.amount, 0);
 
   // Live state for the hero: counts down to the next class, then fills while it's on.
   let nextLabel = '';
@@ -112,11 +111,16 @@ export default function Today() {
       </FadeIn>
 
       {rest.length > 0 && (
-        <Section title="Later today" action="Timetable" onAction={() => router.push('/plan')}>
-          <View style={{ paddingHorizontal: space.xl, gap: space.md }}>
-            {rest.map((c) => (
-              <ClassRow key={c.id} s={c} now={now} />
-            ))}
+        <Section title="Today’s classes" action="Full week" onAction={() => router.push('/plan')}>
+          <View style={{ paddingHorizontal: space.md }}>
+            <Timetable
+              rows={[{ key: 'today', today: true, classes: today }]}
+              showLabels={false}
+              now={now}
+              hours={dayHours(today)}
+              focus={minutesOf((today.find((c) => minutesOf(c.start) > mins) ?? next ?? today[today.length - 1]).start)}
+              focusKey="today"
+            />
           </View>
         </Section>
       )}
@@ -158,20 +162,6 @@ export default function Today() {
         </Section>
       )}
 
-      <Section title="Quick actions">
-        <Group>
-          <ListItem title="Ask UniCircle AI" subtitle="Answers from your own lectures" left={<IconTile icon="sparkles" />} onPress={() => router.push('/ask')} />
-          <ListItem title="Review flashcards" subtitle={`${cardsDue} due today`} left={<IconTile icon="layers" color={colors.blue} bg={colors.blueSoft} />} onPress={() => router.push('/study')} />
-          <ListItem
-            title="Money"
-            subtitle={s.money.lines.length ? (moneyLeft >= 0 ? `${gbp(moneyLeft)} left for going out this week` : `${gbp(-moneyLeft)} over this week`) : 'Work out what you can spend'}
-            left={<IconTile icon="wallet" color={colors.blue} bg={colors.blueSoft} />}
-            onPress={() => router.push('/money')}
-          />
-          <ListItem title="Find flatmates" subtitle="Rooms and housemates matched to you" left={<IconTile icon="home" color={colors.warning} bg={colors.warningSoft} />} onPress={() => router.push('/flatmates')} />
-          <ListItem title="What’s on campus" subtitle="Events, study spaces and societies" left={<IconTile icon="compass" color={colors.success} bg={colors.successSoft} />} onPress={() => router.push('/campus')} />
-        </Group>
-      </Section>
     </Screen>
   );
 }

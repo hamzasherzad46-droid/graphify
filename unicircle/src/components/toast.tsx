@@ -58,8 +58,8 @@ export function ToastHost() {
             ...(shadow as object),
           }}
         >
-          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="checkmark" size={20} color={colors.white} />
+          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.icon ? 'rgba(255,255,255,0.14)' : colors.success, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={(t.icon ?? 'checkmark') as never} size={t.icon ? 17 : 20} color={colors.white} />
           </View>
           <Pressable style={{ flex: 1 }} onPress={hideToast}>
             <Text style={{ color: colors.white, fontSize: 16, fontWeight: '700' }}>{t.title}</Text>

@@ -3,12 +3,14 @@ import { Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Chip, Empty, FadeIn, Group, IconButton, ListItem, PressableScale, Row, Screen, Segmented, Tag } from '@/components/ui';
-import { AssignmentCard, ClassRow } from '@/components/items';
-import { sessionsOn, useApp } from '@/store';
+import { AssignmentCard } from '@/components/items';
+import { Timetable, TimetableRow, weekHours } from '@/components/timetable';
+import { moduleById, sessionsOn, useApp } from '@/store';
 import { useNow } from '@/lib/useNow';
 import { useJustAdded } from '@/lib/toast';
-import { colors, radius, space, type } from '@/lib/theme';
-import { addDays, DAY_NAMES, DAY_SHORT, daysUntil, fmtTime, isSameDay, startOfWeek, weekday } from '@/lib/date';
+import { colors, space, type } from '@/lib/theme';
+import { addDays, DAY_NAMES, DAY_SHORT, daysUntil, fmtTime, isSameDay, minutesOf, startOfWeek, weekday } from '@/lib/date';
+import type { ClassSession } from '@/data/types';
 
 type Tab = 'Timetable' | 'Coursework';
 
@@ -31,83 +33,136 @@ export default function Plan() {
   );
 }
 
-/** The timetable: pick a day, see that day's classes. Classes repeat every week, so there's no week to page through. */
+/**
+ * The timetable, laid out like a printed one: the week down the side, the day's hours across.
+ * Classes repeat every week, so there's no week to page through.
+ */
 function Week() {
   const s = useApp();
   const now = useNow();
   const monday = startOfWeek(now);
   const todayIdx = weekday(now);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
   // Weekdays always; Saturday and Sunday only if something is on.
-  const days = [0, 1, 2, 3, 4, 5, 6].filter((i) => i < 5 || sessionsOn(s, addDays(monday, i)).length > 0);
-  const [day, setDay] = useState(days.includes(todayIdx) ? todayIdx : 0);
-  // After adding a class, show its day and point it out for a few seconds.
+  const rows: TimetableRow[] = [0, 1, 2, 3, 4, 5, 6]
+    .map((i) => ({ key: String(i), label: DAY_SHORT[i], today: i === todayIdx, highlight: i === todayIdx, classes: sessionsOn(s, addDays(monday, i)) }))
+    .filter((r, i) => i < 5 || r.classes.length > 0);
+
+  // The next class: the one on now, or the next to start, looking ahead up to a week.
+  let next: { c: ClassSession; inDays: number } | undefined;
+  for (let k = 0; k < 7 && !next; k++) {
+    const c = sessionsOn(s, addDays(now, k)).find((x) => k > 0 || minutesOf(x.end) > nowMin);
+    if (c) next = { c, inDays: k };
+  }
+  const nextLive = next && next.inDays === 0 && minutesOf(next.c.start) <= nowMin;
+  const nextWhen = !next
+    ? ''
+    : nextLive
+      ? `Until ${next.c.end}`
+      : `${next.inDays === 0 ? 'Today' : next.inDays === 1 ? 'Tomorrow' : DAY_NAMES[weekday(addDays(now, next.inDays))]} at ${next.c.start}`;
+
+  // After adding a class, scroll to it and point it out for a few seconds.
   const added = useJustAdded();
   const [flash, setFlash] = useState<string | null>(null);
   useEffect(() => {
     const c = added && Date.now() - added.at < 10000 ? s.sessions.find((x) => x.id === added.id) : undefined;
     if (!c) return;
-    if (c.day !== undefined) setDay(c.day);
     setFlash(c.id);
     const t = setTimeout(() => setFlash(null), 4000);
     return () => clearTimeout(t);
   }, [added?.at]);
-  const date = addDays(monday, day);
-  const isToday = day === todayIdx;
-  const classes = sessionsOn(s, date);
+  const flashed = flash ? s.sessions.find((x) => x.id === flash) : undefined;
+  const focus = flashed ? minutesOf(flashed.start) : next ? minutesOf(next.c.start) : nowMin;
+
+  // Exams and deadlines still to come this week.
+  const weekEnd = addDays(monday, 7);
+  const inWeek = (iso: string) => new Date(iso) >= now && new Date(iso) < weekEnd;
   const also = [
-    ...s.exams.filter((e) => isSameDay(new Date(e.date), date)).map((e) => ({ id: e.id, icon: 'school-outline' as const, text: `Exam: ${e.title}`, time: fmtTime(e.date), go: `/exam/${e.id}` })),
-    ...s.assignments
-      .filter((a) => !a.submitted && isSameDay(new Date(a.due), date))
-      .map((a) => ({ id: a.id, icon: 'flag-outline' as const, text: `Due: ${a.title}`, time: fmtTime(a.due), go: `/assignment/${a.id}` })),
-  ];
+    ...s.exams.filter((e) => inWeek(e.date)).map((e) => ({ id: e.id, at: e.date, kind: 'Exam', title: e.title, moduleId: e.moduleId, go: `/exam/${e.id}` })),
+    ...s.assignments.filter((a) => !a.submitted && inWeek(a.due)).map((a) => ({ id: a.id, at: a.due, kind: 'Due', title: a.title, moduleId: a.moduleId, go: `/assignment/${a.id}` })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+
+  if (!s.sessions.length) {
+    return (
+      <FadeIn>
+        <View style={{ paddingHorizontal: space.xl, marginTop: space.xl }}>
+          <Empty
+            icon="calendar-outline"
+            title="No classes yet"
+            body="Add your classes, or sync your university timetable, and your week will appear here."
+            action="Add a class"
+            onAction={() => router.push({ pathname: '/add', params: { type: 'class' } })}
+          />
+        </View>
+        <SyncLink />
+      </FadeIn>
+    );
+  }
 
   return (
     <FadeIn>
-      <Row gap={space.sm} style={{ paddingHorizontal: space.xl, marginTop: space.xl }}>
-        {days.map((i) => {
-          const active = i === day;
-          return (
-            <PressableScale
-              key={i}
-              onPress={() => setDay(i)}
-              accessibilityLabel={DAY_NAMES[i]}
-              style={{ flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: radius.pill, backgroundColor: active ? colors.navy : 'transparent' }}
-            >
-              <Text style={{ fontSize: 14, fontWeight: '700', color: active ? colors.white : i === todayIdx ? colors.blue : colors.textMuted }}>{DAY_SHORT[i]}</Text>
-            </PressableScale>
-          );
-        })}
-      </Row>
+      {next && (
+        <PressableScale
+          onPress={() => router.push(`/class/${next.c.id}`)}
+          haptic={false}
+          scaleTo={0.99}
+          accessibilityLabel={`Next class: ${next.c.title}, ${nextWhen}`}
+          style={{ marginHorizontal: space.xl, marginTop: space.lg, flexDirection: 'row', alignItems: 'stretch', gap: 14 }}
+        >
+          <View style={{ width: 3, borderRadius: 2, backgroundColor: moduleById(s, next.c.moduleId).color }} />
+          <View style={{ flex: 1 }}>
+            <Text style={[type.micro, { color: nextLive ? colors.danger : colors.textFaint }]}>{nextLive ? 'On now' : 'Next class'}</Text>
+            <Text style={[type.bodyStrong, { marginTop: 4 }]} numberOfLines={1}>
+              {next.c.title}
+            </Text>
+            <Text style={[type.caption, { marginTop: 1 }]} numberOfLines={1}>
+              {nextWhen} · {next.c.room}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={17} color={colors.textFaint} style={{ alignSelf: 'center' }} />
+        </PressableScale>
+      )}
 
-      <Text style={[type.heading, { marginHorizontal: space.xl, marginTop: space.xl, marginBottom: space.md }]}>
-        {isToday ? 'Today' : DAY_NAMES[day]}
-        <Text style={[type.caption, { fontSize: 14 }]}>{`  ${classes.length ? `${classes.length} ${classes.length === 1 ? 'class' : 'classes'}` : ''}`}</Text>
-      </Text>
-      <View style={{ paddingHorizontal: space.xl, gap: space.sm }}>
-        {classes.map((c) => (
-          <ClassRow key={c.id} s={c} now={isToday ? now : undefined} added={flash === c.id} />
-        ))}
-        {!classes.length && <Text style={[type.body, { color: colors.textMuted, paddingVertical: space.lg }]}>No classes.</Text>}
+      <View style={{ paddingHorizontal: space.md, marginTop: space.lg }}>
+        <Timetable rows={rows} now={now} hours={weekHours(rows.flatMap((r) => r.classes))} focus={focus} focusKey={flash ? `added-${flash}` : 'week'} flash={flash} />
       </View>
 
       {also.length > 0 && (
         <>
-          <Text style={[type.micro, { marginHorizontal: space.xl, marginTop: space.xl, marginBottom: space.sm }]}>Also {isToday ? 'today' : `on ${DAY_NAMES[day]}`}</Text>
+          <Text style={[type.micro, { marginHorizontal: space.xl, marginTop: space.xxl, marginBottom: space.md }]}>Also this week</Text>
           <Group>
-            {also.map((x) => (
-              <ListItem key={x.id} title={x.text} subtitle={x.time} left={<Ionicons name={x.icon} size={18} color={colors.danger} />} onPress={() => router.push(x.go as never)} />
-            ))}
+            {also.map((x) => {
+              const d = new Date(x.at);
+              return (
+                <ListItem
+                  key={x.id}
+                  eyebrow={`${x.kind} ${isSameDay(d, now) ? 'today' : DAY_NAMES[weekday(d)]} at ${fmtTime(x.at)}`}
+                  eyebrowColor={x.kind === 'Exam' ? colors.lavenderInk : colors.danger}
+                  title={x.title}
+                  subtitle={moduleById(s, x.moduleId).name}
+                  left={<Ionicons name={x.kind === 'Exam' ? 'school-outline' : 'flag-outline'} size={19} color={x.kind === 'Exam' ? colors.lavenderInk : colors.danger} />}
+                  onPress={() => router.push(x.go as never)}
+                />
+              );
+            })}
           </Group>
         </>
       )}
 
-      <PressableScale onPress={() => router.push({ pathname: '/add', params: { type: 'calendar' } })} style={{ alignSelf: 'center', marginTop: space.xxl, padding: space.sm }}>
-        <Row gap={6}>
-          <Ionicons name="sync-outline" size={14} color={colors.blue} />
-          <Text style={[type.caption, { color: colors.blue, fontWeight: '600' }]}>{s.calendarUrl ? 'Re-sync university timetable' : 'Sync from your university timetable'}</Text>
-        </Row>
-      </PressableScale>
+      <SyncLink />
     </FadeIn>
+  );
+}
+
+function SyncLink() {
+  const s = useApp();
+  return (
+    <PressableScale onPress={() => router.push({ pathname: '/add', params: { type: 'calendar' } })} style={{ alignSelf: 'center', marginTop: space.xxl, padding: space.sm }}>
+      <Row gap={6}>
+        <Ionicons name="sync-outline" size={15} color={colors.blue} />
+        <Text style={[type.caption, { color: colors.blue, fontWeight: '600' }]}>{s.calendarUrl ? 'Re-sync university timetable' : 'Sync from your university timetable'}</Text>
+      </Row>
+    </PressableScale>
   );
 }
 

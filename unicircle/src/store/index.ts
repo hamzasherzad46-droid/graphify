@@ -147,6 +147,10 @@ export const actions = {
   removeSession(id: string) {
     patch('sessions', (l) => l.filter((x) => x.id !== id));
   },
+  /** Put back a class that was just deleted (Undo). */
+  restoreSession(s: ClassSession) {
+    patch('sessions', (l) => (l.some((x) => x.id === s.id) ? l : [...l, s]));
+  },
   importCalendar(url: string, sessions: ClassSession[]) {
     setState((s) => ({ ...s, calendarUrl: url, sessions: [...s.sessions.filter((x) => x.source !== 'calendar'), ...sessions] }));
   },

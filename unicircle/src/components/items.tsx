@@ -1,63 +1,11 @@
-import { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, ModuleDot, ProgressBar, Row, Tag } from './ui';
 import { assignmentProgress, moduleById, useApp } from '@/store';
 import { colors, radius, space, type } from '@/lib/theme';
-import { daysUntil, fmtDate, minutesOf, relativeDay } from '@/lib/date';
-import type { Assignment, ClassSession } from '@/data/types';
-
-/** One class: the time, what it is, and where. Nothing else. */
-export function ClassRow({ s, now, added }: { s: ClassSession; now?: Date; added?: boolean }) {
-  const state = useApp();
-  const m = moduleById(state, s.moduleId);
-  const mins = now ? now.getHours() * 60 + now.getMinutes() : -1;
-  const live = mins >= minutesOf(s.start) && mins < minutesOf(s.end);
-  const past = mins >= minutesOf(s.end);
-  // The green "Added" glow fades in and out rather than snapping.
-  const glow = useRef(new Animated.Value(added ? 1 : 0)).current;
-  useEffect(() => {
-    Animated.timing(glow, { toValue: added ? 1 : 0, duration: added ? 320 : 700, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start();
-  }, [added, glow]);
-  return (
-    <Animated.View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space.lg,
-        paddingVertical: space.lg,
-        paddingHorizontal: space.lg,
-        borderRadius: radius.lg,
-        borderWidth: 1.5,
-        borderColor: glow.interpolate({ inputRange: [0, 1], outputRange: [live ? colors.blue : colors.border, colors.success] }),
-        backgroundColor: colors.surface,
-        overflow: 'hidden',
-        opacity: past ? glow.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) : 1,
-      }}
-    >
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.successSoft, opacity: glow }]} />
-      <View style={{ width: 50 }}>
-        <Text style={[type.bodyStrong, { fontSize: 15 }]}>{s.start}</Text>
-        <Text style={type.caption}>{s.end}</Text>
-      </View>
-      <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: m.color }} />
-      <View style={{ flex: 1 }}>
-        <Text style={type.bodyStrong} numberOfLines={1}>
-          {s.title}
-        </Text>
-        <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={1}>
-          {s.room}
-        </Text>
-      </View>
-      {added ? (
-        <Animated.Text style={[type.caption, { color: colors.success, fontWeight: '700', opacity: glow }]}>Added</Animated.Text>
-      ) : live ? (
-        <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>Now</Text>
-      ) : null}
-    </Animated.View>
-  );
-}
+import { daysUntil, fmtDate, relativeDay } from '@/lib/date';
+import type { Assignment } from '@/data/types';
 
 export function dueTone(iso: string) {
   const d = daysUntil(iso);

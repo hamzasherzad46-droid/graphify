@@ -9,6 +9,8 @@ export interface Toast {
   id: number;
   title: string;
   body?: string;
+  /** Icon for anything that isn't a success, e.g. 'trash-outline' for a deletion. */
+  icon?: string;
   action?: { label: string; onPress: () => void };
 }
 

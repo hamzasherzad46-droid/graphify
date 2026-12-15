@@ -1,9 +1,10 @@
-import { Alert, Platform, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar, Button, PressableScale, Row } from './ui';
 import { actions, getState, mutualFriends, mutualLabel, personById, relationship, useApp, photoOf } from '@/store';
 import { showToast } from '@/lib/toast';
+import { confirm } from '@/lib/confirm';
 import { colors, space, type } from '@/lib/theme';
 import type { Person } from '@/data/types';
 
@@ -28,12 +29,6 @@ export function MutualFriends({ id, size = 24, center, empty }: { id: string; si
       </Text>
     </Row>
   );
-}
-
-function confirm(title: string, body: string, action: string, go: () => void) {
-  if (Platform.OS === 'web') {
-    if (window.confirm(`${title}\n\n${body}`)) go();
-  } else Alert.alert(title, body, [{ text: 'Cancel', style: 'cancel' }, { text: action, style: 'destructive', onPress: go }]);
 }
 
 /** One button for every state of a mutual friendship. */

@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, Input, Row, Segmented, SheetHeader } from '@/components/ui';
 import { actions, useApp } from '@/store';
+import { showToast } from '@/lib/toast';
 import { colors, space, type } from '@/lib/theme';
 import { AREAS, FLATMATE_TAGS, TIDINESS } from '@/lib/flatmates';
 import type { Guests, Lifestyle, Sleep, Vibe } from '@/data/types';
@@ -67,6 +68,7 @@ export default function FlatmateSetup() {
       bio: bio.trim(),
       visible,
     });
+    showToast({ title: 'Flatmate profile saved', body: visible ? 'Students looking in your areas can now find you.' : 'It’s hidden. Turn it on when you’re ready.' });
     close();
   };
 

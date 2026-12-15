@@ -1,7 +1,8 @@
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Avatar, Button, Row } from './ui';
-import { actions, mutualFriends, mutualLabel, personById, relationship, useApp, photoOf } from '@/store';
+import { actions, getState, mutualFriends, mutualLabel, personById, relationship, useApp, photoOf } from '@/store';
+import { showToast } from '@/lib/toast';
 import { colors, space, type } from '@/lib/theme';
 import type { Person } from '@/data/types';
 
@@ -35,6 +36,15 @@ function confirm(title: string, body: string, action: string, go: () => void) {
 }
 
 /** One button for every state of a mutual friendship. */
+/** Send a request, or accept theirs, and say what happened. */
+export function befriend(id: string) {
+  const st = getState();
+  const name = personById(st, id).name.split(' ')[0];
+  const accepting = st.friendRequests.includes(id);
+  actions.requestFriend(id);
+  showToast(accepting ? { title: `You’re friends with ${name}`, body: 'You can message each other now.' } : { title: 'Request sent', body: `You’ll be friends once ${name} accepts.` });
+}
+
 export function FriendButton({ id, small, style }: { id: string; small?: boolean; style?: object }) {
   const s = useApp();
   const rel = relationship(s, id);
@@ -52,8 +62,8 @@ export function FriendButton({ id, small, style }: { id: string; small?: boolean
       />
     );
   if (rel === 'sent') return <Button label="Requested" icon="time-outline" small={small} variant="ghost" style={style} onPress={() => actions.cancelRequest(id)} />;
-  if (rel === 'incoming') return <Button label="Accept" icon="checkmark" small={small} style={style} onPress={() => actions.acceptFriend(id)} />;
-  return <Button label="Add friend" icon="person-add-outline" small={small} style={style} onPress={() => actions.requestFriend(id)} />;
+  if (rel === 'incoming') return <Button label="Accept" icon="checkmark" small={small} style={style} onPress={() => befriend(id)} />;
+  return <Button label="Add friend" icon="person-add-outline" small={small} style={style} onPress={() => befriend(id)} />;
 }
 
 /** A person in a list: tap to open their profile. Subtitle prefers friends you share over course. */

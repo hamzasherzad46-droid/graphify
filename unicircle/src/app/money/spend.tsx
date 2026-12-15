@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, Input, Row, SheetHeader } from '@/components/ui';
 import { actions, useApp } from '@/store';
+import { showToast } from '@/lib/toast';
 import { colors, space, type } from '@/lib/theme';
 import { budget, gbp, SPEND_CATEGORIES, SPEND_ICON, spentThisWeek } from '@/lib/money';
 import type { SpendCategory } from '@/data/types';
@@ -26,6 +27,7 @@ export default function LogSpend() {
   const save = () => {
     if (!value) return;
     actions.logSpend({ amount: value, category, note: note.trim() || undefined });
+    showToast({ title: `${gbp(value)} logged`, body: after >= 0 ? `${gbp(after)} left for going out this week` : `${gbp(-after)} over this week. Next week starts fresh on Monday.` });
     close();
   };
 

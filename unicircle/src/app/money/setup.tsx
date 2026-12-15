@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Row, SheetHeader } from '@/components/ui';
 import { MoneyInput } from '@/components/money';
 import { actions, useApp } from '@/store';
+import { showToast } from '@/lib/toast';
 import { colors, space, type } from '@/lib/theme';
 import { budget, COST_PRESETS, FREQ_LABEL, gbp, INCOME_PRESETS } from '@/lib/money';
 import { uid } from '@/lib/id';
@@ -46,6 +47,7 @@ export default function MoneySetup() {
   const done = () => {
     lines.forEach((l) => actions.setMoneyLine(l));
     actions.setSaving(Number(save) || 0);
+    showToast({ title: 'Budget saved', body: b.leftWeekly >= 0 ? `${gbp(b.leftWeekly)} a week for eating and going out` : `You’re ${gbp(-b.leftWeekly)} a week short. Your Money tab shows where it goes.` });
     router.canGoBack() ? router.back() : router.replace('/money');
   };
 

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Empty, FadeIn, Row, SheetHeader } from '@/components/ui';
 import { PostCard } from '@/components/post';
 import { actions, useApp } from '@/store';
+import { showToast } from '@/lib/toast';
 import { colors, space, type } from '@/lib/theme';
 
 export default function CommunityScreen() {
@@ -32,7 +33,10 @@ export default function CommunityScreen() {
                 icon={c.joined ? 'checkmark' : 'add'}
                 small
                 variant={c.joined ? 'secondary' : 'accent'}
-                onPress={() => actions.toggleCommunity(c.id)}
+                onPress={() => {
+                  if (!c.joined) showToast({ title: `Joined ${c.name}`, body: 'Its posts now show in your feed.' });
+                  actions.toggleCommunity(c.id);
+                }}
               />
               {c.joined && (
                 <Button

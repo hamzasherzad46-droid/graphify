@@ -1,16 +1,17 @@
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Avatar, Card, FadeIn, Group, IconButton, IconTile, ListItem, ModuleDot, PressableScale, Ring, Row, Screen, Section } from '@/components/ui';
+import { Avatar, Card, FadeIn, LiveBar, Beacon, Group, IconButton, IconTile, ListItem, ModuleDot, PressableScale, Ring, Row, Screen, Section } from '@/components/ui';
 import { ClassRow, dueTone } from '@/components/items';
 import { dueCards, examReadiness, moduleById, sessionsOn, useApp } from '@/store';
 import { colors, radius, space, type } from '@/lib/theme';
 import { budget, gbp, spentThisWeek } from '@/lib/money';
+import { useNow } from '@/lib/useNow';
 import { daysUntil, DAY_NAMES, fmtDate, greeting, minutesOf, relativeDay, weekday } from '@/lib/date';
 
 export default function Today() {
   const s = useApp();
-  const now = new Date();
+  const now = useNow();
   const mins = now.getHours() * 60 + now.getMinutes();
   const today = sessionsOn(s, now);
   const next = today.find((c) => minutesOf(c.end) > mins);
@@ -21,10 +22,23 @@ export default function Today() {
   const first = s.profile.name.split(' ')[0];
   const moneyLeft = Math.max(0, budget(s.money).leftWeekly) - spentThisWeek(s.money.spends).reduce((a, x) => a + x.amount, 0);
 
+  // Live state for the hero: counts down to the next class, then fills while it's on.
   let nextLabel = '';
+  let live = false;
+  let progress = 0;
   if (next) {
     const startsIn = minutesOf(next.start) - mins;
-    nextLabel = startsIn <= 0 ? 'Happening now' : startsIn < 60 ? `Starts in ${startsIn} min` : `Next · ${next.start}`;
+    const length = minutesOf(next.end) - minutesOf(next.start);
+    live = startsIn <= 0;
+    progress = live ? (mins - minutesOf(next.start)) / Math.max(1, length) : 0;
+    const left = minutesOf(next.end) - mins;
+    nextLabel = live
+      ? `On now · ${left} min left`
+      : startsIn < 60
+        ? `Starts in ${startsIn} min`
+        : startsIn < 180
+          ? `In ${Math.floor(startsIn / 60)} h${startsIn % 60 ? ` ${startsIn % 60} min` : ''}`
+          : `Next · ${next.start}`;
   }
 
   return (
@@ -43,8 +57,8 @@ export default function Today() {
           <Card tone="navy" style={{ padding: space.xl }}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Row gap={8}>
-                <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.blue }} />
-                <Text style={{ color: colors.lavender, fontWeight: '600', fontSize: 13 }}>{nextLabel}</Text>
+                {live ? <Beacon color="#5BE3A1" size={7} /> : <Beacon color={colors.blue} size={7} />}
+                <Text style={{ color: live ? '#8EF0C0' : colors.lavender, fontWeight: '600', fontSize: 13 }}>{nextLabel}</Text>
               </Row>
               <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13 }}>
                 {next.start} – {next.end}
@@ -54,7 +68,9 @@ export default function Today() {
             <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, marginTop: 6 }}>
               {moduleById(s, next.moduleId).name} · {next.kind}
             </Text>
-            <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.08)', marginVertical: space.lg }} />
+            <View style={{ marginVertical: space.lg }}>
+              {live ? <LiveBar value={progress} color="#5BE3A1" /> : <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />}
+            </View>
             <Row style={{ justifyContent: 'space-between' }}>
               <Row gap={8} style={{ flex: 1 }}>
                 <Ionicons name="location-outline" size={16} color={colors.lavender} />

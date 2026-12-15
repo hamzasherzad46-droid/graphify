@@ -217,6 +217,7 @@ export default function Add() {
       const g = await ai.assignment(a, s.modules.find((m) => m.id === moduleId)?.name || '');
       actions.updateAssignment(id, (x) => ({ ...x, milestones: g.plan.map((p) => ({ id: uid('ms'), title: p.title, due: p.due, done: false })) }));
       setBusy(false);
+      showToast({ title: 'Coursework added', body: 'Your step-by-step plan is ready.' });
       return router.replace(`/assignment/${id}`);
     }
     if (kind === 'exam') {
@@ -238,6 +239,7 @@ export default function Add() {
       const tasks = await ai.revisionPlan({ ...exam, id: 'tmp' });
       const id = actions.addExam({ ...exam, plan: tasks.map((t) => ({ ...t, id: uid('rt') })) });
       setBusy(false);
+      showToast({ title: 'Exam added', body: 'Your revision plan is ready.' });
       return router.replace(`/exam/${id}`);
     }
     if (kind === 'lecture') {
@@ -252,6 +254,7 @@ export default function Add() {
       }
       const id = actions.addLecture({ moduleId, title: lectureTitle, date: new Date().toISOString(), durationSec: 0, transcript: notes.trim(), summary });
       setBusy(false);
+      showToast({ title: 'Lecture saved', body: 'Your summary and key points are ready.' });
       return router.replace(`/lecture/${id}`);
     }
     if (kind === 'calendar') {

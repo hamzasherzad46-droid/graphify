@@ -6,6 +6,7 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, Input, PressableScale, Pulse, Row, SheetHeader } from '@/components/ui';
 import { actions, useApp } from '@/store';
+import { showToast } from '@/lib/toast';
 import { ai } from '@/ai';
 import { colors, space, type } from '@/lib/theme';
 import { fmtDuration } from '@/lib/date';
@@ -149,6 +150,7 @@ export default function Record() {
     const lectureTitle = title.trim() || `${m?.name || 'Lecture'} — ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
     const summary = text ? await ai.summarise(text, lectureTitle) : undefined;
     const id = actions.addLecture({ moduleId, title: lectureTitle, date: new Date().toISOString(), durationSec: elapsed, audioUri: uri || undefined, transcript: text, summary });
+    showToast({ title: 'Lecture saved', body: summary ? 'Your summary and key points are ready.' : 'Add notes any time to get a summary.' });
     router.replace(`/lecture/${id}`);
   };
 

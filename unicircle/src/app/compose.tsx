@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } fro
 import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Button, Chip, Row, SheetHeader } from '@/components/ui';
 import { actions, useApp } from '@/store';
+import { showToast } from '@/lib/toast';
 import { colors, space, type } from '@/lib/theme';
 
 const TAGS = ['Question', 'Study group', 'Tip', 'Resource', 'Event', 'Lost & found'];
@@ -17,6 +18,7 @@ export default function Compose() {
 
   const post = () => {
     actions.addPost(text.trim(), audience === 'friends' ? undefined : audience, tag);
+    showToast({ title: 'Posted', body: audience === 'friends' ? 'Your friends can see it now.' : `Shared in ${s.communities.find((c) => c.id === audience)?.name || 'the community'}.` });
     router.back();
   };
 

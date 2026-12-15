@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Avatar, Button, Card, Empty, FadeIn, IconButton, PressableScale, Row, Screen, Section, Segmented, Tag } from '@/components/ui';
 import { PostCard } from '@/components/post';
 import { actions, mutualFriends, mutualLabel, personById, useApp, photoOf } from '@/store';
-import { openPerson } from '@/components/people';
+import { openPerson, befriend } from '@/components/people';
 import { colors, radius, space, type } from '@/lib/theme';
 import { timeAgo } from '@/lib/date';
 
@@ -59,7 +59,7 @@ function Feed() {
                     </View>
                   </PressableScale>
                   <IconButton icon="close" size={34} label="Decline" onPress={() => actions.declineFriend(id)} />
-                  <IconButton icon="checkmark" size={34} tone="navy" label="Accept" onPress={() => actions.acceptFriend(id)} />
+                  <IconButton icon="checkmark" size={34} tone="navy" label="Accept" onPress={() => befriend(id)} />
                 </Row>
               </Card>
             );

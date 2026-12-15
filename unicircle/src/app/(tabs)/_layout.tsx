@@ -1,4 +1,5 @@
-import { Platform, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Platform, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/tabs';
 import { Ionicons } from '@expo/vector-icons';
@@ -58,14 +59,36 @@ export default function TabsLayout() {
             title: t.title,
             tabBarBadge: t.name === 'circle' && unread ? unread : undefined,
             tabBarBadgeStyle: { backgroundColor: colors.blue, fontSize: 10, fontWeight: '800' },
-            tabBarIcon: ({ focused, color }) => (
-              <View style={{ alignItems: 'center' }}>
-                <Ionicons name={focused ? t.iconActive : t.icon} size={22} color={focused ? colors.ink : (color as string)} />
-              </View>
-            ),
+            tabBarIcon: ({ focused, color }) => <TabIcon focused={focused} icon={focused ? t.iconActive : t.icon} color={focused ? colors.ink : (color as string)} />,
           }}
         />
       ))}
     </Tabs>
+  );
+}
+
+/** A soft pill grows behind the tab you're on, and the icon gives a small lift. */
+function TabIcon({ focused, icon, color }: { focused: boolean; icon: IconName; color: string }) {
+  const v = useRef(new Animated.Value(focused ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.spring(v, { toValue: focused ? 1 : 0, useNativeDriver: Platform.OS !== 'web', speed: 16, bounciness: 9 }).start();
+  }, [focused, v]);
+  return (
+    <View style={{ width: 52, height: 30, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View
+        style={{
+          position: 'absolute',
+          width: 52,
+          height: 30,
+          borderRadius: 15,
+          backgroundColor: colors.lavenderSoft,
+          opacity: v,
+          transform: [{ scaleX: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }],
+        }}
+      />
+      <Animated.View style={{ transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }}>
+        <Ionicons name={icon} size={21} color={color} />
+      </Animated.View>
+    </View>
   );
 }

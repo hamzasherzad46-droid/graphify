@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, FadeIn, Group, IconButton, IconTile, ListItem, ProgressBar, Row, Screen, Section, Segmented } from '@/components/ui';
+import { Button, Card, FadeIn, Group, IconButton, IconTile, ListItem, ProgressBar, Row, Screen, Section, Segmented, CountUp } from '@/components/ui';
 import { actions, useApp } from '@/store';
 import { colors, radius, space, type } from '@/lib/theme';
 import { budget, FREQ_LABEL, gbp, inPeriod, monthly, nextInstalment, SPEND_ICON, spentThisWeek, type Period } from '@/lib/money';
@@ -72,7 +72,7 @@ export default function MoneyTab() {
           ) : (
             <>
               <Text style={{ color: colors.lavender, fontWeight: '600', fontSize: 13 }}>Left for eating and going out this week</Text>
-              <Text style={{ color: colors.white, fontSize: 40, fontWeight: '700', letterSpacing: -1.2, marginTop: space.md }}>{gbp(Math.max(0, remaining))}</Text>
+              <CountUp value={Math.max(0, remaining)} format={gbp} style={{ color: colors.white, fontSize: 40, fontWeight: '700', letterSpacing: -1.2, marginTop: space.md }} />
               <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, marginTop: 4 }}>
                 {remaining < 0 ? `${gbp(-remaining)} over this week` : `of ${gbp(allowance)} · resets Monday`}
               </Text>

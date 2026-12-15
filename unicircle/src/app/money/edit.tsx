@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, Input, Row, Segmented, SheetHeader } from '@/components/ui';
 import { MoneyInput } from '@/components/money';
 import { actions, useApp } from '@/store';
+import { showToast } from '@/lib/toast';
 import { colors, space, type } from '@/lib/theme';
 import { COST_PRESETS, FREQS, gbp, INCOME_PRESETS, monthly } from '@/lib/money';
 import { uid } from '@/lib/id';
@@ -68,6 +69,7 @@ export default function MoneyEdit() {
   const save = () => {
     if (!valid) return;
     actions.setMoneyLine({ id: existing?.id ?? uid('ml'), kind, label: label.trim(), icon, amount: value, freq });
+    showToast({ title: existing ? 'Updated' : kind === 'income' ? 'Money added' : 'Cost added', body: `${label.trim()} · ${gbp(value)} a ${freq}` });
     close();
   };
 

@@ -14,6 +14,7 @@ import {
   Text,
   TextInput,
   TextInputProps,
+  TextStyle,
   View,
   ViewStyle,
 } from 'react-native';
@@ -100,6 +101,66 @@ export function FadeIn({ delay = 0, children, style }: { delay?: number; childre
   return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }]}>{children}</Animated.View>;
 }
 
+/** A small dot with a soft ring breathing out of it: "this is live". */
+export function Beacon({ color = colors.blue, size = 8 }: { color?: string; size?: number }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1800, easing: Easing.out(Easing.quad), useNativeDriver: useNative }));
+    loop.start();
+    return () => loop.stop();
+  }, [v]);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View
+        style={{
+          position: 'absolute',
+          width: size,
+          height: size,
+          borderRadius: size,
+          backgroundColor: color,
+          opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] }),
+          transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 2.8] }) }],
+        }}
+      />
+      <View style={{ width: size, height: size, borderRadius: size, backgroundColor: color }} />
+    </View>
+  );
+}
+
+/** A number that counts up to its value, so totals feel worked out rather than printed. */
+export function CountUp({ value, format, style }: { value: number; format: (n: number) => string; style?: StyleProp<TextStyle> }) {
+  const [shown, setShown] = useState(0);
+  const from = useRef(0);
+  useEffect(() => {
+    const start = from.current;
+    const t0 = Date.now();
+    let raf = 0;
+    const step = () => {
+      const p = Math.min(1, (Date.now() - t0) / 700);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setShown(start + (value - start) * eased);
+      if (p < 1) raf = requestAnimationFrame(step);
+      else from.current = value;
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <Text style={style}>{format(Math.round(shown))}</Text>;
+}
+
+/** Gentle progress that eases to its new value. */
+export function LiveBar({ value, color = colors.blue, track = 'rgba(255,255,255,0.12)', height = 4 }: { value: number; color?: string; track?: string; height?: number }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(v, { toValue: Math.max(0, Math.min(1, value)), duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [value, v]);
+  return (
+    <View style={{ height, borderRadius: height, backgroundColor: track, overflow: 'hidden' }}>
+      <Animated.View style={{ height, borderRadius: height, backgroundColor: color, width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
+    </View>
+  );
+}
+
 export function Screen({
   title,
   subtitle,
@@ -143,7 +204,8 @@ export function Screen({
       keyboardShouldPersistTaps="handled"
     >
       {header}
-      {children}
+      {/* Sections rise in one after another the first time a screen opens. */}
+      {React.Children.map(children, (child, i) => (child ? <FadeIn delay={Math.min(i, 6) * 55}>{child}</FadeIn> : child))}
     </ScrollView>
   );
 }

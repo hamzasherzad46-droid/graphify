@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Chip, Empty, FadeIn, Group, IconButton, ListItem, PressableScale, Row, Screen, Segmented, Tag } from '@/components/ui';
 import { AssignmentCard, ClassRow } from '@/components/items';
 import { sessionsOn, useApp } from '@/store';
+import { useNow } from '@/lib/useNow';
 import { useJustAdded } from '@/lib/toast';
 import { colors, radius, space, type } from '@/lib/theme';
 import { addDays, DAY_NAMES, DAY_SHORT, daysUntil, fmtTime, isSameDay, startOfWeek, weekday } from '@/lib/date';
@@ -33,7 +34,7 @@ export default function Plan() {
 /** The timetable: pick a day, see that day's classes. Classes repeat every week, so there's no week to page through. */
 function Week() {
   const s = useApp();
-  const now = new Date();
+  const now = useNow();
   const monday = startOfWeek(now);
   const todayIdx = weekday(now);
   // Weekdays always; Saturday and Sunday only if something is on.

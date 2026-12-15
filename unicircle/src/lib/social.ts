@@ -1,0 +1,394 @@
+/**
+ * The live connection to the UniCircle chat server (EXPO_PUBLIC_UNICIRCLE_CHAT_URL).
+ *
+ * - Creates your account the first time you open the app after onboarding.
+ * - Keeps one WebSocket open while the app is open, so messages arrive the moment they're sent.
+ * - Messages you send show at once and are kept until the server confirms them; anything still
+ *   unconfirmed is sent again after a reconnect (the server ignores duplicates).
+ * - Reconnects on its own: straight away when the app comes back to the front, otherwise with a
+ *   short back-off.
+ */
+import { useSyncExternalStore } from 'react';
+import { AppState as RNAppState, Platform } from 'react-native';
+import { router } from 'expo-router';
+import { actions, getState, personById, registerNet, setState } from '@/store';
+import { showToast } from '@/lib/toast';
+import type { AppState, DirectMessage, FlatmateListing, Person, Thread } from '@/data/types';
+
+const BASE = process.env.EXPO_PUBLIC_UNICIRCLE_CHAT_URL?.replace(/\/$/, '');
+export const socialAvailable = !!BASE;
+
+// ---------------------------------------------------------------------------------------------
+// Connection status, for "Connecting…" hints
+
+export type SocialStatus = 'off' | 'connecting' | 'online';
+let status: SocialStatus = 'off';
+const listeners = new Set<() => void>();
+function setStatus(next: SocialStatus) {
+  if (next === status) return;
+  status = next;
+  listeners.forEach((l) => l());
+}
+export function useSocialStatus(): SocialStatus {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => status,
+    () => status,
+  );
+}
+
+/** The chat on screen right now, so its messages are marked read and don't pop up a banner. */
+let activeThread: string | null = null;
+export function setActiveThread(id: string | null) {
+  activeThread = id;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Server data -> app data
+
+interface ServerPerson {
+  id: string;
+  name: string;
+  university: string;
+  course: string;
+  year: string;
+  color: string;
+  friendIds: string[];
+  online: boolean;
+}
+interface ServerMessage {
+  id: string;
+  from: string;
+  to: string;
+  text: string;
+  at: string;
+  clientId?: string;
+}
+interface Social {
+  people: ServerPerson[];
+  friends: string[];
+  incoming: string[];
+  outgoing: string[];
+}
+interface Flatmates {
+  listings: FlatmateListing[];
+  people: ServerPerson[];
+}
+
+const toPerson = (p: ServerPerson): Person => ({
+  id: p.id,
+  name: p.name,
+  university: p.university,
+  course: p.course,
+  year: p.year,
+  color: p.color,
+  friendIds: p.friendIds,
+  online: p.online,
+});
+
+function mergePeople(list: Person[], incoming: ServerPerson[]): Person[] {
+  const byId = new Map(list.map((p) => [p.id, p]));
+  for (const p of incoming) byId.set(p.id, { ...byId.get(p.id), ...toPerson(p) });
+  return [...byId.values()];
+}
+
+function toMessage(m: ServerMessage, myId: string): DirectMessage {
+  return { id: m.id, fromId: m.from === myId ? 'me' : m.from, text: m.text, at: m.at, clientId: m.clientId };
+}
+
+const ERRORS: Record<string, string> = {
+  'not-friends': 'Not sent. You can message each other once you’re friends.',
+  'no-such-user': 'Not sent. This account no longer exists.',
+  'slow-down': 'Not sent. You’re sending messages very quickly, try again in a moment.',
+  empty: 'Not sent.',
+};
+
+/** Put one message into its conversation: replaces your unconfirmed copy, never duplicates. */
+function placeMessage(s: AppState, m: ServerMessage): AppState {
+  const myId = s.account?.id;
+  if (!myId) return s;
+  const other = m.from === myId ? m.to : m.from;
+  const id = `dm_${other}`;
+  const msg = toMessage(m, myId);
+  const mine = m.from === myId;
+  let threads: Thread[] = s.threads.some((t) => t.id === id) ? s.threads : [{ id, participantIds: [other], messages: [], unread: 0 }, ...s.threads];
+  threads = threads.map((t) => {
+    if (t.id !== id) return t;
+    const at = t.messages.findIndex((x) => x.id === m.id || (mine && !!m.clientId && x.clientId === m.clientId));
+    if (at >= 0) return { ...t, messages: t.messages.map((x, i) => (i === at ? msg : x)) };
+    const reading = activeThread === id;
+    return { ...t, messages: [...t.messages, msg], unread: mine || reading ? t.unread : t.unread + 1 };
+  });
+  return { ...s, threads };
+}
+
+function applySnapshot(d: Social & { threads: { with: string; messages: ServerMessage[]; unread: number }[]; flatmates: Flatmates }) {
+  setState((s) => {
+    const myId = s.account?.id;
+    if (!myId) return s;
+    const fromServer: Thread[] = d.threads.map((t) => ({
+      id: `dm_${t.with}`,
+      participantIds: [t.with],
+      messages: t.messages.map((m) => toMessage(m, myId)),
+      unread: activeThread === `dm_${t.with}` ? 0 : t.unread,
+    }));
+    const ids = new Set(fromServer.map((t) => t.id));
+    // Keep conversations you've opened but not written in yet, and anything not yet confirmed.
+    const threads = [...fromServer, ...s.threads.filter((t) => !ids.has(t.id) && t.participantIds.length === 1).map((t) => ({ ...t, messages: t.messages.filter((m) => m.pending || m.failed) }))];
+    for (const old of s.threads) {
+      const unsent = old.messages.filter((m) => (m.pending || m.failed) && m.clientId);
+      const t = threads.find((x) => x.id === old.id);
+      if (!t || !ids.has(old.id)) continue;
+      for (const m of unsent) if (!t.messages.some((x) => x.clientId === m.clientId)) t.messages.push(m);
+    }
+    return {
+      ...s,
+      people: mergePeople(s.people, [...d.people, ...d.flatmates.people]),
+      friends: d.friends,
+      friendRequests: d.incoming,
+      sentRequests: d.outgoing,
+      threads,
+      flatmates: d.flatmates.listings,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// HTTP
+
+class SignedOut extends Error {}
+
+async function call<T = unknown>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const token = getState().account?.token;
+  const res = await fetch(BASE + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (res.status === 401 && token) {
+    signedOut();
+    throw new SignedOut();
+  }
+  if (!res.ok) throw new Error(json.error || `Request failed (${res.status})`);
+  return json as T;
+}
+
+/** The server doesn't know this account any more: start a fresh one and reload everything. */
+function signedOut() {
+  setState((s) => ({ ...s, account: undefined, people: [], friends: [], friendRequests: [], sentRequests: [], threads: [], flatmates: [] }));
+  ws?.close();
+}
+
+let registering: Promise<boolean> | null = null;
+function ensureAccount(): Promise<boolean> {
+  const s = getState();
+  if (!BASE || stopped || !s.profile.onboarded) return Promise.resolve(false);
+  if (s.account) return Promise.resolve(true);
+  registering ??= (async () => {
+    const { profile } = getState();
+    const r = await call<{ token: string; me: { id: string } }>('/api/register', 'POST', {
+      name: profile.name,
+      university: profile.university,
+      course: profile.course,
+      year: profile.year,
+    });
+    setState((x) => ({ ...x, account: { id: r.me.id, token: r.token } }));
+    // Put a flatmate profile made before the account existed on the server too.
+    const fm = getState().myFlatmate;
+    if (fm) call('/api/flatmate', 'PUT', { profile: fm }).catch(() => {});
+    return true;
+  })().finally(() => {
+    registering = null;
+  });
+  return registering;
+}
+
+// ---------------------------------------------------------------------------------------------
+// WebSocket
+
+let ws: WebSocket | null = null;
+let ready = false; // signed in on this socket
+let retries = 0;
+let timer: ReturnType<typeof setTimeout> | null = null;
+let pinger: ReturnType<typeof setInterval> | null = null;
+let started = false;
+/** Set while an account is being deleted, so nothing quietly signs up again before the app resets. */
+let stopped = false;
+
+function schedule(ms?: number) {
+  if (timer) clearTimeout(timer);
+  const wait = ms ?? Math.min(400 * 2 ** retries++, 5000);
+  timer = setTimeout(connect, wait);
+}
+
+async function connect() {
+  if (!BASE || ws || stopped) return;
+  let ok = false;
+  try {
+    ok = await ensureAccount();
+  } catch {
+    setStatus('connecting');
+    return schedule();
+  }
+  if (!ok || ws || stopped) return;
+  const token = getState().account!.token;
+  setStatus('connecting');
+  const sock = new WebSocket(`${BASE.replace(/^http/, 'ws')}/ws`);
+  ws = sock;
+  ready = false;
+  sock.onopen = () => sock.send(JSON.stringify({ type: 'auth', token }));
+  sock.onmessage = (e) => {
+    try {
+      handle(JSON.parse(String(e.data)));
+    } catch (err) {
+      console.warn('[social] bad message', err);
+    }
+  };
+  sock.onerror = () => sock.close();
+  sock.onclose = (e) => {
+    if (ws !== sock) return;
+    ws = null;
+    ready = false;
+    if (pinger) clearInterval(pinger);
+    if (e.code === 4001) signedOut();
+    if (!getState().profile.onboarded) return setStatus('off');
+    setStatus('connecting');
+    schedule(e.code === 4001 ? 0 : undefined);
+  };
+}
+
+function handle(e: { type: string } & Record<string, any>) {
+  if (e.type === 'snapshot') {
+    ready = true;
+    retries = 0;
+    setStatus('online');
+    applySnapshot(e as never);
+    flush();
+    if (pinger) clearInterval(pinger);
+    // A small message every 25 seconds keeps the connection (and the server) awake while the app is open.
+    pinger = setInterval(() => ws?.readyState === 1 && ws.send('{"type":"ping"}'), 25_000);
+  } else if (e.type === 'message' || e.type === 'ack') {
+    const m = e.message as ServerMessage;
+    if (e.from) actions.rememberPeople([toPerson(e.from)]);
+    setState((s) => placeMessage(s, m));
+    const myId = getState().account?.id;
+    if (e.type === 'message' && m.from !== myId) {
+      const id = `dm_${m.from}`;
+      if (activeThread === id) ws?.send(JSON.stringify({ type: 'read', with: m.from }));
+      else {
+        const name = personById(getState(), m.from).name;
+        showToast({ title: name, body: m.text, icon: 'chatbubble-outline', quiet: true, action: { label: 'Reply', onPress: () => router.push({ pathname: '/chat/[id]', params: { id } }) } }, 4000);
+      }
+    }
+  } else if (e.type === 'error' && e.clientId) {
+    setState((s) => ({
+      ...s,
+      threads: s.threads.map((t) => ({
+        ...t,
+        messages: t.messages.map((m) => (m.clientId === e.clientId ? { ...m, pending: false, failed: true, error: ERRORS[e.reason] || 'Not sent.' } : m)),
+      })),
+    }));
+  } else if (e.type === 'social') {
+    const d = e as unknown as Social;
+    setState((s) => ({ ...s, people: mergePeople(s.people, d.people), friends: d.friends, friendRequests: d.incoming, sentRequests: d.outgoing }));
+  } else if (e.type === 'flatmates') {
+    const d = e as unknown as Flatmates;
+    setState((s) => ({ ...s, people: mergePeople(s.people, d.people), flatmates: d.listings }));
+  } else if (e.type === 'presence') {
+    setState((s) => ({ ...s, people: s.people.map((p) => (p.id === e.id ? { ...p, online: !!e.online } : p)) }));
+  }
+}
+
+/** Send everything that hasn't been confirmed yet, oldest first. */
+function flush() {
+  if (!ws || !ready) return;
+  const unsent = getState()
+    .threads.flatMap((t) => t.messages.filter((m) => m.pending && m.clientId).map((m) => ({ to: t.participantIds[0], m })))
+    .sort((a, b) => a.m.at.localeCompare(b.m.at));
+  for (const { to, m } of unsent) ws.send(JSON.stringify({ type: 'send', to, text: m.text, clientId: m.clientId }));
+}
+
+/** Re-read everything from the server (after something didn't go through). */
+async function refresh() {
+  try {
+    applySnapshot(await call('/api/me'));
+  } catch {
+    /* the socket will catch up when it reconnects */
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Public
+
+/** Connect and stay connected. Safe to call more than once. */
+export function startSocial() {
+  if (!BASE) return;
+  stopped = false;
+  if (!started) {
+    started = true;
+    registerNet({
+      send(threadId, text, clientId) {
+        const to = threadId.replace(/^dm_/, '');
+        if (ws && ready) ws.send(JSON.stringify({ type: 'send', to, text, clientId }));
+        else if (!ws) connect();
+      },
+      read(personId) {
+        if (ws && ready) ws.send(JSON.stringify({ type: 'read', with: personId }));
+      },
+      friends(action, id) {
+        call(`/api/friends/${action}`, 'POST', { id }).catch(refresh);
+      },
+      profile(p) {
+        if (!getState().account) return;
+        if (profileTimer) clearTimeout(profileTimer);
+        profileTimer = setTimeout(() => call('/api/me', 'PUT', { name: p.name, university: p.university, course: p.course, year: p.year }).catch(() => {}), 600);
+      },
+      flatmate(p) {
+        if (getState().account) call('/api/flatmate', 'PUT', { profile: p }).catch(() => {});
+      },
+    });
+    // Come straight back when the app returns to the front.
+    const wake = () => {
+      if (!ws && getState().profile.onboarded) {
+        retries = 0;
+        schedule(0);
+      }
+    };
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake());
+      window.addEventListener('online', wake);
+    } else RNAppState.addEventListener('change', (st) => st === 'active' && wake());
+  }
+  if (!ws) connect();
+}
+let profileTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Find students by name, course or university. An empty search gives suggestions. */
+export async function searchPeople(q: string): Promise<Person[]> {
+  if (!BASE || !(await ensureAccount())) return [];
+  const r = await call<{ people: ServerPerson[] }>(`/api/people?q=${encodeURIComponent(q)}`);
+  const people = r.people.map(toPerson);
+  actions.rememberPeople(people);
+  return people;
+}
+
+/**
+ * Delete your account, friendships and messages from the server, and disconnect. The caller resets
+ * the app straight after; nothing reconnects until onboarding finishes and startSocial runs again.
+ */
+export async function deleteAccount() {
+  if (!BASE || !getState().account) return;
+  stopped = true;
+  if (timer) clearTimeout(timer);
+  if (pinger) clearInterval(pinger);
+  const sock = ws;
+  ws = null;
+  ready = false;
+  sock?.close();
+  setStatus('off');
+  await call('/api/me', 'DELETE');
+}

@@ -190,7 +190,7 @@ export default function FlatmateSetup() {
 
         <Label>Visibility</Label>
         <Segmented options={['Visible to students', 'Hidden']} value={visible ? 'Visible to students' : 'Hidden'} onChange={(v) => setVisible(v !== 'Hidden')} />
-        <Text style={[type.caption, { marginTop: space.sm }]}>Only verified students at UK universities can see your profile. Your exact address is never shown.</Text>
+        <Text style={[type.caption, { marginTop: space.sm }]}>Only students signed in to UniCircle can see your profile, and they can message you about it. Your exact address is never shown.</Text>
 
         <Button label={existing ? 'Save changes' : 'Find my matches'} disabled={!valid} style={{ marginTop: space.xxl }} onPress={save} />
         {!valid && <Text style={[type.caption, { textAlign: 'center', marginTop: space.sm, color: colors.danger }]}>Add a budget and at least one area.</Text>}

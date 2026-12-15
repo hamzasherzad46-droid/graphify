@@ -15,7 +15,7 @@ const YEARS = ['Year 1', 'Year 2', 'Year 3', 'Year 4', 'Final year', 'Placement 
 const PILLARS = [
   { icon: 'calendar-clear' as const, title: 'Your timetable, synced', body: 'Classes, rooms, deadlines and reminders in one calm view.' },
   { icon: 'sparkles' as const, title: 'Lectures that study themselves', body: 'Record, transcribe and summarise — then turn notes into flashcards and quizzes.' },
-  { icon: 'chatbubbles' as const, title: 'Your circle, not an audience', body: 'Friends, classmates and course communities. No follower counts.' },
+  { icon: 'chatbubbles' as const, title: 'Your circle, not an audience', body: 'Message your friends and find flatmates. No feeds, no follower counts.' },
 ];
 
 export default function Onboarding() {
@@ -165,7 +165,7 @@ export default function Onboarding() {
           {step === 3 && (
             <>
               <Text style={type.title}>Your course</Text>
-              <Text style={[type.body, { color: colors.textMuted, marginTop: 6, marginBottom: space.xl }]}>Used to find your course and year-group communities.</Text>
+              <Text style={[type.body, { color: colors.textMuted, marginTop: 6, marginBottom: space.xl }]}>Helps classmates on your course find you.</Text>
               <Input label="Course" placeholder="e.g. BSc Psychology, MA History, PhD Chemistry" value={course} onChangeText={setCourse} autoFocus />
               <Text style={[type.micro, { marginBottom: 8, marginTop: space.sm }]}>Level</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: space.xl }}>

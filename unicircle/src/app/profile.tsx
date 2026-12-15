@@ -1,9 +1,11 @@
-import { Alert, Platform, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, ModuleDot, Row, Segmented, SheetHeader, Tag } from '@/components/ui';
 import { openPerson } from '@/components/people';
+import { confirm } from '@/lib/confirm';
+import { deleteAccount } from '@/lib/social';
 import { EditableAvatar, PhotoCard, usePhotoFlow } from '@/components/photo-editor';
 import { priceLabel } from '@/lib/flatmates';
 import { actions, useApp, photoOf } from '@/store';
@@ -22,18 +24,16 @@ export default function Profile() {
     { label: 'Day streak', value: s.studyStreak },
   ];
 
-  const reset = () => {
-    const go = () => {
+  const reset = () =>
+    confirm('Start over?', 'This deletes your UniCircle account, friends and messages, and clears everything on this device.', 'Delete and start over', async () => {
+      try {
+        await deleteAccount();
+      } catch {
+        /* offline: the local data still goes */
+      }
       actions.reset();
       router.replace('/onboarding');
-    };
-    if (Platform.OS === 'web') go();
-    else
-      Alert.alert('Start over?', 'This clears all UniCircle data on this device.', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Reset', style: 'destructive', onPress: go },
-      ]);
-  };
+    });
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

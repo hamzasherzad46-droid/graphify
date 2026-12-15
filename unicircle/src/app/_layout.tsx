@@ -6,11 +6,12 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { hydrate, useApp, useHydrated } from '@/store';
 import { applyTheme, colors } from '@/lib/theme';
 import { ToastHost } from '@/components/toast';
+import { startSocial } from '@/lib/social';
 import { ScreenEnter } from '@/components/screen-enter';
 
 export default function RootLayout() {
   const ready = useHydrated();
-  const { appearance = 'system' } = useApp();
+  const { appearance = 'system', profile } = useApp();
   const system = useColorScheme();
   const mode = appearance === 'system' ? (system === 'dark' ? 'dark' : 'light') : appearance;
   // Swap the palette before anything below renders with it.
@@ -19,6 +20,10 @@ export default function RootLayout() {
   useEffect(() => {
     hydrate();
   }, []);
+  // Friends and messages: connect once the saved data is loaded and there's an account to use.
+  useEffect(() => {
+    if (ready && profile.onboarded) startSocial();
+  }, [ready, profile.onboarded]);
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       document.body.style.backgroundColor = colors.bg;
@@ -41,7 +46,6 @@ export default function RootLayout() {
             <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
             <Stack.Screen name="ask" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="record" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="compose" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="add" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="class/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="flatmates/setup" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

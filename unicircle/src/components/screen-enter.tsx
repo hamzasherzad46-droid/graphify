@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform } from 'react-native';
 
 /** Routes that open as sheets from the bottom. */
-const SHEETS = new Set(['ask', 'record', 'compose', 'add', 'flatmates/setup', 'money/setup', 'money/edit', 'money/spend']);
+const SHEETS = new Set(['ask', 'record', 'add', 'class/[id]', 'flatmates/setup', 'money/setup', 'money/edit', 'money/spend']);
 
 /**
  * Phones animate screens natively. In the browser the stack just swaps them,

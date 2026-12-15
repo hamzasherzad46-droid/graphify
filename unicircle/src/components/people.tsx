@@ -54,7 +54,7 @@ export function FriendButton({ id, small, style }: { id: string; small?: boolean
         small={small}
         variant="secondary"
         style={style}
-        onPress={() => confirm(`Remove ${first}?`, 'You’ll stop seeing each other’s posts. They won’t be notified.', 'Remove', () => actions.removeFriend(id))}
+        onPress={() => confirm(`Remove ${first}?`, 'You won’t be able to message each other any more. They won’t be notified.', 'Remove', () => actions.removeFriend(id))}
       />
     );
   if (rel === 'sent') return <Button label="Requested" icon="time-outline" small={small} variant="ghost" style={style} onPress={() => actions.cancelRequest(id)} />;

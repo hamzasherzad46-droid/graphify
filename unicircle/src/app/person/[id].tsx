@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, PressableScale, Row, SheetHeader } from '@/components/ui';
 import { showToast } from '@/lib/toast';
 import { FriendButton, MutualFriends } from '@/components/people';
-import { actions, personById, relationship, useApp, photoOf } from '@/store';
+import { actions, canMessage, personById, relationship, useApp, photoOf } from '@/store';
 import { colors, space, type } from '@/lib/theme';
 import { matchScore, moveInLabel, priceLabel } from '@/lib/flatmates';
 import type { FlatmateListing, ReportReason } from '@/data/types';
@@ -65,7 +65,13 @@ export default function PersonProfile() {
           <Text style={[type.caption, { marginTop: 2 }]}>
             {p.course} · {p.year}
           </Text>
-          <Text style={type.caption}>{s.profile.university}</Text>
+          <Text style={type.caption}>{isMe ? s.profile.university : p.university}</Text>
+          {!isMe && p.online && (
+            <Row gap={6} style={{ marginTop: space.xs }}>
+              <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.success }} />
+              <Text style={[type.caption, { color: colors.success, fontWeight: '600' }]}>Online now</Text>
+            </Row>
+          )}
           {!isMe && (
             <View style={{ marginTop: space.lg }}>
               <MutualFriends id={id} center empty={sameCourse ? 'On your course' : 'No friends in common yet'} />
@@ -88,10 +94,11 @@ export default function PersonProfile() {
           ) : (
             <Row gap={space.sm}>
               <FriendButton id={id} style={{ flex: 1 }} />
-              <Button label="Message" icon="chatbubble-outline" variant={rel === 'friends' ? 'primary' : 'ghost'} style={{ flex: 1 }} onPress={message} />
+              {canMessage(s, id) && <Button label="Message" icon="chatbubble-outline" variant={rel === 'friends' ? 'primary' : 'ghost'} style={{ flex: 1 }} onPress={message} />}
             </Row>
           )}
           {rel === 'sent' && <Text style={[type.caption, { textAlign: 'center', marginTop: space.sm }]}>You’ll be friends once {first} accepts.</Text>}
+          {rel === 'none' && !canMessage(s, id) && <Text style={[type.caption, { textAlign: 'center', marginTop: space.sm }]}>Once you’re friends, you can message each other.</Text>}
         </View>
 
         {/* Flatmates, built into the profile */}

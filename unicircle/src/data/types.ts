@@ -171,42 +171,22 @@ export interface Person {
   /** Their friends. Friendships are mutual: there are no followers. Used to show friends you share. */
   friendIds?: ID[];
   photo?: string;
-}
-
-export interface Comment {
-  id: ID;
-  authorId: ID;
-  text: string;
-  at: string;
-}
-
-export interface Post {
-  id: ID;
-  authorId: ID; // 'me' for the user
-  communityId?: ID;
-  text: string;
-  at: string;
-  tag?: string;
-  reactions: Record<string, ID[]>; // emoji -> who reacted (never shown as public counts)
-  comments: Comment[];
-}
-
-export type CommunityKind = 'University' | 'Course' | 'Year group' | 'Module' | 'Study group';
-
-export interface Community {
-  id: ID;
-  name: string;
-  kind: CommunityKind;
-  description: string;
-  joined: boolean;
-  moduleId?: ID;
+  university?: string;
+  /** Has UniCircle open right now. */
+  online?: boolean;
 }
 
 export interface DirectMessage {
   id: ID;
-  fromId: ID;
+  fromId: ID; // 'me' for the user
   text: string;
   at: string;
+  /** Set on your own messages until the server confirms them. */
+  clientId?: string;
+  pending?: boolean;
+  failed?: boolean;
+  /** Why it failed, in plain words. */
+  error?: string;
 }
 
 export interface Thread {
@@ -325,8 +305,17 @@ export interface Money {
   spends: Spend[];
 }
 
+/** Your UniCircle account on the server. The token is the only key to it, so it never leaves this device. */
+export interface Account {
+  id: ID;
+  token: string;
+}
+
 export interface AppState {
   profile: Profile;
+  account?: Account;
+  /** Bumped when saved data needs migrating (2: real accounts replaced demo friends and messages). */
+  dataVersion?: number;
   modules: Module[];
   sessions: ClassSession[];
   assignments: Assignment[];
@@ -339,8 +328,6 @@ export interface AppState {
   friends: ID[];
   friendRequests: ID[]; // requests sent to you
   sentRequests: ID[]; // requests you sent, waiting for them to accept
-  posts: Post[];
-  communities: Community[];
   threads: Thread[];
   events: CampusEvent[];
   spaces: StudySpace[];

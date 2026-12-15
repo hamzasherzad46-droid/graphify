@@ -11,8 +11,9 @@ import { addDays, isSameDay, startOfDay } from '@/lib/date';
 import { moduleColors } from '@/lib/theme';
 
 const KEY = 'unicircle:v1';
+const DATA_VERSION = 2;
 
-let state: AppState = buildSeed(true);
+let state: AppState = { ...buildSeed(true), dataVersion: DATA_VERSION };
 let hydrated = false;
 const listeners = new Set<() => void>();
 
@@ -44,16 +45,14 @@ export async function hydrate() {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) {
       const seed = buildSeed(false);
-      const saved = JSON.parse(raw) as AppState;
-      // Bring in students added in later versions (e.g. flatmate listings) without touching saved data.
-      // Saved fields win; seed fills in fields added since (bios, friend graph).
-      const savedPeople = saved.people || [];
-      const known = new Set(savedPeople.map((p) => p.id));
-      const seedById = new Map(seed.people.map((p) => [p.id, p]));
-      const people = [...savedPeople.map((p) => ({ ...seedById.get(p.id), ...p })), ...seed.people.filter((p) => !known.has(p.id))];
-      // Older saves named module groups by code ("PSYC2010 Cognitive Neuroscience"); keep just the name.
-      const communities = saved.communities?.map((c) => ({ ...c, name: c.name.replace(/^[A-Z]{2,5}\d{3,5}\s+/, '') }));
-      state = { ...seed, ...saved, people, ...(communities ? { communities } : {}) };
+      const saved = JSON.parse(raw) as AppState & { posts?: unknown; communities?: unknown };
+      delete saved.posts;
+      delete saved.communities;
+      state = { ...seed, ...saved };
+      // Version 2: friends, messages and flatmate listings are real accounts now, so the demo ones go.
+      if ((saved.dataVersion ?? 1) < DATA_VERSION) {
+        state = { ...state, people: [], friends: [], friendRequests: [], sentRequests: [], threads: [], flatmates: [], savedFlatmates: [], reports: [], dataVersion: DATA_VERSION };
+      }
     }
   } catch (e) {
     console.warn('[store] load failed', e);
@@ -83,6 +82,19 @@ export function useHydrated(): boolean {
   );
 }
 
+/** How the store reaches the server. Set by src/lib/social.ts; every hook is optional so the app works offline. */
+export interface NetHooks {
+  send(threadId: string, text: string, clientId: string): void;
+  read(personId: string): void;
+  friends(action: 'request' | 'accept' | 'decline' | 'cancel' | 'remove', id: string): void;
+  profile(p: Profile): void;
+  flatmate(p: MyFlatmateProfile | null): void;
+}
+let net: Partial<NetHooks> = {};
+export function registerNet(hooks: NetHooks) {
+  net = hooks;
+}
+
 const patch = <K extends keyof AppState>(key: K, fn: (v: AppState[K]) => AppState[K]) => setState((s) => ({ ...s, [key]: fn(s[key]) }));
 const replaceById = <T extends { id: string }>(list: T[], id: string, fn: (x: T) => T) => list.map((x) => (x.id === id ? fn(x) : x));
 
@@ -100,19 +112,11 @@ function touchStudy() {
 export const actions = {
   completeOnboarding(profile: Omit<Profile, 'onboarded'>, sample: boolean) {
     const seed = buildSeed(sample);
-    setState(() => ({
-      ...seed,
-      profile: { ...profile, onboarded: true },
-      communities: seed.communities.map((c) => {
-        if (c.id === 'c_uni') return { ...c, name: profile.university };
-        if (c.id === 'c_course') return { ...c, name: profile.course };
-        if (c.id === 'c_year') return { ...c, name: `${profile.course} · ${profile.year}` };
-        return c;
-      }),
-    }));
+    setState((s) => ({ ...seed, dataVersion: DATA_VERSION, appearance: s.appearance, profile: { ...profile, onboarded: true } }));
   },
   updateProfile(p: Partial<Profile>) {
     patch('profile', (x) => ({ ...x, ...p }));
+    net.profile?.(state.profile);
   },
   setPhoto(photo: ProfilePhoto | undefined) {
     setState((s) => ({ ...s, profile: { ...s.profile, photo } }));
@@ -130,7 +134,7 @@ export const actions = {
     setState((s) => ({ ...s, appearance }));
   },
   reset() {
-    setState((s) => ({ ...buildSeed(true), appearance: s.appearance }));
+    setState((s) => ({ ...buildSeed(true), dataVersion: DATA_VERSION, appearance: s.appearance }));
   },
 
   // Modules & timetable
@@ -244,36 +248,33 @@ export const actions = {
     patch('assistant', () => []);
   },
 
-  // Social
-  addPost(text: string, communityId?: string, tag?: string) {
-    patch('posts', (l) => [{ id: uid('post'), authorId: 'me', text, communityId, tag, at: new Date().toISOString(), reactions: {}, comments: [] }, ...l]);
-  },
-  react(postId: string, emoji: string) {
-    patch('posts', (l) =>
-      replaceById(l, postId, (p) => {
-        const reactions: Record<string, string[]> = {};
-        for (const [k, v] of Object.entries(p.reactions)) reactions[k] = v.filter((x) => x !== 'me');
-        const had = (p.reactions[emoji] || []).includes('me');
-        if (!had) reactions[emoji] = [...(reactions[emoji] || []), 'me'];
-        for (const k of Object.keys(reactions)) if (!reactions[k].length) delete reactions[k];
-        return { ...p, reactions };
-      }),
-    );
-  },
-  comment(postId: string, text: string) {
-    patch('posts', (l) => replaceById(l, postId, (p) => ({ ...p, comments: [...p.comments, { id: uid('cm'), authorId: 'me', text, at: new Date().toISOString() }] })));
-  },
+  // Friends and messages. Each change shows straight away here, then goes to the server,
+  // which confirms it and tells the other person's phone.
   sendMessage(threadId: string, text: string) {
-    patch('threads', (l) => replaceById(l, threadId, (t) => ({ ...t, messages: [...t.messages, { id: uid('dm'), fromId: 'me', text, at: new Date().toISOString() }] })));
+    const clientId = uid('c');
+    patch('threads', (l) =>
+      replaceById(l, threadId, (t) => ({ ...t, messages: [...t.messages, { id: clientId, clientId, fromId: 'me', text, at: new Date().toISOString(), pending: true }] })),
+    );
+    net.send?.(threadId, text, clientId);
+  },
+  /** Try a message that didn't go through again. */
+  retryMessage(threadId: string, clientId: string) {
+    const msg = state.threads.find((t) => t.id === threadId)?.messages.find((m) => m.clientId === clientId);
+    if (!msg) return;
+    patch('threads', (l) =>
+      replaceById(l, threadId, (t) => ({ ...t, messages: t.messages.map((m) => (m.clientId === clientId ? { ...m, pending: true, failed: false, error: undefined } : m)) })),
+    );
+    net.send?.(threadId, msg.text, clientId);
   },
   openThread(threadId: string) {
     patch('threads', (l) => replaceById(l, threadId, (t) => ({ ...t, unread: 0 })));
+    const t = state.threads.find((x) => x.id === threadId);
+    if (t?.participantIds.length === 1) net.read?.(t.participantIds[0]);
   },
+  /** The conversation with someone, started if there isn't one yet. */
   threadWith(personId: string): string {
-    const existing = state.threads.find((t) => t.participantIds.length === 1 && t.participantIds[0] === personId);
-    if (existing) return existing.id;
-    const id = uid('th');
-    patch('threads', (l) => [{ id, participantIds: [personId], messages: [], unread: 0 }, ...l]);
+    const id = `dm_${personId}`;
+    if (!state.threads.some((t) => t.id === id)) patch('threads', (l) => [{ id, participantIds: [personId], messages: [], unread: 0 }, ...l]);
     return id;
   },
   /** Friendships are mutual: both people have to agree. Accepting makes you friends with each other. */
@@ -283,23 +284,34 @@ export const actions = {
       friends: s.friends.includes(id) ? s.friends : [...s.friends, id],
       friendRequests: s.friendRequests.filter((x) => x !== id),
     }));
+    net.friends?.('accept', id);
   },
   declineFriend(id: string) {
     patch('friendRequests', (l) => l.filter((x) => x !== id));
+    net.friends?.('decline', id);
   },
   /** Sends a request. If they already asked you, this accepts it instead. */
   requestFriend(id: string) {
     if (state.friendRequests.includes(id)) return actions.acceptFriend(id);
     patch('sentRequests', (l) => (l.includes(id) ? l : [...l, id]));
+    net.friends?.('request', id);
   },
   cancelRequest(id: string) {
     patch('sentRequests', (l) => l.filter((x) => x !== id));
+    net.friends?.('cancel', id);
   },
   removeFriend(id: string) {
     patch('friends', (l) => l.filter((x) => x !== id));
+    net.friends?.('remove', id);
   },
-  toggleCommunity(id: string) {
-    patch('communities', (l) => replaceById(l, id, (c) => ({ ...c, joined: !c.joined })));
+  /** People the server told us about (search results, listings): remembered so their names show everywhere. */
+  rememberPeople(people: Person[]) {
+    if (!people.length) return;
+    setState((s) => {
+      const byId = new Map(s.people.map((p) => [p.id, p]));
+      for (const p of people) byId.set(p.id, { ...byId.get(p.id), ...p });
+      return { ...s, people: [...byId.values()] };
+    });
   },
 
   // Campus
@@ -316,9 +328,11 @@ export const actions = {
   // Flatmates
   saveFlatmateProfile(p: Omit<MyFlatmateProfile, 'updatedAt'>) {
     setState((s) => ({ ...s, myFlatmate: { ...p, updatedAt: new Date().toISOString() } }));
+    net.flatmate?.(state.myFlatmate ?? null);
   },
   removeFlatmateProfile() {
     setState((s) => ({ ...s, myFlatmate: undefined }));
+    net.flatmate?.(null);
   },
   // Money
   setMoneyLine(line: MoneyLine) {
@@ -362,6 +376,13 @@ export const photoPausedUntil = (s: AppState): number | undefined => {
   const recent = (s.photoStrikes || []).filter((t) => Date.now() - t < DAY);
   return recent.length >= 3 ? Math.max(...recent) + DAY : undefined;
 };
+
+/**
+ * Whether you can message someone: friends can, anyone can contact a student with a flatmate listing,
+ * and you can always reply to someone who messaged you first. The server applies the same rule.
+ */
+export const canMessage = (s: AppState, id: string): boolean =>
+  s.friends.includes(id) || s.flatmates.some((l) => l.personId === id) || !!s.threads.find((t) => t.id === `dm_${id}`)?.messages.some((m) => m.fromId === id);
 
 export type Relationship = 'me' | 'friends' | 'incoming' | 'sent' | 'none';
 export const relationship = (s: AppState, id: string): Relationship =>

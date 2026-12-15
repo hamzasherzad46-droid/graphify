@@ -51,7 +51,7 @@ export default function Flatmates() {
               </View>
               <Text style={{ color: colors.white, fontSize: 22, fontWeight: '700', letterSpacing: -0.4, marginTop: space.lg }}>Find people you’d actually live with</Text>
               <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 15, lineHeight: 22, marginTop: space.sm }}>
-                Tell us your budget, area and how you like to live. We’ll match you with verified students and show you why.
+                Tell us your budget, area and how you like to live. We’ll match you with other students and show you why.
               </Text>
               <Button label="Create your profile" icon="arrow-forward" variant="accent" style={{ alignSelf: 'flex-start', marginTop: space.xl }} onPress={() => router.push('/flatmates/setup')} />
             </Card>
@@ -74,7 +74,7 @@ export default function Flatmates() {
             <Empty
               icon={filter === 'Saved' ? 'bookmark-outline' : 'home-outline'}
               title={filter === 'Saved' ? 'Nothing saved yet' : 'No one here yet'}
-              body={filter === 'Saved' ? 'Tap the bookmark on anyone you’d like to come back to.' : 'Check back soon. New students join every day.'}
+              body={filter === 'Saved' ? 'Tap the bookmark on anyone you’d like to come back to.' : 'When students post a listing it appears here. Make yours so others can find you too.'}
             />
           )}
         </View>
@@ -178,7 +178,6 @@ function SafetyCard() {
             </Row>
           ))}
         </View>
-        <Text style={[type.caption, { marginTop: space.md }]}>Students with a blue tick have verified their university email.</Text>
       </Card>
     </View>
   );

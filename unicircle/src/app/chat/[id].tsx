@@ -67,7 +67,7 @@ export default function Chat() {
           return (
             <FadeIn key={m.id} style={{ alignItems: mine ? 'flex-end' : 'flex-start', marginTop: prev && prev.fromId !== m.fromId ? space.sm : 0 }}>
               {showName && (
-                <Text style={[type.caption, { fontSize: 13, marginLeft: 12, marginBottom: 2, color: sender.color, fontWeight: '700' }]}>{sender.name.split(' ')[0]}</Text>
+                <Text style={[type.caption, { marginLeft: 12, marginBottom: 2, color: sender.color, fontWeight: '700' }]}>{sender.name.split(' ')[0]}</Text>
               )}
               <View
                 style={{
@@ -83,7 +83,7 @@ export default function Chat() {
                 <Text style={[type.body, { color: mine ? colors.white : colors.text }]}>{m.text}</Text>
               </View>
               {(i === thread.messages.length - 1 || thread.messages[i + 1]?.fromId !== m.fromId) && (
-                <Text style={[type.caption, { fontSize: 12, marginTop: 2, marginHorizontal: 8 }]}>{fmtTime(m.at)}</Text>
+                <Text style={[type.caption, { fontSize: 13, marginTop: 2, marginHorizontal: 8 }]}>{fmtTime(m.at)}</Text>
               )}
             </FadeIn>
           );

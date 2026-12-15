@@ -519,9 +519,15 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={fg} size="small" />
       ) : icon ? (
-        <Ionicons name={icon} size={small ? 15 : 18} color={fg} />
+        <Ionicons name={icon} size={small ? 16 : 18} color={fg} />
       ) : null}
-      <Text style={[type.bodyStrong, { color: fg, fontSize: small ? 14 : 16 }]}>
+      <Text
+        style={[
+          type.bodyStrong,
+          { color: fg, fontSize: small ? 15 : 16, flexShrink: 1 },
+        ]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
     </PressableScale>
@@ -532,7 +538,7 @@ export function IconButton({
   icon,
   onPress,
   tone = "light",
-  size = 40,
+  size = 44,
   label,
 }: {
   icon: IconName;
@@ -594,14 +600,18 @@ export function Chip({
       {icon ? (
         <Ionicons
           name={icon}
-          size={14}
+          size={16}
           color={active ? colors.white : colors.ink}
         />
       ) : null}
       <Text
         style={[
           type.caption,
-          { color: active ? colors.white : colors.ink, fontWeight: "600" },
+          {
+            color: active ? colors.white : colors.ink,
+            fontWeight: "600",
+            fontSize: 15,
+          },
         ]}
       >
         {label}
@@ -622,7 +632,7 @@ export function Tag({
   return (
     <View style={[S().tag, { backgroundColor: bg }]}>
       <Text
-        style={{ fontSize: 12, fontWeight: "700", color, letterSpacing: 0.2 }}
+        style={{ fontSize: 13, fontWeight: "700", color, letterSpacing: 0.1 }}
       >
         {label}
       </Text>
@@ -686,9 +696,11 @@ export function Segmented<T extends string>({
               type.caption,
               {
                 fontWeight: "700",
+                fontSize: 15,
                 color: o === value ? colors.ink : colors.textMuted,
               },
             ]}
+            numberOfLines={1}
           >
             {o}
           </Text>
@@ -863,9 +875,9 @@ export function Input({
 }: TextInputProps & { label?: string }) {
   const [focus, setFocus] = useState(false);
   return (
-    <View style={{ marginBottom: space.md }}>
+    <View style={{ marginBottom: space.xl }}>
       {label ? (
-        <Text style={[type.micro, { marginBottom: 6 }]}>{label}</Text>
+        <Text style={[type.micro, { marginBottom: 8 }]}>{label}</Text>
       ) : null}
       <TextInput
         placeholderTextColor={colors.textFaint}
@@ -882,9 +894,10 @@ export function Input({
           S().input,
           focus && { borderColor: colors.blue },
           rest.multiline && {
-            minHeight: 110,
+            minHeight: 120,
             textAlignVertical: "top",
-            paddingTop: 12,
+            paddingTop: 14,
+            lineHeight: 23,
           },
           style,
         ]}
@@ -984,14 +997,14 @@ export function SheetHeader({
     <View
       style={[S().sheetHeader, { paddingTop: Math.max(insets.top, space.md) }]}
     >
-      <IconButton icon={closeIcon} onPress={onClose} label="Close" size={38} />
+      <IconButton icon={closeIcon} onPress={onClose} label="Close" size={40} />
       <Text
         style={[type.subheading, { flex: 1, textAlign: "center" }]}
         numberOfLines={1}
       >
         {title}
       </Text>
-      <View style={{ minWidth: 38, alignItems: "flex-end" }}>{right}</View>
+      <View style={{ minWidth: 40, alignItems: "flex-end" }}>{right}</View>
     </View>
   );
 }
@@ -1089,6 +1102,8 @@ export function Group({
 export function ListItem({
   title,
   subtitle,
+  eyebrow,
+  eyebrowColor = colors.textMuted,
   left,
   right,
   onPress,
@@ -1096,6 +1111,9 @@ export function ListItem({
 }: {
   title: string;
   subtitle?: string;
+  /** A short coloured line above the title, e.g. "In 4 days". */
+  eyebrow?: string;
+  eyebrowColor?: string;
   left?: React.ReactNode;
   right?: React.ReactNode;
   onPress?: () => void;
@@ -1107,14 +1125,25 @@ export function ListItem({
         flexDirection: "row",
         alignItems: "center",
         gap: space.md,
-        paddingVertical: 16,
+        paddingVertical: 18,
         paddingRight: space.lg,
         paddingLeft: 0,
-        minHeight: 64,
+        minHeight: 70,
       }}
     >
       {left}
       <View style={{ flex: 1 }}>
+        {eyebrow ? (
+          <Text
+            style={[
+              type.caption,
+              { color: eyebrowColor, fontWeight: "700", marginBottom: 2 },
+            ]}
+            numberOfLines={1}
+          >
+            {eyebrow}
+          </Text>
+        ) : null}
         <Text style={type.bodyStrong} numberOfLines={2}>
           {title}
         </Text>
@@ -1126,7 +1155,7 @@ export function ListItem({
       </View>
       {right}
       {chevron ? (
-        <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+        <Ionicons name="chevron-forward" size={17} color={colors.textFaint} />
       ) : null}
     </View>
   );
@@ -1151,7 +1180,7 @@ export function IconTile({
   icon,
   color = colors.lavenderInk,
   bg = colors.lavenderSoft,
-  size = 36,
+  size = 40,
 }: {
   icon: IconName;
   color?: string;
@@ -1207,11 +1236,11 @@ const makeStyles = () =>
       alignItems: "center",
       justifyContent: "center",
       gap: 8,
-      height: 50,
+      height: 54,
       borderRadius: radius.pill,
       paddingHorizontal: space.xl,
     },
-    buttonSmall: { height: 38, paddingHorizontal: space.lg },
+    buttonSmall: { height: 44, paddingHorizontal: space.lg },
     iconBtn: {
       borderRadius: radius.pill,
       alignItems: "center",
@@ -1220,9 +1249,9 @@ const makeStyles = () =>
     chip: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 6,
-      paddingHorizontal: 14,
-      height: 34,
+      gap: 8,
+      paddingHorizontal: 16,
+      height: 40,
       borderRadius: radius.pill,
       borderWidth: 1,
       borderColor: colors.border,
@@ -1230,8 +1259,8 @@ const makeStyles = () =>
     },
     dot: { width: 8, height: 8, borderRadius: 4 },
     tag: {
-      paddingHorizontal: 8,
-      paddingVertical: 3,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
       borderRadius: radius.pill,
       alignSelf: "flex-start",
     },
@@ -1240,7 +1269,7 @@ const makeStyles = () =>
       backgroundColor: colors.surfaceAlt,
       borderRadius: radius.pill,
       padding: 4,
-      height: 42,
+      height: 46,
     },
     segIndicator: {
       position: "absolute",
@@ -1257,8 +1286,8 @@ const makeStyles = () =>
       borderRadius: radius.md,
       borderWidth: 1,
       borderColor: colors.border,
-      paddingHorizontal: 14,
-      height: 48,
+      paddingHorizontal: 16,
+      height: 52,
       fontSize: 16,
       color: colors.text,
     },

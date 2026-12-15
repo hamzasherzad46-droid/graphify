@@ -63,8 +63,10 @@ export default function DeckScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: insets.bottom + space.xl }}>
       <SheetHeader title={deck.title} onClose={() => router.back()} closeIcon="chevron-back" />
       <View style={{ paddingHorizontal: space.xl }}>
-        <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
-          <Text style={[type.caption, { color: m.color, fontWeight: '700' }]}>{m.name} · Flashcards</Text>
+        <Row style={{ justifyContent: 'space-between', marginBottom: space.md }}>
+          <Text style={[type.caption, { color: m.color, fontWeight: '700', flexShrink: 1 }]} numberOfLines={1}>
+            {m.name} · Flashcards
+          </Text>
           <Text style={type.caption}>
             {Math.min(index + 1, queue.length)} / {queue.length}
           </Text>
@@ -96,11 +98,13 @@ export default function DeckScreen() {
               <Text style={{ color: colors.white, fontSize: 22, lineHeight: 31, fontWeight: '700', marginTop: space.md }}>{card.back}</Text>
             </Animated.View>
           </Pressable>
-          <Row gap={space.md} style={{ paddingHorizontal: space.xl, opacity: flipped ? 1 : 0.35 }}>
-            <Button label="Still learning" icon="refresh" variant="ghost" style={{ flex: 1 }} disabled={!flipped} onPress={() => grade(false)} />
-            <Button label="Knew it" icon="checkmark" variant="accent" style={{ flex: 1 }} disabled={!flipped} onPress={() => grade(true)} />
+          <Row gap={space.md} style={{ paddingHorizontal: space.xl }}>
+            <Button label="Still learning" variant="ghost" style={{ flex: 1, paddingHorizontal: space.md }} disabled={!flipped} onPress={() => grade(false)} />
+            <Button label="Knew it" icon="checkmark" variant="accent" style={{ flex: 1, paddingHorizontal: space.md }} disabled={!flipped} onPress={() => grade(true)} />
           </Row>
-          <Text style={[type.caption, { textAlign: 'center', marginTop: space.md, fontSize: 13 }]}>Spaced repetition · box {card.box + 1} of 5</Text>
+          <Text style={[type.caption, { textAlign: 'center', marginTop: space.lg }]}>
+            Spaced repetition · box {card.box + 1} of 5
+          </Text>
         </>
       ) : null}
     </View>

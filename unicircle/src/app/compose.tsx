@@ -51,7 +51,7 @@ export default function Compose() {
             <Chip key={t} label={t} active={tag === t} onPress={() => setTag(tag === t ? undefined : t)} />
           ))}
         </View>
-        <Text style={[type.caption, { marginTop: space.xl, fontSize: 13 }]}>
+        <Text style={[type.caption, { marginTop: space.xl }]}>
           Posts are visible only to the people you choose. There are no like counts or followers on UniCircle.
         </Text>
       </ScrollView>

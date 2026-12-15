@@ -104,7 +104,7 @@ function ListingCard({ listing: l, match: m, saved }: { listing: FlatmateListing
             {p.course} · {p.year}
           </Text>
           {mutual.length > 0 && (
-            <Text style={[type.caption, { fontSize: 13, color: colors.lavenderInk, fontWeight: '600' }]} numberOfLines={1}>
+            <Text style={[type.caption, { color: colors.lavenderInk, fontWeight: '600' }]} numberOfLines={1}>
               {mutualLabel(mutual)}
             </Text>
           )}

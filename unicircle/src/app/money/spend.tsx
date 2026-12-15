@@ -34,7 +34,7 @@ export default function LogSpend() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
       <SheetHeader title="Log spending" onClose={close} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: insets.bottom + 48 }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center', marginTop: space.lg }}>
           <Row gap={4} style={{ alignItems: 'center' }}>
             <Text style={{ fontSize: 40, fontWeight: '700', color: colors.textMuted }}>£</Text>

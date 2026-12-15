@@ -76,11 +76,11 @@ export default function MoneyEdit() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
       <SheetHeader title={existing ? existing.label : kind === 'income' ? 'Add money coming in' : 'Add a cost'} onClose={close} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
-        {!existing && (
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: insets.bottom + 48 }} keyboardShouldPersistTaps="handled">
+        {!existing && presets.some((p) => !taken.has(p.label)) && (
           <>
-            <Text style={[type.micro, { marginBottom: space.sm }]}>Pick one</Text>
-            <Row gap={space.sm} style={{ flexWrap: 'wrap', marginBottom: space.lg }}>
+            <Text style={[type.micro, { marginBottom: space.sm }]}>Suggestions</Text>
+            <Row gap={space.sm} style={{ flexWrap: 'wrap', marginBottom: space.xl }}>
               {presets
                 .filter((p) => !taken.has(p.label))
                 .map((p) => (

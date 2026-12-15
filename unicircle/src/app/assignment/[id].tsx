@@ -60,7 +60,7 @@ export default function AssignmentScreen() {
         right={
           <IconButton
             icon="trash-outline"
-            size={38}
+            size={40}
             label="Delete"
             onPress={() => {
               actions.removeAssignment(a.id);
@@ -71,14 +71,25 @@ export default function AssignmentScreen() {
       />
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
         <FadeIn>
-          <Row gap={6}>
+          <Row gap={8}>
             <Tag label={a.kind} />
             <Tag label={a.submitted ? 'Submitted' : relativeDay(a.due)} color={a.submitted ? colors.success : tone.color} bg={a.submitted ? colors.successSoft : tone.bg} />
           </Row>
-          <Text style={[type.title, { marginTop: space.md }]}>{a.title}</Text>
-          <Text style={[type.caption, { marginTop: 6 }]}>
-            {m.name} · due {fmtDate(a.due)} at {fmtTime(a.due)} · {a.weight}% of module{a.wordCount ? ` · ${a.wordCount.toLocaleString()} words` : ''}
-          </Text>
+          <Text style={[type.title, { marginTop: space.md, lineHeight: 31 }]}>{a.title}</Text>
+          {/* One fact per line, so nothing important hides in a long sentence. */}
+          <View style={{ marginTop: space.lg, gap: 10 }}>
+            {[
+              { icon: 'book-outline' as const, text: m.name, color: m.color },
+              { icon: 'calendar-outline' as const, text: `Due ${fmtDate(a.due)} at ${fmtTime(a.due)}` },
+              { icon: 'pie-chart-outline' as const, text: `${a.weight}% of the module` },
+              ...(a.wordCount ? [{ icon: 'document-text-outline' as const, text: `${a.wordCount.toLocaleString()} words` }] : []),
+            ].map((f) => (
+              <Row key={f.icon} gap={10}>
+                <Ionicons name={f.icon} size={18} color={f.color || colors.textMuted} />
+                <Text style={[type.body, { flex: 1, color: colors.textMuted, lineHeight: 22 }]}>{f.text}</Text>
+              </Row>
+            ))}
+          </View>
         </FadeIn>
 
         <Card style={{ marginTop: space.xl }}>
@@ -86,7 +97,7 @@ export default function AssignmentScreen() {
             <Ring value={p} size={64} color={m.color} />
             <View style={{ flex: 1 }}>
               <Text style={type.subheading}>{a.submitted ? 'Submitted — well done' : p === 1 ? 'Ready to submit' : `${daysUntil(a.due)} days left`}</Text>
-              <Text style={type.caption}>
+              <Text style={[type.caption, { marginTop: 2 }]}>
                 {a.milestones.filter((x) => x.done).length} of {a.milestones.length} steps complete
               </Text>
             </View>
@@ -96,11 +107,11 @@ export default function AssignmentScreen() {
               <PressableScale
                 key={ms.id}
                 onPress={() => actions.toggleMilestone(a.id, ms.id)}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10 }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12 }}
               >
                 <Ionicons name={ms.done ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={ms.done ? m.color : colors.textFaint} />
                 <Text style={[type.body, { flex: 1, color: ms.done ? colors.textMuted : colors.text, textDecorationLine: ms.done ? 'line-through' : 'none' }]}>{ms.title}</Text>
-                {ms.due ? <Text style={[type.caption, { fontSize: 13 }]}>{fmtDate(ms.due)}</Text> : null}
+                {ms.due ? <Text style={type.caption}>{fmtDate(ms.due)}</Text> : null}
               </PressableScale>
             ))}
             <Row gap={space.sm} style={{ marginTop: space.sm }}>
@@ -109,7 +120,7 @@ export default function AssignmentScreen() {
                 onChangeText={setNewStep}
                 placeholder="Add a step"
                 placeholderTextColor={colors.textFaint}
-                style={{ flex: 1, height: 40, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, paddingHorizontal: 14, color: colors.text }}
+                style={{ flex: 1, height: 48, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, paddingHorizontal: 18, color: colors.text, fontSize: 16 }}
                 onSubmitEditing={() => {
                   if (!newStep.trim()) return;
                   actions.updateAssignment(a.id, (x) => ({ ...x, milestones: [...x.milestones, { id: uid('ms'), title: newStep.trim(), done: false }] }));
@@ -126,11 +137,11 @@ export default function AssignmentScreen() {
         </Card>
 
         <View style={{ marginTop: space.xxl }}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Text style={type.heading}>AI guidance</Text>
+          <Text style={type.heading}>AI guidance</Text>
+          <View style={{ alignItems: 'flex-start', marginTop: space.sm }}>
             <Tag label="Guidance, not ghost-writing" color={colors.textMuted} bg={colors.surfaceAlt} />
-          </Row>
-          <Text style={[type.caption, { marginTop: 4, lineHeight: 21 }]}>
+          </View>
+          <Text style={[type.caption, { marginTop: space.sm, lineHeight: 21 }]}>
             Get a plan, research and writing tips, and feedback on your draft. UniCircle never writes your work for you.
           </Text>
           <Button

@@ -71,7 +71,7 @@ export default function LectureScreen() {
         right={
           <IconButton
             icon="trash-outline"
-            size={38}
+            size={40}
             label="Delete lecture"
             onPress={() => {
               actions.removeLecture(lecture.id);

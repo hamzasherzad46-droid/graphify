@@ -43,23 +43,24 @@ function Feed() {
   return (
     <FadeIn style={{ marginTop: space.lg }}>
       {s.friendRequests.length > 0 && (
-        <View style={{ paddingHorizontal: space.xl, marginBottom: space.md }}>
+        <View style={{ paddingHorizontal: space.xl, marginBottom: space.lg, gap: space.md }}>
           {s.friendRequests.map((id) => {
             const p = personById(s, id);
             return (
-              <Card key={id} tone="lavender" style={{ padding: space.md }}>
-                <Row gap={space.md}>
-                  <PressableScale onPress={() => openPerson(id)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-                    <Avatar name={p.name} color={p.color} size={40} photo={photoOf(s, p.id)} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={type.bodyStrong}>{p.name}</Text>
-                      <Text style={type.caption} numberOfLines={1}>
-                        {mutualLabel(mutualFriends(s, id)) || `wants to be friends · ${p.course}`}
-                      </Text>
-                    </View>
-                  </PressableScale>
-                  <IconButton icon="close" size={34} label="Decline" onPress={() => actions.declineFriend(id)} />
-                  <IconButton icon="checkmark" size={34} tone="navy" label="Accept" onPress={() => befriend(id)} />
+              <Card key={id} tone="lavender" style={{ padding: space.lg }}>
+                <PressableScale onPress={() => openPerson(id)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+                  <Avatar name={p.name} color={p.color} size={48} photo={photoOf(s, p.id)} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[type.micro, { color: colors.lavenderInk, marginBottom: 2 }]}>Friend request</Text>
+                    <Text style={type.bodyStrong}>{p.name}</Text>
+                    <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={2}>
+                      {mutualLabel(mutualFriends(s, id)) || `${p.course} · ${p.year}`}
+                    </Text>
+                  </View>
+                </PressableScale>
+                <Row gap={space.sm} style={{ marginTop: space.lg }}>
+                  <Button label="Not now" small variant="ghost" style={{ flex: 1 }} onPress={() => actions.declineFriend(id)} />
+                  <Button label="Accept" icon="checkmark" small style={{ flex: 1 }} onPress={() => befriend(id)} />
                 </Row>
               </Card>
             );
@@ -73,23 +74,27 @@ function Feed() {
           flexDirection: 'row',
           alignItems: 'center',
           gap: space.md,
-          padding: space.md,
+          paddingVertical: space.md,
+          paddingLeft: space.md,
+          paddingRight: space.lg,
           backgroundColor: colors.surface,
           borderRadius: radius.pill,
           borderWidth: 1,
           borderColor: colors.border,
         }}
       >
-        <Avatar name={s.profile.name || 'You'} color={colors.lavenderInk} size={34} photo={s.profile.photo?.uri} />
-        <Text style={[type.body, { color: colors.textFaint, flex: 1 }]}>Share something with your circle…</Text>
+        <Avatar name={s.profile.name || 'You'} color={colors.lavenderInk} size={38} photo={s.profile.photo?.uri} />
+        <Text style={[type.body, { color: colors.textMuted, flex: 1 }]} numberOfLines={1}>
+          Share with your circle…
+        </Text>
         <Ionicons name="image-outline" size={20} color={colors.textMuted} />
       </PressableScale>
-      <View style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.lg }}>
+      <View style={{ paddingHorizontal: space.xl, gap: space.lg, marginTop: space.xl }}>
         {posts.map((p) => (
           <PostCard key={p.id} post={p} />
         ))}
         {!posts.length && <Empty icon="people-outline" title="Your circle is quiet" body="Add friends or join your course communities to see posts here." />}
-        <Text style={[type.caption, { textAlign: 'center', fontSize: 13, marginTop: space.sm }]}>You’re all caught up · no follower counts, ever</Text>
+        <Text style={[type.caption, { textAlign: 'center', marginTop: space.md }]}>You’re all caught up · no follower counts, ever</Text>
       </View>
     </FadeIn>
   );
@@ -100,20 +105,20 @@ function Messages() {
   const threads = [...s.threads].sort((a, b) => (b.messages[b.messages.length - 1]?.at || '').localeCompare(a.messages[a.messages.length - 1]?.at || ''));
   return (
     <FadeIn style={{ marginTop: space.lg }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.xl, paddingBottom: space.md }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.xl, paddingBottom: space.xl }}>
         {s.friends.map((id) => {
           const p = personById(s, id);
           return (
-            <PressableScale key={id} onPress={() => router.push(`/chat/${actions.threadWith(id)}`)} style={{ alignItems: 'center', width: 62 }}>
-              <Avatar name={p.name} color={p.color} size={54} photo={photoOf(s, p.id)} />
-              <Text style={[type.caption, { fontSize: 13, marginTop: 6 }]} numberOfLines={1}>
+            <PressableScale key={id} onPress={() => router.push(`/chat/${actions.threadWith(id)}`)} style={{ alignItems: 'center', width: 64 }}>
+              <Avatar name={p.name} color={p.color} size={56} photo={photoOf(s, p.id)} />
+              <Text style={[type.caption, { color: colors.ink, marginTop: 8 }]} numberOfLines={1}>
                 {p.name.split(' ')[0]}
               </Text>
             </PressableScale>
           );
         })}
       </ScrollView>
-      <View style={{ paddingHorizontal: space.xl, gap: space.sm }}>
+      <View style={{ paddingHorizontal: space.xl, gap: space.md }}>
         {threads.map((t) => {
           const people = t.participantIds.map((id) => personById(s, id));
           const last = t.messages[t.messages.length - 1];
@@ -122,7 +127,7 @@ function Messages() {
             <PressableScale
               key={t.id}
               onPress={() => router.push(`/chat/${t.id}`)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, backgroundColor: colors.surface, borderRadius: radius.lg }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border }}
             >
               {t.title ? (
                 <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: colors.lavenderSoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -133,12 +138,12 @@ function Messages() {
               )}
               <View style={{ flex: 1 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
-                  <Text style={type.bodyStrong} numberOfLines={1}>
+                  <Text style={[type.bodyStrong, { flexShrink: 1 }]} numberOfLines={1}>
                     {title}
                   </Text>
-                  <Text style={[type.caption, { fontSize: 13 }]}>{last ? timeAgo(last.at) : ''}</Text>
+                  <Text style={type.caption}>{last ? timeAgo(last.at) : ''}</Text>
                 </Row>
-                <Text style={[type.caption, t.unread ? { color: colors.ink, fontWeight: '700' } : null]} numberOfLines={1}>
+                <Text style={[type.caption, { marginTop: 3 }, t.unread ? { color: colors.ink, fontWeight: '700' } : null]} numberOfLines={2}>
                   {last ? `${last.fromId === 'me' ? 'You: ' : ''}${last.text}` : 'Say hello 👋'}
                 </Text>
               </View>
@@ -157,16 +162,16 @@ function Communities() {
   const discover = s.communities.filter((c) => !c.joined);
   const icon = { University: 'school', Course: 'book', 'Year group': 'people', Module: 'albums', 'Study group': 'bulb' } as const;
   const Item = ({ c }: { c: (typeof s.communities)[number] }) => (
-    <Card onPress={() => router.push(`/community/${c.id}`)} style={{ padding: space.md }}>
+    <Card onPress={() => router.push(`/community/${c.id}`)} style={{ padding: space.lg }}>
       <Row gap={space.md}>
         <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: c.joined ? colors.navy : colors.lavenderSoft, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name={icon[c.kind]} size={20} color={c.joined ? colors.lavender : colors.lavenderInk} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={type.bodyStrong} numberOfLines={1}>
+          <Text style={type.bodyStrong} numberOfLines={2}>
             {c.name}
           </Text>
-          <Text style={type.caption} numberOfLines={1}>
+          <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={2}>
             {c.kind} · {c.description}
           </Text>
         </View>
@@ -177,14 +182,14 @@ function Communities() {
   return (
     <FadeIn>
       <Section title="Your communities">
-        <View style={{ paddingHorizontal: space.xl, gap: space.sm }}>
+        <View style={{ paddingHorizontal: space.xl, gap: space.md }}>
           {joined.map((c) => (
             <Item key={c.id} c={c} />
           ))}
         </View>
       </Section>
       <Section title="Discover">
-        <View style={{ paddingHorizontal: space.xl, gap: space.sm }}>
+        <View style={{ paddingHorizontal: space.xl, gap: space.md }}>
           {discover.map((c) => (
             <Item key={c.id} c={c} />
           ))}

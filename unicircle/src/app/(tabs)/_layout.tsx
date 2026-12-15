@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Platform, View } from 'react-native';
+import { Animated, Platform, useWindowDimensions, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/tabs';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +21,8 @@ const TABS: { name: string; title: string; icon: IconName; iconActive: IconName 
 export default function TabsLayout() {
   const { profile, threads, friendRequests } = useApp();
   const insets = useSafeAreaInsets();
+  // Six tabs share the bar: on narrow phones the labels tighten slightly so "Campus" never gets cut off.
+  const narrow = useWindowDimensions().width < 380;
   if (!profile.onboarded) return <Redirect href="/onboarding" />;
   const unread = threads.reduce((a, t) => a + t.unread, 0) + friendRequests.length;
 
@@ -33,11 +35,11 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.bg },
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.textFaint,
-        tabBarLabelStyle: { fontSize: 11.5, lineHeight: 15, fontWeight: '700', marginTop: 2 },
+        tabBarLabelStyle: { fontSize: narrow ? 10.5 : 11.5, lineHeight: 15, fontWeight: '700', marginTop: 2, letterSpacing: narrow ? -0.1 : 0 },
         tabBarStyle: {
           position: 'absolute',
-          left: 12,
-          right: 12,
+          left: narrow ? 8 : 12,
+          right: narrow ? 8 : 12,
           bottom: Math.max(insets.bottom, 14),
           height: 74,
           paddingTop: 6,
@@ -48,7 +50,7 @@ export default function TabsLayout() {
           ...(shadow as object),
           ...(Platform.OS === 'web' ? { boxShadow: '0 10px 40px rgba(14,26,58,0.12)' } : {}),
         },
-        tabBarItemStyle: { height: 62, paddingVertical: 4, justifyContent: 'center' },
+        tabBarItemStyle: { height: 62, paddingVertical: 4, paddingHorizontal: 0, justifyContent: 'center' },
       }}
     >
       {TABS.map((t) => (

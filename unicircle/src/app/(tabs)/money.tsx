@@ -93,7 +93,7 @@ export default function MoneyTab() {
             <SplitBar income={b.income} costs={b.costs} save={b.save} />
             <View style={{ gap: space.md, marginTop: space.lg }}>
               <Line label="Coming in" value={gbp(inPeriod(b.income, period))} />
-              <Line label="Costs" value={`− ${gbp(inPeriod(b.costs, period))}`} dot={colors.navy} />
+              <Line label="Costs" value={`− ${gbp(inPeriod(b.costs, period))}`} dot={colors.ink} />
               <Line label="Saving" value={`− ${gbp(inPeriod(b.save, period))}`} dot={colors.success} />
               <View style={{ height: 1, backgroundColor: colors.border }} />
               <Line label="Left to spend" value={gbp(inPeriod(b.left, period))} dot={short ? colors.danger : colors.blue} strong tone={short ? colors.danger : colors.ink} />
@@ -207,7 +207,7 @@ function Line({ label, value, dot, strong, tone }: { label: string; value: strin
 function SplitBar({ income, costs, save }: { income: number; costs: number; save: number }) {
   const total = Math.max(income, costs + save, 1);
   const parts = [
-    { v: costs, c: colors.navy },
+    { v: costs, c: colors.ink },
     { v: save, c: colors.success },
     { v: Math.max(0, income - costs - save), c: colors.blue },
   ];

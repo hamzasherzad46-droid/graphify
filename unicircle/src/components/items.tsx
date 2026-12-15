@@ -39,7 +39,7 @@ export function ClassRow({ s, now, added }: { s: ClassSession; now?: Date; added
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.successSoft, opacity: glow }]} />
       <View style={{ width: 50 }}>
         <Text style={[type.bodyStrong, { fontSize: 15 }]}>{s.start}</Text>
-        <Text style={[type.caption, { fontSize: 13 }]}>{s.end}</Text>
+        <Text style={type.caption}>{s.end}</Text>
       </View>
       <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: m.color }} />
       <View style={{ flex: 1 }}>
@@ -73,24 +73,26 @@ export function AssignmentCard({ a, compact }: { a: Assignment; compact?: boolea
   const tone = dueTone(a.due);
   return (
     <Card onPress={() => router.push(`/assignment/${a.id}`)} style={compact ? { width: 250 } : undefined}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Row gap={6} style={{ flex: 1, marginRight: space.sm }}>
-          <ModuleDot color={m.color} size={8} />
-          <Text style={[type.caption, { fontWeight: '700', flexShrink: 1 }]} numberOfLines={1}>{m.name}</Text>
-        </Row>
-        <Tag label={a.submitted ? 'Submitted' : relativeDay(a.due)} color={a.submitted ? colors.success : tone.color} bg={a.submitted ? colors.successSoft : tone.bg} />
+      <Row gap={8}>
+        <ModuleDot color={m.color} size={9} />
+        <Text style={[type.caption, { fontWeight: '700', flexShrink: 1 }]} numberOfLines={1}>
+          {m.name}
+        </Text>
       </Row>
-      <Text style={[type.subheading, { marginTop: space.sm, minHeight: compact ? 42 : undefined }]} numberOfLines={2}>
+      <Text style={[type.subheading, { marginTop: space.sm, lineHeight: 23, minHeight: compact ? 46 : undefined }]} numberOfLines={compact ? 2 : 3}>
         {a.title}
       </Text>
       <Text style={[type.caption, { marginTop: 4 }]}>
         {a.kind} · {a.weight}% · due {fmtDate(a.due)}
       </Text>
-      <View style={{ marginTop: space.md }}>
+      <View style={{ marginTop: space.lg }}>
         <ProgressBar value={p} color={m.color} />
-        <Text style={[type.caption, { marginTop: 6, fontSize: 13 }]}>
-          {a.milestones.filter((x) => x.done).length}/{a.milestones.length} steps done
-        </Text>
+        <Row style={{ justifyContent: 'space-between', marginTop: space.sm }}>
+          <Text style={type.caption}>
+            {a.milestones.filter((x) => x.done).length} of {a.milestones.length} steps done
+          </Text>
+          <Tag label={a.submitted ? 'Submitted' : relativeDay(a.due)} color={a.submitted ? colors.success : tone.color} bg={a.submitted ? colors.successSoft : tone.bg} />
+        </Row>
       </View>
     </Card>
   );

@@ -160,7 +160,7 @@ export default function Record() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
       <SheetHeader title="Record lecture" onClose={() => router.back()} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: insets.bottom + 48 }} keyboardShouldPersistTaps="handled">
         <Input label="Title" placeholder="e.g. Week 6 — Attention" value={title} onChangeText={setTitle} />
         <Text style={[type.micro, { marginBottom: 8 }]}>Module</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -245,7 +245,7 @@ export default function Record() {
           onPress={finish}
           style={{ marginTop: space.xl }}
         />
-        <Text style={[type.caption, { textAlign: 'center', marginTop: space.md, fontSize: 13 }]}>
+        <Text style={[type.caption, { textAlign: 'center', marginTop: space.md }]}>
           Always check your university’s policy and ask permission before recording a lecture.
         </Text>
       </ScrollView>

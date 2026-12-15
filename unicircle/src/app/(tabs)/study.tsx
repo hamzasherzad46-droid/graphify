@@ -111,7 +111,7 @@ export default function Study() {
           <Empty icon="mic-outline" title="No lectures yet" body="Record a lecture or paste your notes to get started." action="Record a lecture" onAction={() => router.push('/record')} />
         )}
         <Row style={{ justifyContent: 'center', marginTop: space.xl }}>
-          <Text style={[type.caption, { fontSize: 13 }]}>{aiMode === 'cloud' ? 'AI by UniCircle Cloud' : 'On-device AI · works offline'}</Text>
+          <Text style={type.caption}>{aiMode === 'cloud' ? 'AI by UniCircle Cloud' : 'On-device AI · works offline'}</Text>
         </Row>
       </Section>
     </Screen>

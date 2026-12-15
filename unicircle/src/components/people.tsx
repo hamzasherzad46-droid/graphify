@@ -1,6 +1,7 @@
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Avatar, Button, Row } from './ui';
+import { Ionicons } from '@expo/vector-icons';
+import { Avatar, Button, PressableScale, Row } from './ui';
 import { actions, getState, mutualFriends, mutualLabel, personById, relationship, useApp, photoOf } from '@/store';
 import { showToast } from '@/lib/toast';
 import { colors, space, type } from '@/lib/theme';
@@ -22,7 +23,7 @@ export function MutualFriends({ id, size = 24, center, empty }: { id: string; si
           </View>
         ))}
       </View>
-      <Text style={[type.caption, { flexShrink: 1 }]} numberOfLines={1}>
+      <Text style={[type.caption, { flexShrink: 1 }]} numberOfLines={2}>
         {mutualLabel(mutual)}
       </Text>
     </Row>
@@ -66,29 +67,49 @@ export function FriendButton({ id, small, style }: { id: string; small?: boolean
   return <Button label="Add friend" icon="person-add-outline" small={small} style={style} onPress={() => befriend(id)} />;
 }
 
-/** A person in a list: tap to open their profile. Subtitle prefers friends you share over course. */
-export function PersonRow({ person: p, right, subtitle }: { person: Person; right?: React.ReactNode; subtitle?: string }) {
+/**
+ * A person in a list: tap to open their profile. Subtitle prefers friends you share over course.
+ * `right` is for a compact control; `below` puts a full button under the name so nothing gets cut off.
+ */
+export function PersonRow({ person: p, right, below, subtitle }: { person: Person; right?: React.ReactNode; below?: React.ReactNode; subtitle?: string }) {
   const s = useApp();
   const mutual = mutualFriends(s, p.id);
   return (
     <Pressable onPress={() => openPerson(p.id)} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-      <Row gap={space.md}>
-        <Avatar name={p.name} color={p.color} size={46} photo={photoOf(s, p.id)} />
+      <Row gap={space.md} style={below ? { alignItems: 'flex-start' } : undefined}>
+        <Avatar name={p.name} color={p.color} size={48} photo={photoOf(s, p.id)} />
         <View style={{ flex: 1 }}>
-          <Text style={type.bodyStrong} numberOfLines={1}>
+          <Text style={type.bodyStrong} numberOfLines={2}>
             {p.name}
           </Text>
-          <Text style={type.caption} numberOfLines={1}>
+          <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={2}>
             {subtitle ?? `${p.course} · ${p.year}`}
           </Text>
           {mutual.length > 0 && !subtitle && (
-            <Text style={[type.caption, { fontSize: 13, color: colors.lavenderInk }]} numberOfLines={1}>
+            <Text style={[type.caption, { color: colors.lavenderInk, marginTop: 2 }]} numberOfLines={2}>
               {mutualLabel(mutual)}
             </Text>
           )}
+          {below ? <View style={{ marginTop: space.md, alignItems: 'flex-start' }}>{below}</View> : null}
         </View>
         {right}
       </Row>
     </Pressable>
+  );
+}
+
+/** A round "message" shortcut for list rows: small enough to leave room for the name. */
+export function MessageButton({ id }: { id: string }) {
+  const s = useApp();
+  const first = personById(s, id).name.split(' ')[0];
+  return (
+    <PressableScale
+      onPress={() => router.push({ pathname: '/chat/[id]', params: { id: actions.threadWith(id) } })}
+      accessibilityRole="button"
+      accessibilityLabel={`Message ${first}`}
+      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.lavenderSoft, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.lavenderInk} />
+    </PressableScale>
   );
 }

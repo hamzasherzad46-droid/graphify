@@ -26,6 +26,10 @@
       #root, #root * { touch-action: manipulation; }
       [role="button"], [role="tab"], [role="link"] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: pointer; }
       input, textarea { -webkit-user-select: text; user-select: text; }
+      /* Fields draw their own focus colour; hide the browser's square black outline. */
+      input:focus, textarea:focus, input:focus-visible, textarea:focus-visible { outline: none; }
+      /* Keyboard users still get a clear ring on buttons and tabs. */
+      [role="button"]:focus-visible, [role="tab"]:focus-visible { outline: 2px solid #3D5BFF; outline-offset: 2px; }
       @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
       /* On a computer, keep the app phone-width in the middle. */
       @media (min-width: 640px) { #root { max-width: 430px; margin: 0 auto; box-shadow: 0 0 0 1px rgba(128,128,128,0.18), 0 20px 60px rgba(14,26,58,0.18); } }

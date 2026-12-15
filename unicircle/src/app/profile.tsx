@@ -52,10 +52,10 @@ export default function Profile() {
           <Button label="See how others see you" icon="eye-outline" small variant="ghost" style={{ marginTop: space.lg }} onPress={() => openPerson('me')} />
         </View>
 
-        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.md }]}>Profile photo</Text>
+        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.lg }]}>Profile photo</Text>
         <PhotoCard flow={flow} />
 
-        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.md }]}>Friends</Text>
+        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.lg }]}>Friends</Text>
         <Card onPress={() => router.push('/friends')} style={{ padding: space.lg }}>
           <Row gap={space.md}>
             <View style={{ flexDirection: 'row' }}>
@@ -67,51 +67,53 @@ export default function Profile() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={type.bodyStrong}>{friends.length ? 'Your friends' : 'Add friends'}</Text>
-              <Text style={type.caption} numberOfLines={1}>
+              <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={2}>
                 {s.friendRequests.length ? `${s.friendRequests.length} waiting for you` : friends.length ? friends.map((f) => f.name.split(' ')[0]).join(', ') : 'Find people from your course'}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+            <Ionicons name="chevron-forward" size={17} color={colors.textFaint} />
           </Row>
         </Card>
 
-        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.md }]}>Flatmates</Text>
+        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.lg }]}>Flatmates</Text>
         <Card onPress={() => router.push(s.myFlatmate ? '/flatmates/setup' : '/flatmates')} style={{ padding: space.lg }}>
           <Row gap={space.md}>
-            <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="home" size={17} color={colors.lavender} />
+            <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="home" size={18} color={colors.lavender} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={type.bodyStrong}>{s.myFlatmate ? (s.myFlatmate.kind === 'room' ? 'Room to fill' : 'Looking for flatmates') : 'Not looking right now'}</Text>
-              <Text style={type.caption} numberOfLines={1}>
+              <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={2}>
                 {s.myFlatmate
                   ? `${priceLabel(s.myFlatmate)} · ${s.myFlatmate.visible ? 'Shown on your profile' : 'Hidden'}`
                   : 'Add it to your profile to get matched'}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+            <Ionicons name="chevron-forward" size={17} color={colors.textFaint} />
           </Row>
         </Card>
 
         <Row gap={space.md} style={{ marginTop: space.xl }}>
           {stats.map((st) => (
-            <Card key={st.label} style={{ flex: 1, alignItems: 'center', padding: space.md }}>
+            <Card key={st.label} style={{ flex: 1, alignItems: 'center', paddingVertical: space.lg, paddingHorizontal: space.sm }}>
               <Text style={type.title}>{st.value}</Text>
-              <Text style={type.caption}>{st.label}</Text>
+              <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={1}>
+                {st.label}
+              </Text>
             </Card>
           ))}
         </Row>
-        <Text style={[type.caption, { textAlign: 'center', marginTop: space.sm, fontSize: 13 }]}>Your stats are private. Only you can see them.</Text>
+        <Text style={[type.caption, { textAlign: 'center', marginTop: space.md }]}>Your stats are private. Only you can see them.</Text>
 
-        <Row style={{ justifyContent: 'space-between', marginTop: space.xxl, marginBottom: space.md }}>
+        <Row style={{ justifyContent: 'space-between', marginTop: space.xxl, marginBottom: space.lg }}>
           <Text style={type.heading}>Modules</Text>
           <Button label="Add" icon="add" small variant="secondary" onPress={() => router.push({ pathname: '/add', params: { type: 'module' } })} />
         </Row>
         <Card style={{ paddingVertical: space.xs }}>
           {s.modules.map((m, i) => (
-            <Row key={m.id} gap={space.md} style={{ paddingVertical: space.md, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
+            <Row key={m.id} gap={space.md} style={{ paddingVertical: 17, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
               <ModuleDot color={m.color} />
-              <Text style={[type.bodyStrong, { flex: 1 }]} numberOfLines={1}>
+              <Text style={[type.bodyStrong, { flex: 1 }]} numberOfLines={2}>
                 {m.name}
               </Text>
             </Row>
@@ -119,14 +121,14 @@ export default function Profile() {
           {!s.modules.length && <Text style={[type.caption, { paddingVertical: space.md }]}>No modules yet.</Text>}
         </Card>
 
-        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.md }]}>Appearance</Text>
+        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.lg }]}>Appearance</Text>
         <Segmented
           options={['System', 'Light', 'Dark']}
           value={s.appearance === 'light' ? 'Light' : s.appearance === 'dark' ? 'Dark' : 'System'}
           onChange={(v) => actions.setAppearance(v.toLowerCase() as 'system' | 'light' | 'dark')}
         />
 
-        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.md }]}>AI</Text>
+        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.lg }]}>AI</Text>
         <Card tone={aiMode === 'cloud' ? 'blue' : 'lavender'}>
           <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
             <Ionicons name={aiMode === 'cloud' ? 'cloud-done' : 'phone-portrait'} size={20} color={aiMode === 'cloud' ? colors.blue : colors.lavenderInk} />
@@ -142,7 +144,7 @@ export default function Profile() {
         </Card>
 
         <Button label="Reset app" icon="refresh" variant="danger" style={{ marginTop: space.xxl }} onPress={reset} />
-        <Text style={[type.caption, { textAlign: 'center', marginTop: space.lg, fontSize: 13 }]}>UniCircle 1.0 · Made for UK students</Text>
+        <Text style={[type.caption, { textAlign: 'center', marginTop: space.lg }]}>UniCircle 1.0 · Made for UK students</Text>
       </ScrollView>
     </View>
   );

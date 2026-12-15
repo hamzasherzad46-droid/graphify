@@ -130,10 +130,11 @@ export default function Today() {
               return (
                 <ListItem
                   key={a.id}
+                  eyebrow={`Due ${relativeDay(a.due).toLowerCase()}`}
+                  eyebrowColor={tone.color}
                   title={a.title}
                   subtitle={`${m.name} · ${a.kind}`}
                   left={<ModuleDot color={m.color} />}
-                  right={<Text style={[type.caption, { color: tone.color, fontWeight: '600' }]}>{relativeDay(a.due)}</Text>}
                   onPress={() => router.push(`/assignment/${a.id}`)}
                 />
               );

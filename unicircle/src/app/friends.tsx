@@ -3,12 +3,12 @@ import { ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Group, Input, Row, SheetHeader } from '@/components/ui';
-import { FriendButton, PersonRow } from '@/components/people';
+import { FriendButton, MessageButton, PersonRow } from '@/components/people';
 import { actions, mutualFriends, useApp } from '@/store';
 import { colors, space, type } from '@/lib/theme';
 
 function Heading({ children }: { children: string }) {
-  return <Text style={[type.micro, { marginHorizontal: space.xl, marginTop: space.xxl, marginBottom: space.sm }]}>{children}</Text>;
+  return <Text style={[type.micro, { marginHorizontal: space.xl, marginTop: space.xxl, marginBottom: space.md }]}>{children}</Text>;
 }
 
 export default function Friends() {
@@ -38,12 +38,12 @@ export default function Friends() {
         {requests.length > 0 && (
           <>
             <Heading>Requests</Heading>
-            <View style={{ paddingHorizontal: space.xl, gap: space.sm }}>
+            <View style={{ paddingHorizontal: space.xl, gap: space.md }}>
               {requests.map((p) => (
                 <Card key={p.id} tone="lavender" style={{ padding: space.lg }}>
                   <PersonRow person={p} />
                   <Row gap={space.sm} style={{ marginTop: space.md }}>
-                    <Button label="Decline" small variant="ghost" style={{ flex: 1 }} onPress={() => actions.declineFriend(p.id)} />
+                    <Button label="Not now" small variant="ghost" style={{ flex: 1 }} onPress={() => actions.declineFriend(p.id)} />
                     <View style={{ flex: 1 }}>
                       <FriendButton id={p.id} small />
                     </View>
@@ -59,10 +59,7 @@ export default function Friends() {
           <Group>
             {friends.map((p) => (
               <View key={p.id} style={{ padding: space.lg }}>
-                <PersonRow
-                  person={p}
-                  right={<Button label="Message" small variant="secondary" onPress={() => router.push({ pathname: '/chat/[id]', params: { id: actions.threadWith(p.id) } })} />}
-                />
+                <PersonRow person={p} right={<MessageButton id={p.id} />} />
               </View>
             ))}
           </Group>
@@ -75,7 +72,7 @@ export default function Friends() {
           <Group>
             {others.map(({ p }) => (
               <View key={p.id} style={{ padding: space.lg }}>
-                <PersonRow person={p} right={<FriendButton id={p.id} small />} />
+                <PersonRow person={p} below={<FriendButton id={p.id} small />} />
               </View>
             ))}
           </Group>

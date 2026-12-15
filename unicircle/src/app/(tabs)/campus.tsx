@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Button, Card, Chip, FadeIn, ProgressBar, Row, Screen, Segmented, Tag } from '@/components/ui';
@@ -40,16 +40,16 @@ function FlatmatesEntry() {
   return (
     <Card onPress={() => router.push('/flatmates')} style={{ marginHorizontal: space.xl, marginBottom: space.xl, padding: space.lg }}>
       <Row gap={space.md}>
-        <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="home" size={20} color={colors.lavender} />
+        <View style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="home" size={22} color={colors.lavender} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={type.subheading}>Find flatmates</Text>
-          <Text style={type.caption} numberOfLines={1}>
+          <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={2}>
             {s.myFlatmate ? `${s.flatmates.length} students · ${rooms} rooms available` : 'Rooms and housemates matched to you'}
           </Text>
         </View>
-        <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+        <Ionicons name="chevron-forward" size={17} color={colors.textFaint} />
       </Row>
     </Card>
   );
@@ -66,13 +66,13 @@ function Events() {
           <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} color={c !== 'All' ? CAT_COLOR[c] : undefined} />
         ))}
       </ScrollView>
-      <View style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.lg }}>
+      <View style={{ paddingHorizontal: space.xl, gap: space.lg, marginTop: space.xl }}>
         {list.map((e) => (
           <Card key={e.id} style={{ padding: space.xl }}>
             <Row gap={space.lg} style={{ alignItems: 'flex-start' }}>
               <View style={{ width: 48, alignItems: 'center', paddingTop: 2 }}>
-                <Text style={{ fontSize: 12, fontWeight: '600', color: CAT_COLOR[e.category], letterSpacing: 0.6 }}>{fmtDate(e.date).split(' ')[2]?.toUpperCase()}</Text>
-                <Text style={{ fontSize: 24, fontWeight: '700', color: colors.ink, marginTop: 2 }}>{new Date(e.date).getDate()}</Text>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: CAT_COLOR[e.category], letterSpacing: 0.6 }}>{fmtDate(e.date).split(' ')[2]?.toUpperCase()}</Text>
+                <Text style={{ fontSize: 26, fontWeight: '700', color: colors.ink, marginTop: 2 }}>{new Date(e.date).getDate()}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[type.caption, { color: CAT_COLOR[e.category], fontWeight: '600' }]}>{e.category}</Text>
@@ -80,10 +80,10 @@ function Events() {
                 <Text style={[type.caption, { marginTop: 6 }]}>
                   {relativeDay(e.date)} · {fmtTime(e.date)}
                 </Text>
-                <Text style={type.caption} numberOfLines={1}>
+                <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={2}>
                   {e.place}
                 </Text>
-                <Text style={[type.body, { fontSize: 14, color: colors.textMuted, marginTop: space.md }]}>{e.blurb}</Text>
+                <Text style={[type.body, { fontSize: 15, lineHeight: 23, color: colors.textMuted, marginTop: space.md }]}>{e.blurb}</Text>
                 <Button
                   label={e.going ? 'Going' : 'I’m going'}
                   icon={e.going ? 'checkmark' : undefined}
@@ -105,7 +105,7 @@ function Spaces() {
   const s = useApp();
   const list = [...s.spaces].sort((a, b) => Number(b.saved) - Number(a.saved) || a.busyness - b.busyness);
   return (
-    <FadeIn style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.lg }}>
+    <FadeIn style={{ paddingHorizontal: space.xl, gap: space.lg, marginTop: space.xl }}>
       <Text style={type.caption}>Live occupancy estimates. Quietest spaces first.</Text>
       {list.map((sp) => {
         const tone = sp.busyness > 75 ? colors.danger : sp.busyness > 50 ? colors.warning : colors.success;
@@ -114,18 +114,21 @@ function Spaces() {
             <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <View style={{ flex: 1 }}>
                 <Text style={type.subheading}>{sp.name}</Text>
-                <Text style={type.caption}>
+                <Text style={[type.caption, { marginTop: 2 }]}>
                   {sp.building} · {sp.hours}
                 </Text>
               </View>
-              <Ionicons
-                name={sp.saved ? 'bookmark' : 'bookmark-outline'}
-                size={22}
-                color={sp.saved ? colors.lavenderInk : colors.textFaint}
+              <Pressable
                 onPress={() => actions.toggleSpace(sp.id)}
-              />
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel={sp.saved ? `Unsave ${sp.name}` : `Save ${sp.name}`}
+                style={{ padding: 4 }}
+              >
+                <Ionicons name={sp.saved ? 'bookmark' : 'bookmark-outline'} size={22} color={sp.saved ? colors.lavenderInk : colors.textMuted} />
+              </Pressable>
             </Row>
-            <Row style={{ marginTop: space.md }}>
+            <Row style={{ marginTop: space.lg }}>
               <View style={{ flex: 1 }}>
                 <ProgressBar value={sp.busyness / 100} color={tone} track={colors.surfaceAlt} />
               </View>
@@ -133,7 +136,7 @@ function Spaces() {
                 {sp.busyness > 75 ? 'Very busy' : sp.busyness > 50 ? 'Busy' : 'Quiet'}
               </Text>
             </Row>
-            <Row gap={6} style={{ marginTop: space.md, flexWrap: 'wrap' }}>
+            <Row gap={8} style={{ marginTop: space.md, flexWrap: 'wrap' }}>
               {sp.features.map((f) => (
                 <Tag key={f} label={f} color={colors.textMuted} bg={colors.surfaceAlt} />
               ))}
@@ -148,7 +151,7 @@ function Spaces() {
 function Societies() {
   const s = useApp();
   return (
-    <FadeIn style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.lg }}>
+    <FadeIn style={{ paddingHorizontal: space.xl, gap: space.lg, marginTop: space.xl }}>
       {s.societies.map((so) => (
         <Card key={so.id}>
           <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
@@ -166,14 +169,21 @@ function Societies() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={type.subheading}>{so.name}</Text>
-              <Text style={type.caption}>{so.category}</Text>
-              <Text style={[type.body, { fontSize: 14, marginTop: 6 }]}>{so.blurb}</Text>
-              <Row gap={6} style={{ marginTop: space.sm }}>
-                <Ionicons name="calendar-outline" size={13} color={colors.blue} />
-                <Text style={[type.caption, { color: colors.blue, fontWeight: '600' }]}>{so.nextMeet}</Text>
+              <Text style={[type.caption, { marginTop: 2 }]}>{so.category}</Text>
+              <Text style={[type.body, { fontSize: 15, lineHeight: 23, marginTop: space.sm }]}>{so.blurb}</Text>
+              <Row gap={8} style={{ marginTop: space.md }}>
+                <Ionicons name="calendar-outline" size={16} color={colors.blue} />
+                <Text style={[type.caption, { color: colors.blue, fontWeight: '600', flexShrink: 1 }]}>{so.nextMeet}</Text>
               </Row>
+              <Button
+                label={so.joined ? 'Member' : 'Join'}
+                icon={so.joined ? 'checkmark' : 'add'}
+                small
+                variant={so.joined ? 'secondary' : 'primary'}
+                style={{ alignSelf: 'flex-start', marginTop: space.lg }}
+                onPress={() => actions.toggleSociety(so.id)}
+              />
             </View>
-            <Button label={so.joined ? 'Member' : 'Join'} small variant={so.joined ? 'secondary' : 'primary'} onPress={() => actions.toggleSociety(so.id)} />
           </Row>
         </Card>
       ))}
@@ -184,27 +194,27 @@ function Societies() {
 function Info() {
   const s = useApp();
   return (
-    <FadeIn style={{ paddingHorizontal: space.xl, gap: space.sm, marginTop: space.lg }}>
+    <FadeIn style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.xl }}>
       {s.info.map((i) => (
-        <Card key={i.id} style={{ padding: space.md }}>
+        <Card key={i.id} style={{ padding: space.lg }}>
           <Row gap={space.md}>
-            <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.blueSoft, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name={i.icon as never} size={19} color={colors.blue} />
+            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.blueSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={i.icon as never} size={20} color={colors.blue} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={type.bodyStrong}>{i.title}</Text>
-              <Text style={type.caption}>{i.detail}</Text>
+              <Text style={[type.caption, { marginTop: 2 }]}>{i.detail}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+            <Ionicons name="chevron-forward" size={17} color={colors.textFaint} />
           </Row>
         </Card>
       ))}
-      <Card tone="navy" style={{ marginTop: space.md }}>
-        <Row gap={space.md}>
-          <Ionicons name="heart" size={20} color={colors.lavender} />
+      <Card tone="navy" style={{ marginTop: space.md, padding: space.xl }}>
+        <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
+          <Ionicons name="heart" size={22} color={colors.lavender} />
           <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.white, fontWeight: '700', fontSize: 15 }}>Need to talk to someone?</Text>
-            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginTop: 2, lineHeight: 20 }}>
+            <Text style={{ color: colors.white, fontWeight: '700', fontSize: 16 }}>Need to talk to someone?</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.78)', fontSize: 15, marginTop: 4, lineHeight: 22 }}>
               Text SHOUT to 85258 for free, 24/7 support, or call Samaritans on 116 123.
             </Text>
           </View>

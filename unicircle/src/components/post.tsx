@@ -26,22 +26,27 @@ export function PostCard({ post }: { post: Post }) {
     <Card style={{ padding: space.lg }}>
       <Row gap={space.md}>
         <Pressable onPress={() => openPerson(post.authorId)} accessibilityRole="button" accessibilityLabel={`${author.name}'s profile`}>
-          <Avatar name={author.name} color={author.color} size={42} photo={photoOf(s, author.id)} />
+          <Avatar name={author.name} color={author.color} size={44} photo={photoOf(s, author.id)} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={type.bodyStrong} onPress={() => openPerson(post.authorId)}>
+          <Text style={type.bodyStrong} onPress={() => openPerson(post.authorId)} numberOfLines={1}>
             {author.name}
           </Text>
-          <Text style={[type.caption, { fontSize: 13 }]} numberOfLines={1}>
+          <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={2}>
             {community ? `${community.name} · ` : `${author.course}${author.year ? ` · ${author.year}` : ''} · `}
             {timeAgo(post.at)}
           </Text>
         </View>
-        {post.tag ? <Tag label={post.tag} /> : null}
       </Row>
-      <Text style={[type.body, { marginTop: space.md }]}>{post.text}</Text>
+      {/* The tag gets its own line above the post, so names and details are never squeezed. */}
+      {post.tag ? (
+        <View style={{ alignItems: 'flex-start', marginTop: space.md }}>
+          <Tag label={post.tag} />
+        </View>
+      ) : null}
+      <Text style={[type.body, { marginTop: post.tag ? space.sm : space.md }]}>{post.text}</Text>
 
-      <Row style={{ marginTop: space.md, flexWrap: 'wrap' }} gap={6}>
+      <Row style={{ marginTop: space.lg, flexWrap: 'wrap' }} gap={8}>
         {EMOJI.map((e) => {
           const who = post.reactions[e] || [];
           const active = who.includes('me');
@@ -53,16 +58,16 @@ export function PostCard({ post }: { post: Post }) {
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 4,
-                paddingHorizontal: 10,
-                height: 32,
+                gap: 5,
+                paddingHorizontal: 12,
+                height: 36,
                 borderRadius: radius.pill,
                 backgroundColor: active ? colors.lavenderSoft : colors.surfaceAlt,
                 borderWidth: 1,
                 borderColor: active ? colors.lavenderInk : 'transparent',
               }}
             >
-              <Text style={{ fontSize: 15 }}>{e}</Text>
+              <Text style={{ fontSize: 16 }}>{e}</Text>
               <Row gap={0}>
                 {who
                   .filter((w) => w !== 'me')
@@ -78,24 +83,26 @@ export function PostCard({ post }: { post: Post }) {
         })}
         <PressableScale
           onPress={() => setOpen(!open)}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 32, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 36, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt }}
+          accessibilityRole="button"
+          accessibilityLabel={open ? 'Close reactions and replies' : 'React or reply'}
         >
-          <Ionicons name={open ? 'close' : mine ? 'happy' : 'happy-outline'} size={16} color={colors.textMuted} />
-          <Ionicons name="chatbubble-outline" size={15} color={colors.textMuted} />
-          {post.comments.length ? <Text style={[type.caption, { fontSize: 13 }]}>{post.comments.length}</Text> : null}
+          <Ionicons name={open ? 'close' : mine ? 'happy' : 'happy-outline'} size={17} color={colors.textMuted} />
+          <Ionicons name="chatbubble-outline" size={16} color={colors.textMuted} />
+          {post.comments.length ? <Text style={[type.caption, { color: colors.ink, fontWeight: '600' }]}>{post.comments.length}</Text> : null}
         </PressableScale>
       </Row>
 
       {(open || post.comments.length > 0) && (
-        <View style={{ marginTop: space.md, gap: space.sm }}>
+        <View style={{ marginTop: space.lg, gap: space.md }}>
           {post.comments.map((c) => {
             const p = personById(s, c.authorId);
             return (
               <Row key={c.id} gap={space.sm} style={{ alignItems: 'flex-start' }}>
-                <Avatar name={p.name} color={p.color} size={26} photo={photoOf(s, p.id)} />
-                <View style={{ flex: 1, backgroundColor: colors.surfaceAlt, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 }}>
+                <Avatar name={p.name} color={p.color} size={30} photo={photoOf(s, p.id)} />
+                <View style={{ flex: 1, backgroundColor: colors.surfaceAlt, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 }}>
                   <Text style={[type.caption, { color: colors.ink, fontWeight: '700' }]}>{p.name}</Text>
-                  <Text style={[type.body, { fontSize: 14 }]}>{c.text}</Text>
+                  <Text style={[type.body, { fontSize: 15, lineHeight: 22, marginTop: 2 }]}>{c.text}</Text>
                 </View>
               </Row>
             );
@@ -107,7 +114,7 @@ export function PostCard({ post }: { post: Post }) {
                 onChangeText={setReply}
                 placeholder="Write a reply…"
                 placeholderTextColor={colors.textFaint}
-                style={{ flex: 1, height: 40, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, paddingHorizontal: 14, fontSize: 14, color: colors.text }}
+                style={{ flex: 1, height: 44, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, paddingHorizontal: 16, fontSize: 16, color: colors.text }}
                 onSubmitEditing={() => {
                   if (reply.trim()) actions.comment(post.id, reply.trim());
                   setReply('');
@@ -118,7 +125,9 @@ export function PostCard({ post }: { post: Post }) {
                   if (reply.trim()) actions.comment(post.id, reply.trim());
                   setReply('');
                 }}
-                style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' }}
+                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' }}
+                accessibilityRole="button"
+                accessibilityLabel="Send reply"
               >
                 <Ionicons name="arrow-up" size={18} color={colors.white} />
               </PressableScale>

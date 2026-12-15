@@ -162,8 +162,8 @@ export default function FlatmateDetail() {
         }}
       >
         <Row gap={space.sm}>
-          <Button label="Profile" icon="person-outline" variant="ghost" style={{ flex: 1 }} onPress={() => openPerson(l.personId)} />
-          <Button label={`Message ${first}`} icon="chatbubble-ellipses" style={{ flex: 2 }} onPress={message} />
+          <Button label="Profile" icon="person-outline" variant="ghost" style={{ flex: 1, paddingHorizontal: space.md }} onPress={() => openPerson(l.personId)} />
+          <Button label={`Message ${first}`} icon="chatbubble-ellipses" style={{ flex: 1.7, paddingHorizontal: space.md }} onPress={message} />
         </Row>
       </View>
     </View>

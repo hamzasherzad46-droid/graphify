@@ -163,7 +163,7 @@ export default function Ask() {
                 <Row gap={6} style={{ marginTop: space.sm, flexWrap: 'wrap' }}>
                   <Ionicons name="document-text-outline" size={12} color={colors.lavenderInk} />
                   {m.sources.map((src) => (
-                    <Text key={src} style={[type.caption, { fontSize: 13, color: colors.lavenderInk }]}>
+                    <Text key={src} style={[type.caption, { color: colors.lavenderInk }]}>
                       {src}
                     </Text>
                   ))}
@@ -223,7 +223,7 @@ export default function Ask() {
             <Ionicons name="arrow-up" size={20} color={colors.white} />
           </PressableScale>
         </Row>
-        <Text style={[type.caption, { fontSize: 12, textAlign: 'center', marginTop: 6 }]}>
+        <Text style={[type.caption, { fontSize: 13, textAlign: 'center', marginTop: 6 }]}>
           {aiMode === 'cloud' ? 'AI can make mistakes. Check important details with your lecturer.' : 'On-device mode: answers quote your lecture notes directly.'}
         </Text>
       </View>

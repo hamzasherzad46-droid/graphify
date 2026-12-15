@@ -35,7 +35,7 @@ function ModuleList({ value, onChange, label, optional }: { value: string; onCha
     <PressableScale
       key={key}
       onPress={onPress}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 14, paddingHorizontal: space.lg, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth * 2, borderTopColor: colors.border }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 17, paddingHorizontal: space.lg, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth * 2, borderTopColor: colors.border }}
     >
       {children}
     </PressableScale>
@@ -52,23 +52,23 @@ function ModuleList({ value, onChange, label, optional }: { value: string; onCha
             <>
               <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: m.color }} />
               <View style={{ flex: 1 }}>
-                <Text style={[type.bodyStrong, { fontSize: 15 }]} numberOfLines={1}>
+                <Text style={type.bodyStrong} numberOfLines={2}>
                   {m.name}
                 </Text>
               </View>
               <View
                 style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 11,
+                  width: 24,
+                  height: 24,
+                  borderRadius: 12,
                   borderWidth: on ? 0 : 1.5,
-                  borderColor: colors.border,
+                  borderColor: colors.textFaint,
                   backgroundColor: on ? colors.blue : 'transparent',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                {on && <Ionicons name="checkmark" size={14} color={colors.white} />}
+                {on && <Ionicons name="checkmark" size={15} color={colors.white} />}
               </View>
             </>,
             () => onChange(optional && on ? '' : m.id),
@@ -78,8 +78,8 @@ function ModuleList({ value, onChange, label, optional }: { value: string; onCha
           'new',
           mods.length === 0,
           <>
-            <Ionicons name="add" size={18} color={colors.blue} />
-            <Text style={[type.bodyStrong, { fontSize: 15, color: colors.blue }]}>New module</Text>
+            <Ionicons name="add" size={20} color={colors.blue} />
+            <Text style={[type.bodyStrong, { color: colors.blue }]}>New module</Text>
           </>,
           () => router.push({ pathname: '/add', params: { type: 'module' } }),
         )}
@@ -97,7 +97,7 @@ function DatePicker({ value, onChange, label = 'Date', range = 60 }: { value: Da
   return (
     <>
       <Text style={[type.micro, { marginBottom: 8 }]}>{label}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: space.lg }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: space.xl }}>
         {Array.from({ length: range }, (_, i) => addDays(today, i)).map((d) => {
           const active = startOfDay(value).getTime() === d.getTime();
           return (
@@ -105,8 +105,8 @@ function DatePicker({ value, onChange, label = 'Date', range = 60 }: { value: Da
               key={d.toISOString()}
               onPress={() => onChange(d)}
               style={{
-                width: 52,
-                paddingVertical: 8,
+                width: 58,
+                paddingVertical: 10,
                 alignItems: 'center',
                 borderRadius: radius.md,
                 backgroundColor: active ? colors.navy : colors.surface,
@@ -114,9 +114,9 @@ function DatePicker({ value, onChange, label = 'Date', range = 60 }: { value: Da
                 borderColor: active ? colors.navy : colors.border,
               }}
             >
-              <Text style={{ fontSize: 12, fontWeight: '700', color: active ? colors.lavender : colors.textMuted }}>{DAY_SHORT[weekday(d)]}</Text>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: active ? colors.white : colors.ink }}>{d.getDate()}</Text>
-              <Text style={{ fontSize: 11, color: active ? colors.lavender : colors.textFaint }}>{d.toLocaleDateString('en-GB', { month: 'short' })}</Text>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: active ? colors.lavender : colors.textMuted }}>{DAY_SHORT[weekday(d)]}</Text>
+              <Text style={{ fontSize: 19, fontWeight: '800', color: active ? colors.white : colors.ink, marginVertical: 1 }}>{d.getDate()}</Text>
+              <Text style={{ fontSize: 12, color: active ? colors.lavender : colors.textMuted }}>{d.toLocaleDateString('en-GB', { month: 'short' })}</Text>
             </PressableScale>
           );
         })}
@@ -292,12 +292,12 @@ export default function Add() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
       <SheetHeader title={editing ? 'Edit transcript' : TITLES[kind]} onClose={() => router.back()} closeIcon="close" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: insets.bottom + 48 }} keyboardShouldPersistTaps="handled">
         {kind === 'module' && (
           <>
             <Input label="Module" placeholder="e.g. Organic Chemistry" value={title} onChangeText={setTitle} autoFocus />
             <Input label="Module code (optional)" placeholder="e.g. CHEM1101" value={code} onChangeText={setCode} autoCapitalize="characters" />
-            <Text style={[type.caption, { marginTop: -space.sm, marginBottom: space.lg }]}>
+            <Text style={[type.caption, { marginTop: -space.md, marginBottom: space.xl }]}>
               The code on your uni timetable. Only used to match classes when you sync it.
             </Text>
           </>
@@ -308,14 +308,23 @@ export default function Add() {
             <Input label="Class" placeholder="e.g. Psychology lecture" value={title} onChangeText={setTitle} autoFocus />
 
             <Text style={[type.micro, { marginBottom: 8 }]}>Day</Text>
-            <Row gap={6} style={{ marginBottom: space.xl }}>
+            <Row gap={8} style={{ marginBottom: space.xl }}>
               {DAY_SHORT.slice(0, 5).map((d, i) => (
                 <PressableScale
                   key={d}
                   onPress={() => setDay(i)}
-                  style={{ flex: 1, paddingVertical: 12, borderRadius: radius.pill, alignItems: 'center', backgroundColor: day === i ? colors.navy : colors.surface }}
+                  style={{
+                    flex: 1,
+                    height: 46,
+                    justifyContent: 'center',
+                    borderRadius: radius.pill,
+                    alignItems: 'center',
+                    backgroundColor: day === i ? colors.navy : colors.surface,
+                    borderWidth: 1,
+                    borderColor: day === i ? colors.navy : colors.border,
+                  }}
                 >
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: day === i ? colors.white : colors.ink }}>{d}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: day === i ? colors.white : colors.ink }}>{d}</Text>
                 </PressableScale>
               ))}
             </Row>
@@ -345,7 +354,7 @@ export default function Add() {
             <ModulePicker value={moduleId} onChange={setModuleId} />
             <Input label="Title" placeholder="e.g. Critical review essay" value={title} onChangeText={setTitle} />
             <Text style={[type.micro, { marginBottom: 8 }]}>Type</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: space.lg }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: space.xl }}>
               {ASSIGNMENT_KINDS.map((k) => (
                 <Chip key={k} label={k} active={assignmentKind === k} onPress={() => setAssignmentKind(k)} />
               ))}
@@ -401,9 +410,9 @@ export default function Add() {
 
         {kind === 'calendar' && (
           <>
-            <Card tone="blue" style={{ marginBottom: space.lg }}>
+            <Card tone="blue" style={{ marginBottom: space.xl }}>
               <Text style={type.bodyStrong}>Where to find your link</Text>
-              <Text style={[type.caption, { marginTop: 4, lineHeight: 21 }]}>
+              <Text style={[type.caption, { marginTop: 6, lineHeight: 21 }]}>
                 Open your university’s online timetable, look for “Subscribe”, “Export” or “iCal”, and copy the link (it usually ends in .ics). Weekly classes repeat automatically, and each class is matched to the right module.
               </Text>
             </Card>

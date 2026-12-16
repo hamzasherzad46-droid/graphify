@@ -74,16 +74,10 @@ export function boxAround([lat, lon]: [number, number], km = 0.6): Box {
 }
 
 /** The same centre, `f` times wider. */
-function grow([s, w, n, e]: Box, f: number): Box {
+export function grow([s, w, n, e]: Box, f: number): Box {
   const cy = (s + n) / 2;
   const cx = (w + e) / 2;
   return [cy - ((n - s) * f) / 2, cx - ((e - w) * f) / 2, cy + ((n - s) * f) / 2, cx + ((e - w) * f) / 2];
-}
-
-/** An interactive OpenStreetMap view of `box` with a pin. */
-export function mapUrl(box: Box, pin: [number, number]) {
-  const [s, w, n, e] = box.map((x) => x.toFixed(5));
-  return `https://www.openstreetmap.org/export/embed.html?bbox=${w}%2C${s}%2C${e}%2C${n}&layer=mapnik&marker=${pin[0].toFixed(5)}%2C${pin[1].toFixed(5)}`;
 }
 
 const isApple = () => Platform.OS === 'ios' || (Platform.OS === 'web' && typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent));

@@ -55,6 +55,12 @@
           "photosPermission": "UniCircle uses your photos so you can choose a profile picture.",
           "cameraPermission": false
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "UniCircle shows where you are on your campus map and gives you walking directions. Your location stays on your phone."
+        }
       ]
     ],
     "experiments": {

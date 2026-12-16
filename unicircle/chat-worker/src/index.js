@@ -132,6 +132,26 @@ export class Hub extends DurableObject {
     }
     // Keep-alive pings are answered by Cloudflare without waking this object.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
+    ctx.blockConcurrencyWhile(async () => this.removeTestAccounts());
+  }
+
+  /**
+   * One-off: remove the two accounts left behind by automated tests. An account is removed only if
+   * its name, university and course match exactly and it has no friends and no chats. Runs once.
+   */
+  removeTestAccounts() {
+    const KEY = 'cleanup_test_accounts_1';
+    this.sql.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    if (this.sql.exec('SELECT 1 FROM meta WHERE key = ?', KEY).toArray().length) return;
+    const TEST = [
+      { name: 'Amira Khan', university: 'University of Leeds', course: 'BSc Psychology' },
+      { name: 'Old Phone Test', university: 'University of Leeds', course: 'BSc Psychology' },
+    ];
+    for (const u of this.allUsers()) {
+      const match = TEST.some((t) => u.name === t.name && u.university === t.university && u.course === t.course);
+      if (match && !u.friends.size && !u.convWith.size) this.deleteMe(u);
+    }
+    this.sql.exec('INSERT INTO meta (key, value) VALUES (?, ?)', KEY, new Date().toISOString());
   }
 
   // -------------------------------------------------------------------------------------------

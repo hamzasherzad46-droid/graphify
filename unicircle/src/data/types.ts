@@ -290,9 +290,9 @@ export interface MoneyLine {
   freq: Freq;
 }
 
-export type SpendCategory = 'Eating out' | 'Going out' | 'Takeaway' | 'Shopping' | 'Other';
+export type SpendCategory = 'Food shop' | 'Eating out' | 'Takeaway' | 'Coffee & snacks' | 'Going out' | 'Travel' | 'Shopping' | 'Other';
 
-/** A bit of fun money spent, logged against this week's allowance. */
+/** Something bought, counted against this week's budget. */
 export interface Spend {
   id: ID;
   amount: number;
@@ -301,10 +301,29 @@ export interface Spend {
   at: string;
 }
 
+/** Money put into (or, when negative, taken out of) the savings pot. */
+export interface SaveEntry {
+  id: ID;
+  amount: number;
+  at: string;
+}
+
+/** Where the student normally lives: it decides which Student Finance service they use. */
+export type HomeNation = 'England' | 'Wales' | 'Scotland' | 'Northern Ireland';
+
 export interface Money {
+  /** Money in and fixed costs, used when the weekly budget is worked out rather than typed. */
   lines: MoneyLine[];
+  /** Old monthly saving from the first version of the budget. New budgets leave it at 0. */
   saveMonthly: number;
   spends: Spend[];
+  /** A weekly budget typed in directly. When unset it is worked out from `lines`. */
+  weekly?: number;
+  saves?: SaveEntry[];
+  goal?: { name: string; amount: number };
+  home?: HomeNation;
+  /** Monday (YYYY-MM-DD) of the last week whose leftover money we offered to save. */
+  sweptWeek?: string;
 }
 
 /** Something the student asked to be reminded about. `due` is a day, or a day and time when `timed`. */

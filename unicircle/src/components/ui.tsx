@@ -243,7 +243,8 @@ export function CountUp({
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [value]);
-  return <Text style={style}>{format(Math.round(shown))}</Text>;
+  // Whole numbers while counting; the exact value (pence included) once it lands.
+  return <Text style={style}>{format(shown === value ? value : Math.round(shown))}</Text>;
 }
 
 /** Gentle progress that eases to its new value. */
@@ -1121,9 +1122,12 @@ export function ListItem({
   subtitleStrong,
   accessibilityLabel,
   below,
+  subtitleLines = 2,
 }: {
   title: string;
   subtitle?: string;
+  /** How many lines the subtitle may wrap to before it's cut off. */
+  subtitleLines?: number;
   /** A short coloured line above the title, e.g. "In 4 days". */
   eyebrow?: string;
   eyebrowColor?: string;
@@ -1180,7 +1184,7 @@ export function ListItem({
               { marginTop: 3 },
               subtitleStrong && { color: colors.ink, fontWeight: "700" },
             ]}
-            numberOfLines={2}
+            numberOfLines={subtitleLines}
           >
             {subtitle}
           </Text>

@@ -50,7 +50,8 @@ export default function RootLayout() {
             <Stack.Screen name="class/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="flatmates/setup" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="money/setup" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="money/edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="money/save" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="money/links" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="money/spend" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="reminder" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           </Stack>

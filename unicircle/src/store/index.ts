@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppState, Assignment, ClassSession, Deck, Exam, Lecture, Module, MoneyLine, MyFlatmateProfile, Person, Profile, ProfilePhoto, Quiz, Reminder, ReportReason, Spend } from '@/data/types';
+import type { AppState, Assignment, ClassSession, Deck, Exam, HomeNation, Lecture, Module, MoneyLine, MyFlatmateProfile, Person, Profile, ProfilePhoto, Quiz, Reminder, ReportReason, SaveEntry, Spend } from '@/data/types';
 import { buildSeed } from '@/data/seed';
 import { uid } from '@/lib/id';
 import { addDays, isSameDay, startOfDay } from '@/lib/date';
@@ -380,11 +380,45 @@ export const actions = {
   setSaving(saveMonthly: number) {
     patch('money', (m) => ({ ...m, saveMonthly }));
   },
-  logSpend(x: Omit<Spend, 'id' | 'at'>) {
-    patch('money', (m) => ({ ...m, spends: [{ ...x, id: uid('sp'), at: new Date().toISOString() }, ...m.spends] }));
+  /** A weekly budget typed in directly. */
+  setWeekly(weekly: number) {
+    patch('money', (m) => ({ ...m, weekly }));
+  },
+  /** A weekly budget worked out from money in and fixed costs. Replaces the old lines and saving. */
+  setBudgetLines(lines: MoneyLine[]) {
+    patch('money', (m) => ({ ...m, lines, saveMonthly: 0, weekly: undefined }));
+  },
+  logSpend(x: Omit<Spend, 'id' | 'at'> & { at?: string }): Spend {
+    const spend: Spend = { ...x, id: uid('sp'), at: x.at ?? new Date().toISOString() };
+    patch('money', (m) => ({ ...m, spends: [spend, ...m.spends] }));
+    return spend;
+  },
+  updateSpend(id: string, p: Partial<Omit<Spend, 'id'>>) {
+    patch('money', (m) => ({ ...m, spends: replaceById(m.spends, id, (x) => ({ ...x, ...p })) }));
   },
   removeSpend(id: string) {
     patch('money', (m) => ({ ...m, spends: m.spends.filter((x) => x.id !== id) }));
+  },
+  restoreSpend(x: Spend) {
+    patch('money', (m) => (m.spends.some((y) => y.id === x.id) ? m : { ...m, spends: [x, ...m.spends].sort((a, z) => z.at.localeCompare(a.at)) }));
+  },
+  /** Put money in the savings pot, or take it out with a negative amount. */
+  addSaving(amount: number): SaveEntry {
+    const e: SaveEntry = { id: uid('sv'), amount, at: new Date().toISOString() };
+    patch('money', (m) => ({ ...m, saves: [e, ...(m.saves || [])] }));
+    return e;
+  },
+  removeSaving(id: string) {
+    patch('money', (m) => ({ ...m, saves: (m.saves || []).filter((x) => x.id !== id) }));
+  },
+  setGoal(goal?: { name: string; amount: number }) {
+    patch('money', (m) => ({ ...m, goal }));
+  },
+  setHome(home: HomeNation) {
+    patch('money', (m) => ({ ...m, home }));
+  },
+  markSwept(week: string) {
+    patch('money', (m) => ({ ...m, sweptWeek: week }));
   },
   toggleSavedFlatmate(id: string) {
     patch('savedFlatmates', (l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));

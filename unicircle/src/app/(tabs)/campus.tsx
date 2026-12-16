@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Button, Card, Chip, FadeIn, ProgressBar, Row, Screen, Segmented, Tag } from '@/components/ui';
+import { Button, Card, Chip, DateTile, FadeIn, Group, IconTile, ListItem, ProgressBar, Row, Screen, Segmented, Tag } from '@/components/ui';
 import { actions, useApp } from '@/store';
 import { colors, radius, space, type } from '@/lib/theme';
-import { fmtDate, fmtTime, relativeDay } from '@/lib/date';
+import { fmtTime, relativeDay } from '@/lib/date';
 import type { CampusEvent } from '@/data/types';
 
 type Tab = 'Events' | 'Spaces' | 'Societies' | 'Info';
@@ -66,24 +66,25 @@ function Events() {
           <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} color={c !== 'All' ? CAT_COLOR[c] : undefined} />
         ))}
       </ScrollView>
-      <View style={{ paddingHorizontal: space.xl, gap: space.lg, marginTop: space.xl }}>
+      <View style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.xl }}>
         {list.map((e) => (
-          <Card key={e.id} style={{ padding: space.xl }}>
+          <Card key={e.id}>
             <Row gap={space.lg} style={{ alignItems: 'flex-start' }}>
-              <View style={{ width: 48, alignItems: 'center', paddingTop: 2 }}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: CAT_COLOR[e.category], letterSpacing: 0.6 }}>{fmtDate(e.date).split(' ')[2]?.toUpperCase()}</Text>
-                <Text style={{ fontSize: 26, fontWeight: '700', color: colors.ink, marginTop: 2 }}>{new Date(e.date).getDate()}</Text>
-              </View>
+              <DateTile date={e.date} color={CAT_COLOR[e.category]} />
               <View style={{ flex: 1 }}>
                 <Text style={[type.caption, { color: CAT_COLOR[e.category], fontWeight: '600' }]}>{e.category}</Text>
-                <Text style={[type.subheading, { marginTop: 4 }]}>{e.title}</Text>
+                <Text style={[type.subheading, { marginTop: 4 }]} numberOfLines={2}>
+                  {e.title}
+                </Text>
                 <Text style={[type.caption, { marginTop: 6 }]}>
                   {relativeDay(e.date)} · {fmtTime(e.date)}
                 </Text>
-                <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={2}>
+                <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={1}>
                   {e.place}
                 </Text>
-                <Text style={[type.body, { fontSize: 15, lineHeight: 23, color: colors.textMuted, marginTop: space.md }]}>{e.blurb}</Text>
+                <Text style={[type.body, { fontSize: 15, lineHeight: 23, color: colors.textMuted, marginTop: space.md }]} numberOfLines={2}>
+                  {e.blurb}
+                </Text>
                 <Button
                   label={e.going ? 'Going' : 'I’m going'}
                   icon={e.going ? 'checkmark' : undefined}
@@ -105,7 +106,7 @@ function Spaces() {
   const s = useApp();
   const list = [...s.spaces].sort((a, b) => Number(b.saved) - Number(a.saved) || a.busyness - b.busyness);
   return (
-    <FadeIn style={{ paddingHorizontal: space.xl, gap: space.lg, marginTop: space.xl }}>
+    <FadeIn style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.xl }}>
       <Text style={type.caption}>Live occupancy estimates. Quietest spaces first.</Text>
       {list.map((sp) => {
         const tone = sp.busyness > 75 ? colors.danger : sp.busyness > 50 ? colors.warning : colors.success;
@@ -151,7 +152,7 @@ function Spaces() {
 function Societies() {
   const s = useApp();
   return (
-    <FadeIn style={{ paddingHorizontal: space.xl, gap: space.lg, marginTop: space.xl }}>
+    <FadeIn style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.xl }}>
       {s.societies.map((so) => (
         <Card key={so.id}>
           <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
@@ -194,22 +195,14 @@ function Societies() {
 function Info() {
   const s = useApp();
   return (
-    <FadeIn style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.xl }}>
-      {s.info.map((i) => (
-        <Card key={i.id} style={{ padding: space.lg }}>
-          <Row gap={space.md}>
-            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.blueSoft, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name={i.icon as never} size={20} color={colors.blue} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={type.bodyStrong}>{i.title}</Text>
-              <Text style={[type.caption, { marginTop: 2 }]}>{i.detail}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={17} color={colors.textFaint} />
-          </Row>
-        </Card>
-      ))}
-      <Card tone="navy" style={{ marginTop: space.md, padding: space.xl }}>
+    <FadeIn style={{ marginTop: space.xl }}>
+      <Group>
+        {s.info.map((i) => (
+          <ListItem key={i.id} title={i.title} subtitle={i.detail} left={<IconTile icon={i.icon as never} color={colors.blue} bg={colors.blueSoft} />} />
+        ))}
+      </Group>
+      <View style={{ paddingHorizontal: space.xl }}>
+      <Card tone="navy" style={{ marginTop: space.lg, padding: space.xl }}>
         <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
           <Ionicons name="heart" size={22} color={colors.lavender} />
           <View style={{ flex: 1 }}>
@@ -220,6 +213,7 @@ function Info() {
           </View>
         </Row>
       </Card>
+      </View>
     </FadeIn>
   );
 }

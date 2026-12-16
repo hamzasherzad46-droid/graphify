@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Chip, Empty, FadeIn, Group, IconButton, ListItem, PressableScale, Row, Screen, Segmented, Tag } from '@/components/ui';
+import { Chip, DateTile, Empty, FadeIn, Group, IconButton, ListItem, PressableScale, Row, Screen, Section, Segmented, Tag } from '@/components/ui';
 import { AssignmentCard } from '@/components/items';
 import { Timetable, TimetableRow, weekHours } from '@/components/timetable';
 import { moduleById, sessionsOn, useApp } from '@/store';
@@ -85,7 +85,7 @@ function Week() {
   if (!s.sessions.length) {
     return (
       <FadeIn>
-        <View style={{ paddingHorizontal: space.xl, marginTop: space.xl }}>
+        <View style={{ marginTop: space.xl }}>
           <Empty
             icon="calendar-outline"
             title="No classes yet"
@@ -107,7 +107,7 @@ function Week() {
           haptic={false}
           scaleTo={0.99}
           accessibilityLabel={`Next class: ${next.c.title}, ${nextWhen}`}
-          style={{ marginHorizontal: space.xl, marginTop: space.lg, flexDirection: 'row', alignItems: 'stretch', gap: 14 }}
+          style={{ marginHorizontal: space.xl, marginTop: space.xl, flexDirection: 'row', alignItems: 'stretch', gap: 14 }}
         >
           <View style={{ width: 3, borderRadius: 2, backgroundColor: moduleById(s, next.c.moduleId).color }} />
           <View style={{ flex: 1 }}>
@@ -128,8 +128,7 @@ function Week() {
       </View>
 
       {also.length > 0 && (
-        <>
-          <Text style={[type.micro, { marginHorizontal: space.xl, marginTop: space.xxl, marginBottom: space.md }]}>Also this week</Text>
+        <Section title="Also this week">
           <Group>
             {also.map((x) => {
               const d = new Date(x.at);
@@ -140,13 +139,13 @@ function Week() {
                   eyebrowColor={x.kind === 'Exam' ? colors.lavenderInk : colors.danger}
                   title={x.title}
                   subtitle={moduleById(s, x.moduleId).name}
-                  left={<Ionicons name={x.kind === 'Exam' ? 'school-outline' : 'flag-outline'} size={19} color={x.kind === 'Exam' ? colors.lavenderInk : colors.danger} />}
+                  left={<DateTile date={x.at} color={x.kind === 'Exam' ? colors.lavenderInk : colors.danger} />}
                   onPress={() => router.push(x.go as never)}
                 />
               );
             })}
           </Group>
-        </>
+        </Section>
       )}
 
       <SyncLink />
@@ -173,17 +172,18 @@ function Coursework() {
   const overdue = list.filter((a) => !a.submitted && daysUntil(a.due) < 0).length;
   return (
     <FadeIn>
-      <Row style={{ paddingHorizontal: space.xl, marginTop: space.xl }}>
+      <Row style={{ paddingHorizontal: space.xl, marginTop: space.lg }}>
         <Chip label="Active" active={filter === 'Active'} onPress={() => setFilter('Active')} />
         <Chip label="Submitted" active={filter === 'Submitted'} onPress={() => setFilter('Submitted')} />
         {overdue > 0 && <Tag label={`${overdue} overdue`} color={colors.danger} bg={colors.dangerSoft} />}
       </Row>
-      <View style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.lg }}>
+      <View style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.xl }}>
         {list.map((a) => (
           <AssignmentCard key={a.id} a={a} />
         ))}
         {!list.length && (
           <Empty
+            flush
             icon="document-text-outline"
             title={filter === 'Active' ? 'No active coursework' : 'Nothing submitted yet'}
             body="Add an assignment with its brief and deadline. UniCircle will plan it into steps."

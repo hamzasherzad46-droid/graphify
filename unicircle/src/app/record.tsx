@@ -8,6 +8,7 @@ import { Button, Chip, Input, PressableScale, Pulse, Row, SheetHeader } from '@/
 import { actions, useApp } from '@/store';
 import { showToast } from '@/lib/toast';
 import { ai } from '@/ai';
+import { buildStudySet } from '@/lib/study';
 import { colors, space, type } from '@/lib/theme';
 import { fmtDuration } from '@/lib/date';
 
@@ -93,6 +94,8 @@ export default function Record() {
   const [interim, setInterim] = useState('');
   const [phase, setPhase] = useState<'idle' | 'recording' | 'paused' | 'processing'>('idle');
   const [elapsed, setElapsed] = useState(0);
+  /** What saving is doing right now, shown on the recorder and the button. */
+  const [stage, setStage] = useState('');
   const speech = useWebSpeech((f, i) => {
     setTranscript(f);
     setInterim(i);
@@ -132,6 +135,10 @@ export default function Record() {
     }
   };
 
+  /**
+   * Stop, then do the whole study set in one go: transcript → summary → flashcards and quiz.
+   * The student lands on the lecture with everything ready and one clear next step.
+   */
   const finish = async () => {
     setPhase('processing');
     let uri: string | null = null;
@@ -145,13 +152,25 @@ export default function Record() {
       }
     }
     let text = (transcript + ' ' + interim).trim();
-    if (!text && uri) text = (await ai.transcribe(uri)) || '';
+    if (!text && uri) {
+      setStage('Transcribing…');
+      text = (await ai.transcribe(uri)) || '';
+    }
     const m = s.modules.find((x) => x.id === moduleId);
     const lectureTitle = title.trim() || `${m?.name || 'Lecture'} — ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+    setStage('Summarising…');
     const summary = text ? await ai.summarise(text, lectureTitle) : undefined;
     const id = actions.addLecture({ moduleId, title: lectureTitle, date: new Date().toISOString(), durationSec: elapsed, audioUri: uri || undefined, transcript: text, summary });
-    showToast({ title: 'Lecture saved', body: summary ? 'Your summary and key points are ready.' : 'Add notes any time to get a summary.' });
-    router.replace(`/lecture/${id}`);
+    let made: { deckId?: string; quizId?: string } = {};
+    if (text) {
+      setStage('Making flashcards & quiz…');
+      made = await buildStudySet(id);
+    }
+    showToast({
+      title: made.deckId ? 'Study set ready' : 'Lecture saved',
+      body: made.deckId ? 'Summary, flashcards and a quiz, all from this lecture.' : summary ? 'Your summary and key points are ready.' : 'Add notes any time to get a summary.',
+    });
+    router.replace({ pathname: '/lecture/[id]', params: { id, ...(made.deckId ? { fresh: '1' } : {}) } });
   };
 
   const recording = phase === 'recording';
@@ -174,7 +193,7 @@ export default function Record() {
           <Row gap={8}>
             {recording ? <Pulse color="#FF5A6E" /> : <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' }} />}
             <Text style={{ color: colors.lavender, fontWeight: '700', fontSize: 14 }}>
-              {phase === 'idle' ? 'Ready' : phase === 'paused' ? 'Paused' : phase === 'processing' ? 'Summarising…' : 'Recording'}
+              {phase === 'idle' ? 'Ready' : phase === 'paused' ? 'Paused' : phase === 'processing' ? stage || 'Saving…' : 'Recording'}
             </Text>
           </Row>
           <Text style={{ color: colors.white, fontSize: 52, fontWeight: '800', letterSpacing: -1.5, marginTop: space.sm, fontVariant: ['tabular-nums'] }}>
@@ -238,7 +257,7 @@ export default function Record() {
           }}
         />
         <Button
-          label={phase === 'processing' ? 'Summarising…' : 'Save & summarise'}
+          label={phase === 'processing' ? stage || 'Saving…' : 'Save & make study set'}
           icon="sparkles"
           loading={phase === 'processing'}
           disabled={!canSave}
@@ -246,7 +265,7 @@ export default function Record() {
           style={{ marginTop: space.xl }}
         />
         <Text style={[type.caption, { textAlign: 'center', marginTop: space.md }]}>
-          Always check your university’s policy and ask permission before recording a lecture.
+          You’ll get a summary, flashcards and a quiz. Always check your university’s policy and ask permission before recording a lecture.
         </Text>
       </ScrollView>
     </KeyboardAvoidingView>

@@ -151,7 +151,18 @@ export function buildSeed(withSampleSemester: boolean): AppState {
       : [],
     lectures,
     decks: withSampleSemester
-      ? [{ id: 'deck_wm', moduleId: 'mod_cog', title: 'Working memory', lectureId: 'lec_wm', cards: flashcards(LECTURE_MEMORY).map((c, i) => ({ ...c, id: `fc_${i}` })) }]
+      ? [
+          { id: 'deck_wm', moduleId: 'mod_cog', title: 'Working memory', lectureId: 'lec_wm', cards: flashcards(LECTURE_MEMORY).map((c, i) => ({ ...c, id: `fc_${i}` })) },
+          {
+            id: 'deck_inf',
+            moduleId: 'mod_stats',
+            title: 'Inference & power',
+            lectureId: 'lec_inf',
+            reviewedAt: isoIn(-1, 20),
+            // Reviewed once yesterday: most cards come back later in the week, a few are due today.
+            cards: flashcards(LECTURE_STATS).map((c, i) => ({ ...c, id: `fi_${i}`, box: i % 3 === 0 ? 0 : 1, due: i % 3 === 0 ? isoIn(0, 0) : isoIn(1, 0) })),
+          },
+        ]
       : [],
     quizzes: withSampleSemester
       ? [
@@ -162,6 +173,14 @@ export function buildSeed(withSampleSemester: boolean): AppState {
             lectureId: 'lec_inf',
             questions: quiz(LECTURE_STATS).map((q, i) => ({ ...q, id: `q_${i}` })),
             attempts: [{ date: isoIn(-1, 20), score: 4, total: 6 }],
+          },
+          {
+            id: 'quiz_wm',
+            moduleId: 'mod_cog',
+            title: 'Working memory',
+            lectureId: 'lec_wm',
+            questions: quiz(LECTURE_MEMORY).map((q, i) => ({ ...q, id: `qw_${i}` })),
+            attempts: [],
           },
         ]
       : [],
@@ -275,6 +294,13 @@ export function buildSeed(withSampleSemester: boolean): AppState {
           ],
         }
       : { lines: [], saveMonthly: 0, spends: [] },
+    reminders: withSampleSemester
+      ? [
+          { id: 'rem1', text: 'Return library books', due: isoIn(0), done: false, createdAt: isoIn(-1, 18) },
+          { id: 'rem2', text: 'Email my personal tutor about the essay', due: isoIn(0, 17), timed: true, done: false, createdAt: isoIn(-1, 18) },
+          { id: 'rem3', text: 'Pay this month’s gym membership', due: isoIn(2), done: false, createdAt: isoIn(-1, 18) },
+        ]
+      : [],
     studyStreak: withSampleSemester ? 4 : 0,
     lastStudyDay: withSampleSemester ? isoIn(-1) : undefined,
   };

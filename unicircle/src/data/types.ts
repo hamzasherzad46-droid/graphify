@@ -108,6 +108,8 @@ export interface Deck {
   title: string;
   lectureId?: ID;
   cards: Flashcard[];
+  /** When a card in this deck was last reviewed. */
+  reviewedAt?: string;
 }
 
 export interface QuizQuestion {
@@ -305,6 +307,17 @@ export interface Money {
   spends: Spend[];
 }
 
+/** Something the student asked to be reminded about. `due` is a day, or a day and time when `timed`. */
+export interface Reminder {
+  id: ID;
+  text: string;
+  due?: string;
+  timed?: boolean;
+  done: boolean;
+  doneAt?: string;
+  createdAt: string;
+}
+
 /** Your UniCircle account on the server. The token is the only key to it, so it never leaves this device. */
 export interface Account {
   id: ID;
@@ -337,6 +350,9 @@ export interface AppState {
   myFlatmate?: MyFlatmateProfile;
   savedFlatmates: ID[];
   money: Money;
+  reminders: Reminder[];
+  /** Today's priorities ticked off on the Today screen, so they stay listed (ticked) until tomorrow. */
+  ticks?: { day: string; keys: string[] };
   calendarUrl?: string;
   appearance?: 'system' | 'light' | 'dark';
   studyStreak: number;

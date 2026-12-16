@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppState, Assignment, ClassSession, Deck, Exam, Lecture, Module, MoneyLine, MyFlatmateProfile, Person, Profile, ProfilePhoto, Quiz, ReportReason, Spend } from '@/data/types';
+import type { AppState, Assignment, ClassSession, Deck, Exam, Lecture, Module, MoneyLine, MyFlatmateProfile, Person, Profile, ProfilePhoto, Quiz, Reminder, ReportReason, Spend } from '@/data/types';
 import { buildSeed } from '@/data/seed';
 import { uid } from '@/lib/id';
 import { addDays, isSameDay, startOfDay } from '@/lib/date';
@@ -50,6 +50,8 @@ export async function hydrate() {
       delete saved.communities;
       state = { ...seed, ...saved };
       // Version 2: friends, messages and flatmate listings are real accounts now, so the demo ones go.
+      // Reminders ticked off more than a fortnight ago are only clutter.
+      state.reminders = (state.reminders || []).filter((r) => !r.done || !r.doneAt || Date.now() - new Date(r.doneAt).getTime() < 14 * 86_400_000);
       if ((saved.dataVersion ?? 1) < DATA_VERSION) {
         state = { ...state, people: [], friends: [], friendRequests: [], sentRequests: [], threads: [], flatmates: [], savedFlatmates: [], reports: [], dataVersion: DATA_VERSION };
       }
@@ -94,6 +96,9 @@ let net: Partial<NetHooks> = {};
 export function registerNet(hooks: NetHooks) {
   net = hooks;
 }
+
+/** A local calendar day as YYYY-MM-DD. */
+export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const patch = <K extends keyof AppState>(key: K, fn: (v: AppState[K]) => AppState[K]) => setState((s) => ({ ...s, [key]: fn(s[key]) }));
 const replaceById = <T extends { id: string }>(list: T[], id: string, fn: (x: T) => T) => list.map((x) => (x.id === id ? fn(x) : x));
@@ -212,6 +217,7 @@ export const actions = {
           const box = correct ? Math.min(4, c.box + 1) : 0;
           return { ...c, box, due: addDays(startOfDay(new Date()), intervals[box]).toISOString() };
         }),
+        reviewedAt: new Date().toISOString(),
       })),
     );
     touchStudy();
@@ -238,6 +244,36 @@ export const actions = {
   toggleRevisionTask(examId: string, taskId: string) {
     actions.updateExam(examId, (e) => ({ ...e, plan: e.plan.map((t) => (t.id === taskId ? { ...t, done: !t.done } : t)) }));
     touchStudy();
+  },
+
+  // Reminders
+  addReminder(text: string, due?: string, timed?: boolean): string {
+    const id = uid('rem');
+    patch('reminders', (l) => [...(l || []), { id, text, due, timed: due ? timed : undefined, done: false, createdAt: new Date().toISOString() }]);
+    return id;
+  },
+  updateReminder(id: string, p: Partial<Pick<Reminder, 'text' | 'due' | 'timed'>>) {
+    patch('reminders', (l) => replaceById(l || [], id, (r) => ({ ...r, ...p })));
+  },
+  toggleReminder(id: string) {
+    patch('reminders', (l) => replaceById(l || [], id, (r) => ({ ...r, done: !r.done, doneAt: r.done ? undefined : new Date().toISOString() })));
+  },
+  removeReminder(id: string) {
+    patch('reminders', (l) => (l || []).filter((r) => r.id !== id));
+  },
+  /** Put back a reminder that was just deleted (Undo). */
+  restoreReminder(r: Reminder) {
+    patch('reminders', (l) => ((l || []).some((x) => x.id === r.id) ? l : [...(l || []), r]));
+  },
+
+  /** Remembers that a priority was ticked off today, so Today keeps showing it as done until tomorrow. */
+  tick(key: string, on: boolean) {
+    setState((s) => {
+      const day = dayKey(new Date());
+      const keys = s.ticks?.day === day ? s.ticks.keys : [];
+      const next = on ? (keys.includes(key) ? keys : [...keys, key]) : keys.filter((k) => k !== key);
+      return { ...s, ticks: { day, keys: next } };
+    });
   },
 
   // Assistant

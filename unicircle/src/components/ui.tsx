@@ -442,20 +442,23 @@ export function Section({
   title,
   action,
   onAction,
+  right,
   children,
   style,
 }: {
   title: string;
   action?: string;
   onAction?: () => void;
+  /** Something small instead of an action link, e.g. "2 of 5 done". */
+  right?: React.ReactNode;
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
   return (
     <View style={[{ marginTop: space.xxl }, style]}>
       <View style={S().sectionHead}>
-        <Text style={type.heading}>{title}</Text>
-        {action ? (
+        <Text style={type.heading} accessibilityRole="header">{title}</Text>
+        {right ? right : action ? (
           <Pressable onPress={onAction} hitSlop={10}>
             <Text
               style={[type.caption, { color: colors.blue, fontWeight: "700" }]}
@@ -483,7 +486,8 @@ export function Button({
   label: string;
   onPress?: () => void;
   icon?: IconName;
-  variant?: "primary" | "secondary" | "ghost" | "accent" | "danger";
+  /** primary: navy. accent: blue, the main action on a navy hero card. light: white, a second action on a hero card. */
+  variant?: "primary" | "secondary" | "ghost" | "accent" | "danger" | "light";
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -495,6 +499,7 @@ export function Button({
     ghost: "transparent",
     accent: colors.blue,
     danger: colors.dangerSoft,
+    light: "rgba(255,255,255,0.12)",
   }[variant];
   const fg = {
     primary: colors.white,
@@ -502,6 +507,7 @@ export function Button({
     ghost: colors.ink,
     accent: colors.white,
     danger: colors.danger,
+    light: colors.white,
   }[variant];
   return (
     <PressableScale
@@ -912,15 +918,18 @@ export function Empty({
   body,
   action,
   onAction,
+  flush,
 }: {
   icon: IconName;
   title: string;
   body: string;
   action?: string;
   onAction?: () => void;
+  /** Inside something that already has side padding: drop its own side margin. */
+  flush?: boolean;
 }) {
   return (
-    <View style={S().empty}>
+    <View style={[S().empty, flush && { marginHorizontal: 0 }]}>
       <View style={S().emptyIcon}>
         <Ionicons name={icon} size={26} color={colors.lavenderInk} />
       </View>
@@ -1108,6 +1117,10 @@ export function ListItem({
   right,
   onPress,
   chevron = !!onPress,
+  done,
+  subtitleStrong,
+  accessibilityLabel,
+  below,
 }: {
   title: string;
   subtitle?: string;
@@ -1118,6 +1131,13 @@ export function ListItem({
   right?: React.ReactNode;
   onPress?: () => void;
   chevron?: boolean;
+  /** Ticked off: the title is struck through and dimmed. */
+  done?: boolean;
+  /** Draws the subtitle in the main text colour, e.g. an unread message. */
+  subtitleStrong?: boolean;
+  accessibilityLabel?: string;
+  /** Extra content under the subtitle, e.g. a progress line. */
+  below?: React.ReactNode;
 }) {
   const body = (
     <View
@@ -1144,14 +1164,28 @@ export function ListItem({
             {eyebrow}
           </Text>
         ) : null}
-        <Text style={type.bodyStrong} numberOfLines={2}>
+        <Text
+          style={[
+            type.bodyStrong,
+            done && { color: colors.textMuted, textDecorationLine: "line-through" },
+          ]}
+          numberOfLines={2}
+        >
           {title}
         </Text>
         {subtitle ? (
-          <Text style={[type.caption, { marginTop: 3 }]} numberOfLines={2}>
+          <Text
+            style={[
+              type.caption,
+              { marginTop: 3 },
+              subtitleStrong && { color: colors.ink, fontWeight: "700" },
+            ]}
+            numberOfLines={2}
+          >
             {subtitle}
           </Text>
         ) : null}
+        {below}
       </View>
       {right}
       {chevron ? (
@@ -1169,6 +1203,7 @@ export function ListItem({
         pressed && { backgroundColor: colors.surfaceAlt },
       ]}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
     >
       {body}
     </Pressable>
@@ -1202,6 +1237,175 @@ export function IconTile({
     </View>
   );
 }
+
+/**
+ * Text for the navy hero card at the top of a tab. Every tab's hero uses these three, so the
+ * eyebrow, the big line and the supporting line look the same everywhere.
+ */
+export function HeroEyebrow({
+  children,
+  color = colors.lavender,
+  style,
+}: {
+  children: React.ReactNode;
+  color?: string;
+  style?: StyleProp<TextStyle>;
+}) {
+  return (
+    <Text style={[{ color, fontWeight: "600", fontSize: 14, lineHeight: 20 }, style]} numberOfLines={1}>
+      {children}
+    </Text>
+  );
+}
+
+export function HeroTitle({
+  children,
+  style,
+  lines = 2,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<TextStyle>;
+  lines?: number;
+}) {
+  return (
+    <Text
+      style={[
+        { color: colors.white, fontSize: 24, lineHeight: 30, fontWeight: "700", letterSpacing: -0.5, marginTop: space.md },
+        style,
+      ]}
+      numberOfLines={lines}
+    >
+      {children}
+    </Text>
+  );
+}
+
+export function HeroText({
+  children,
+  style,
+  lines,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<TextStyle>;
+  lines?: number;
+}) {
+  return (
+    <Text
+      style={[{ color: "rgba(255,255,255,0.72)", fontSize: 14, lineHeight: 20, marginTop: 6 }, style]}
+      numberOfLines={lines}
+    >
+      {children}
+    </Text>
+  );
+}
+
+const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A small calendar leaf: month above the day number. Used at the start of dated rows and cards. */
+export function DateTile({ date, color = colors.lavenderInk }: { date: string | Date; color?: string }) {
+  const d = typeof date === "string" ? new Date(date) : date;
+  return (
+    <View
+      style={{
+        width: 44,
+        height: 48,
+        borderRadius: radius.md,
+        backgroundColor: colors.surfaceAlt,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Text style={{ fontSize: 11, fontWeight: "800", letterSpacing: 0.6, color }}>{MONTHS_SHORT[d.getMonth()].toUpperCase()}</Text>
+      <Text style={{ fontSize: 19, fontWeight: "700", color: colors.ink, marginTop: -1 }}>{d.getDate()}</Text>
+    </View>
+  );
+}
+
+/** A round tick box. Springs and plays a haptic when ticked. */
+export function Check({
+  done,
+  onPress,
+  label,
+  color = colors.success,
+  size = 26,
+}: {
+  done: boolean;
+  onPress: () => void;
+  label: string;
+  color?: string;
+  size?: number;
+}) {
+  const s = useRef(new Animated.Value(1)).current;
+  const press = () => {
+    tap();
+    Animated.sequence([
+      Animated.timing(s, { toValue: 0.8, duration: 80, useNativeDriver: useNative }),
+      Animated.spring(s, { toValue: 1, friction: 4, tension: 160, useNativeDriver: useNative }),
+    ]).start();
+    onPress();
+  };
+  return (
+    <Pressable
+      onPress={press}
+      hitSlop={10}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: done }}
+      accessibilityLabel={label}
+    >
+      <Animated.View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          borderWidth: done ? 0 : 2,
+          borderColor: colors.textFaint,
+          backgroundColor: done ? color : "transparent",
+          alignItems: "center",
+          justifyContent: "center",
+          transform: [{ scale: s }],
+        }}
+      >
+        {done ? <Ionicons name="checkmark" size={size * 0.62} color={colors.white} /> : null}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/**
+ * A square-ish shortcut card, used in pairs (e.g. Record lecture / Ask AI). Fixed height, so a
+ * pair always lines up whatever the text.
+ */
+export function Tile({
+  icon,
+  title,
+  body,
+  onPress,
+  tone = "default",
+}: {
+  icon: IconName;
+  title: string;
+  body: string;
+  onPress: () => void;
+  tone?: "default" | "navy" | "lavender";
+}) {
+  const fg = tone === "navy" ? colors.white : colors.ink;
+  const sub = tone === "navy" ? "rgba(255,255,255,0.68)" : colors.textMuted;
+  const ic = tone === "navy" ? colors.lavender : colors.lavenderInk;
+  return (
+    <Card tone={tone} onPress={onPress} style={{ flexGrow: 1, flexBasis: 140, height: TILE_HEIGHT, justifyContent: "space-between" }}>
+      <Ionicons name={icon} size={22} color={ic} />
+      <View>
+        <Text style={{ color: fg, fontSize: 16, fontWeight: "600", lineHeight: 22 }} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={{ color: sub, fontSize: 14, lineHeight: 20, marginTop: 2 }} numberOfLines={1}>
+          {body}
+        </Text>
+      </View>
+    </Card>
+  );
+}
+export const TILE_HEIGHT = 128;
 
 /** Styles are rebuilt when the theme changes, since StyleSheet values are fixed at creation. */
 const makeStyles = () =>

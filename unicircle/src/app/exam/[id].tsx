@@ -139,7 +139,7 @@ export default function ExamScreen() {
             </Card>
           </View>
         ))}
-        {!exam.plan.length && <Empty icon="calendar-outline" title="No plan yet" body="Add topics, then tap Rebuild to create a day-by-day plan." />}
+        {!exam.plan.length && <Empty flush icon="calendar-outline" title="No plan yet" body="Add topics, then tap Rebuild to create a day-by-day plan." />}
 
         <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.lg }]}>Practise</Text>
         <View style={{ gap: space.md }}>

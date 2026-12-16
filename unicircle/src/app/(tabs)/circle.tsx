@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Avatar, Empty, FadeIn, PressableScale, Row, Screen, Segmented } from '@/components/ui';
+import { Avatar, Empty, FadeIn, Group, ListItem, PressableScale, Row, Screen, Segmented } from '@/components/ui';
 import { FriendsPanel } from '@/components/friends-panel';
 import { actions, personById, useApp, photoOf } from '@/store';
 import { ConnectionHint } from '@/components/connection';
@@ -58,7 +58,7 @@ function Messages({ onFindFriends }: { onFindFriends: () => void }) {
     .sort((a, b) => (b.messages[b.messages.length - 1]?.at || '').localeCompare(a.messages[a.messages.length - 1]?.at || ''));
 
   return (
-    <FadeIn style={{ marginTop: space.lg }}>
+    <FadeIn style={{ marginTop: space.xl }}>
       <ConnectionHint style={{ marginBottom: space.sm }} />
       {friends.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.xl, paddingBottom: space.xl }}>
@@ -80,40 +80,42 @@ function Messages({ onFindFriends }: { onFindFriends: () => void }) {
           ))}
         </ScrollView>
       )}
-      <View style={{ paddingHorizontal: space.xl, gap: space.md }}>
-        {threads.map((t) => {
-          const p = personById(s, t.participantIds[0]);
-          const last = t.messages[t.messages.length - 1];
-          return (
-            <PressableScale
-              key={t.id}
-              onPress={() => router.push({ pathname: '/chat/[id]', params: { id: t.id } })}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border }}
-            >
-              <View>
-                <Avatar name={p.name} color={p.color} size={48} photo={photoOf(s, p.id)} />
-                {p.online && <OnlineDot size={14} />}
-              </View>
-              <View style={{ flex: 1 }}>
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <Text style={[type.bodyStrong, { flexShrink: 1 }]} numberOfLines={1}>
-                    {p.name}
-                  </Text>
-                  <Text style={type.caption}>{last.pending ? 'Sending…' : timeAgo(last.at)}</Text>
-                </Row>
-                <Text style={[type.caption, { marginTop: 3 }, t.unread ? { color: colors.ink, fontWeight: '700' } : null]} numberOfLines={2}>
-                  {`${last.fromId === 'me' ? 'You: ' : ''}${last.text}`}
-                </Text>
-              </View>
-              {t.unread > 0 && (
-                <View style={{ minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: colors.white, fontSize: 12, fontWeight: '700' }}>{t.unread}</Text>
-                </View>
-              )}
-            </PressableScale>
-          );
-        })}
-        {!threads.length && (
+      {threads.length ? (
+        <Group>
+          {threads.map((t) => {
+            const p = personById(s, t.participantIds[0]);
+            const last = t.messages[t.messages.length - 1];
+            return (
+              <ListItem
+                key={t.id}
+                title={p.name}
+                subtitle={`${last.fromId === 'me' ? 'You: ' : ''}${last.text}`}
+                subtitleStrong={t.unread > 0}
+                left={
+                  <View>
+                    <Avatar name={p.name} color={p.color} size={48} photo={photoOf(s, p.id)} />
+                    {p.online && <OnlineDot size={14} />}
+                  </View>
+                }
+                right={
+                  <View style={{ alignItems: 'flex-end', gap: 6, alignSelf: 'stretch', justifyContent: 'center' }}>
+                    <Text style={type.caption}>{last.pending ? 'Sending…' : timeAgo(last.at)}</Text>
+                    {t.unread > 0 ? (
+                      <View style={{ minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={{ color: colors.white, fontSize: 12, fontWeight: '700' }}>{t.unread}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                }
+                chevron={false}
+                onPress={() => router.push({ pathname: '/chat/[id]', params: { id: t.id } })}
+                accessibilityLabel={`${p.name}${t.unread ? `, ${t.unread} unread` : ''}`}
+              />
+            );
+          })}
+        </Group>
+      ) : (
+        <View>
           <Empty
             icon="chatbubbles-outline"
             title="No messages yet"
@@ -121,8 +123,8 @@ function Messages({ onFindFriends }: { onFindFriends: () => void }) {
             action={friends.length ? undefined : 'Find friends'}
             onAction={onFindFriends}
           />
-        )}
-      </View>
+        </View>
+      )}
       {threads.length > 0 && (
         <Row gap={6} style={{ justifyContent: 'center', marginTop: space.xl }}>
           <Ionicons name="lock-closed-outline" size={13} color={colors.textFaint} />

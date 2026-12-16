@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Chip, Input, PressableScale, Row, SheetHeader } from '@/components/ui';
 import { actions, getState, useApp } from '@/store';
 import { ai } from '@/ai';
+import { buildStudySet } from '@/lib/study';
 import { parseIcs } from '@/lib/ics';
 import { colors, radius, space, type } from '@/lib/theme';
 import { addDays, DAY_NAMES, DAY_SHORT, startOfDay, weekday } from '@/lib/date';
@@ -249,13 +250,16 @@ export default function Add() {
       const summary = await ai.summarise(notes.trim(), lectureTitle);
       if (editing) {
         actions.updateLecture(editing.id, (l) => ({ ...l, title: lectureTitle, moduleId, transcript: notes.trim(), summary }));
+        // Fill in a missing deck or quiz; ones already made keep the student's progress.
+        await buildStudySet(editing.id);
         setBusy(false);
         return router.back();
       }
       const id = actions.addLecture({ moduleId, title: lectureTitle, date: new Date().toISOString(), durationSec: 0, transcript: notes.trim(), summary });
+      const made = await buildStudySet(id);
       setBusy(false);
-      showToast({ title: 'Lecture saved', body: 'Your summary and key points are ready.' });
-      return router.replace(`/lecture/${id}`);
+      showToast({ title: made.deckId ? 'Study set ready' : 'Lecture saved', body: made.deckId ? 'Summary, flashcards and a quiz, all from your notes.' : 'Your summary and key points are ready.' });
+      return router.replace({ pathname: '/lecture/[id]', params: { id, ...(made.deckId ? { fresh: '1' } : {}) } });
     }
     if (kind === 'calendar') {
       setBusy(true);
@@ -423,7 +427,7 @@ export default function Add() {
 
         {msg ? <Text style={[type.caption, { color: msg.startsWith('Imported') ? colors.success : colors.danger, marginBottom: space.md, fontWeight: '600' }]}>{msg}</Text> : null}
         <Button
-          label={kind === 'calendar' ? 'Sync now' : kind === 'lecture' ? 'Save & summarise' : 'Save'}
+          label={kind === 'calendar' ? 'Sync now' : kind === 'lecture' ? (editing ? 'Save & summarise' : 'Save & make study set') : 'Save'}
           icon={kind === 'lecture' || kind === 'assignment' || kind === 'exam' ? 'sparkles' : 'checkmark'}
           loading={busy}
           onPress={save}

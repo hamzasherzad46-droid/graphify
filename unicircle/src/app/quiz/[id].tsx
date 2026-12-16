@@ -3,12 +3,14 @@ import { ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Empty, FadeIn, PressableScale, ProgressBar, Ring, Row, SheetHeader } from '@/components/ui';
+import { Button, Card, Empty, FadeIn, Group, ListItem, PressableScale, ProgressBar, Ring, Row, SheetHeader } from '@/components/ui';
+import { Stepper } from '@/components/study-path';
 import { actions, moduleById, useApp } from '@/store';
+import { journey, lectureDeck } from '@/lib/study';
 import { colors, radius, space, type } from '@/lib/theme';
 
 export default function QuizScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const s = useApp();
   const insets = useSafeAreaInsets();
   const quiz = s.quizzes.find((q) => q.id === id);
@@ -16,6 +18,7 @@ export default function QuizScreen() {
   const [picked, setPicked] = useState<number | null>(null);
   const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [wrong, setWrong] = useState<string[]>([]);
 
   if (!quiz) return <Empty icon="help-buoy-outline" title="Quiz not found" body="" />;
   const m = moduleById(s, quiz.moduleId);
@@ -35,6 +38,7 @@ export default function QuizScreen() {
     if (picked !== null) return;
     setPicked(i);
     if (i === q.answer) setScore(score + 1);
+    else setWrong([...wrong, q.id]);
   };
   const next = () => {
     if (index + 1 >= total) {
@@ -49,25 +53,63 @@ export default function QuizScreen() {
     setIndex(0);
     setPicked(null);
     setScore(0);
+    setWrong([]);
     setFinished(false);
   };
+  const lecture = quiz.lectureId ? s.lectures.find((l) => l.id === quiz.lectureId) : undefined;
+  const deck = quiz.lectureId ? lectureDeck(s, quiz.lectureId) : undefined;
+  const path = lecture ? journey(s, lecture) : undefined;
+  const missedQs = quiz.questions.filter((x) => wrong.includes(x.id));
+  const toLecture = () => (from === 'lecture' ? router.back() : lecture && router.replace(`/lecture/${lecture.id}`));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <SheetHeader title={quiz.title} onClose={() => router.back()} closeIcon="chevron-back" />
       {finished ? (
-        <FadeIn style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl }}>
-          <Ring value={score / total} size={120} label={`${score}/${total}`} color={m.color} />
-          <Text style={[type.title, { marginTop: space.xl }]}>{score / total >= 0.8 ? 'Excellent work' : score / total >= 0.5 ? 'Solid progress' : 'Keep going'}</Text>
-          <Text style={[type.body, { color: colors.textMuted, textAlign: 'center', marginTop: 6 }]}>
-            {quiz.attempts.length > 1 ? `Previous best: ${Math.max(...quiz.attempts.slice(0, -1).map((a) => a.score))}/${total}. ` : ''}Review the lecture summary for anything you
-            missed.
-          </Text>
-          <Row gap={space.md} style={{ marginTop: space.xl, alignSelf: 'stretch' }}>
-            <Button label="Retry" icon="refresh" variant="ghost" style={{ flex: 1 }} onPress={restart} />
-            <Button label="Done" style={{ flex: 1 }} onPress={() => router.back()} />
-          </Row>
-        </FadeIn>
+        <ScrollView contentContainerStyle={{ padding: space.xl, paddingBottom: insets.bottom + 40 }}>
+          <FadeIn style={{ alignItems: 'center', marginTop: space.lg }}>
+            <Ring value={score / total} size={120} label={`${score}/${total}`} color={m.color} />
+            <Text style={[type.title, { marginTop: space.xl, textAlign: 'center' }]}>
+              {score === total ? 'Full marks' : score / total >= 0.8 ? 'Excellent work' : score / total >= 0.5 ? 'Solid progress' : 'Keep going'}
+            </Text>
+            <Text style={[type.body, { color: colors.textMuted, textAlign: 'center', marginTop: 6 }]}>
+              {quiz.attempts.length > 1 ? `Previous best ${Math.max(...quiz.attempts.slice(0, -1).map((a) => a.score))}/${total}. ` : ''}
+              {score === total ? 'You’ve finished this lecture’s study path.' : `Here’s what to go over${deck ? ', then run through the flashcards again' : ''}.`}
+            </Text>
+          </FadeIn>
+
+          {path ? (
+            <View style={{ marginTop: space.xl, padding: space.lg, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+              <Stepper steps={path.steps} details={false} />
+            </View>
+          ) : null}
+
+          {missedQs.length > 0 && (
+            <>
+              <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.md }]}>To go over</Text>
+              <Group style={{ marginHorizontal: 0 }}>
+                {missedQs.map((x) => (
+                  <ListItem key={x.id} title={x.prompt} subtitle={`Answer: ${x.options[x.answer]}`} left={<Ionicons name="close-circle" size={22} color={colors.danger} />} />
+                ))}
+              </Group>
+            </>
+          )}
+
+          <View style={{ gap: space.md, marginTop: space.xl }}>
+            {deck && missedQs.length > 0 ? (
+              <Button
+                label="Review the flashcards"
+                icon="layers"
+                onPress={() => router.replace({ pathname: '/deck/[id]', params: { id: deck.id, ...(from ? { from } : {}) } })}
+              />
+            ) : null}
+            {lecture && missedQs.length > 0 ? <Button label="Read the summary again" icon="document-text-outline" variant="ghost" onPress={toLecture} /> : null}
+            <Row gap={space.md}>
+              <Button label="Retry" icon="refresh" variant="ghost" style={{ flex: 1 }} onPress={restart} />
+              <Button label={from === 'lecture' ? 'Back to lecture' : 'Done'} variant={missedQs.length ? 'ghost' : 'primary'} style={{ flex: 1 }} onPress={() => router.back()} />
+            </Row>
+          </View>
+        </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={{ padding: space.xl, paddingBottom: insets.bottom + 40 }}>
           <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>

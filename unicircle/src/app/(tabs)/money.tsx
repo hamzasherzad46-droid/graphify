@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, FadeIn, Group, IconButton, IconTile, ListItem, ProgressBar, Row, Screen, Section, Segmented, CountUp } from '@/components/ui';
+import { Button, Card, CountUp, FadeIn, Group, HeroEyebrow, HeroText, HeroTitle, IconButton, IconTile, ListItem, ProgressBar, Row, Screen, Section, Segmented } from '@/components/ui';
 import { actions, useApp } from '@/store';
 import { colors, radius, space, type } from '@/lib/theme';
 import { budget, FREQ_LABEL, gbp, inPeriod, monthly, nextInstalment, SPEND_ICON, spentThisWeek, type Period } from '@/lib/money';
@@ -25,11 +25,9 @@ export default function MoneyTab() {
             <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="wallet" size={22} color={colors.lavender} />
             </View>
-            <Text style={{ color: colors.white, fontSize: 22, fontWeight: '700', letterSpacing: -0.4, marginTop: space.lg }}>See what you can actually spend</Text>
-            <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 15, lineHeight: 22, marginTop: space.sm }}>
-              Add what comes in and what has to go out. We’ll work out what you can save, and what’s left each week for eating out and going out.
-            </Text>
-            <Button label="Work out my budget" icon="arrow-forward" variant="accent" style={{ alignSelf: 'flex-start', marginTop: space.xl }} onPress={() => router.push('/money/setup')} />
+            <HeroTitle style={{ marginTop: space.lg }}>See what you can actually spend</HeroTitle>
+            <HeroText>Add what comes in and what has to go out. We’ll work out what you can save, and what’s left each week for eating out and going out.</HeroText>
+            <Button label="Work out my budget" icon="arrow-forward" variant="accent" small style={{ alignSelf: 'flex-start', marginTop: space.xl }} onPress={() => router.push('/money/setup')} />
           </Card>
           <Text style={[type.caption, { textAlign: 'center', marginTop: space.lg }]}>Takes about a minute. Your numbers stay on this phone.</Text>
         </FadeIn>
@@ -63,19 +61,15 @@ export default function MoneyTab() {
         <Card tone="navy" style={{ padding: space.xl }}>
           {short ? (
             <>
-              <Text style={{ color: colors.lavender, fontWeight: '600', fontSize: 14 }}>Your budget doesn’t add up yet</Text>
+              <HeroEyebrow>Your budget doesn’t add up yet</HeroEyebrow>
               <Text style={{ color: colors.white, fontSize: 34, fontWeight: '700', letterSpacing: -1, marginTop: space.md }}>{gbp(Math.abs(b.left))} short</Text>
-              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, lineHeight: 20, marginTop: 6 }}>
-                each month after your costs{b.save ? ' and saving' : ''}. Try lowering a cost or your saving, or see the tips below.
-              </Text>
+              <HeroText>each month after your costs{b.save ? ' and saving' : ''}. Try lowering a cost or your saving, or see the tips below.</HeroText>
             </>
           ) : (
             <>
-              <Text style={{ color: colors.lavender, fontWeight: '600', fontSize: 14 }}>Left for eating and going out this week</Text>
+              <HeroEyebrow>Left for eating and going out this week</HeroEyebrow>
               <CountUp value={Math.max(0, remaining)} format={gbp} style={{ color: colors.white, fontSize: 40, fontWeight: '700', letterSpacing: -1.2, marginTop: space.md }} />
-              <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 14, marginTop: 4 }}>
-                {remaining < 0 ? `${gbp(-remaining)} over this week` : `of ${gbp(allowance)} · resets Monday`}
-              </Text>
+              <HeroText>{remaining < 0 ? `${gbp(-remaining)} over this week` : `of ${gbp(allowance)} · resets Monday`}</HeroText>
               <View style={{ marginTop: space.lg }}>
                 <ProgressBar value={allowance ? Math.min(1, spent / allowance) : 1} color={remaining < 0 ? colors.danger : colors.blue} track="rgba(255,255,255,0.12)" height={8} />
               </View>
@@ -105,9 +99,9 @@ export default function MoneyTab() {
 
       {hasLoan && (
         <View style={{ paddingHorizontal: space.xl, marginTop: space.lg }}>
-          <Card tone="lavender" style={{ padding: space.lg }}>
+          <Card tone="lavender">
             <Row gap={space.md}>
-              <Ionicons name="calendar-outline" size={20} color={colors.lavenderInk} />
+              <IconTile icon="calendar-outline" bg={colors.surface} />
               <View style={{ flex: 1 }}>
                 <Text style={type.bodyStrong}>Next Student Finance payment</Text>
                 <Text style={type.caption}>

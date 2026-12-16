@@ -3,21 +3,24 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Empty, IconName, FadeIn, IconButton, PressableScale, Row, Segmented, SheetHeader, Tag } from '@/components/ui';
+import { Button, Card, Empty, FadeIn, IconButton, Row, Segmented, SheetHeader, Tag } from '@/components/ui';
+import { Stepper } from '@/components/study-path';
 import { actions, moduleById, useApp } from '@/store';
 import { ai } from '@/ai';
 import { splitSentences } from '@/ai/local';
-import { colors, radius, space, type } from '@/lib/theme';
+import { buildStudySet, journey, nextAction, type StepKey } from '@/lib/study';
+import { confirm } from '@/lib/confirm';
+import { showToast } from '@/lib/toast';
+import { colors, space, type } from '@/lib/theme';
 import { fmtDate, fmtLength } from '@/lib/date';
-import { uid } from '@/lib/id';
 
 export default function LectureScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const s = useApp();
   const insets = useSafeAreaInsets();
   const lecture = s.lectures.find((l) => l.id === id);
   const [tab, setTab] = useState<'Summary' | 'Transcript'>('Summary');
-  const [busy, setBusy] = useState<null | 'summary' | 'cards' | 'quiz'>(null);
+  const [busy, setBusy] = useState<null | 'summary' | 'build'>(null);
 
   if (!lecture) {
     return (
@@ -29,38 +32,46 @@ export default function LectureScreen() {
   }
   const m = moduleById(s, lecture.moduleId);
   const sum = lecture.summary;
-  const deck = s.decks.find((d) => d.lectureId === lecture.id);
-  const quiz = s.quizzes.find((q) => q.lectureId === lecture.id);
-  const material = [lecture.transcript, ...lecture.highlights].join(' ');
+  const j = journey(s, lecture);
+  const next = nextAction(j);
 
   const summarise = async () => {
     setBusy('summary');
     const summary = await ai.summarise(lecture.transcript, lecture.title);
     actions.updateLecture(lecture.id, (l) => ({ ...l, summary }));
     setBusy(null);
+    setTab('Summary');
   };
-  const makeCards = async () => {
-    if (deck) return router.push(`/deck/${deck.id}`);
-    setBusy('cards');
-    const cards = await ai.flashcards(material);
-    const deckId = actions.addDeck({ moduleId: lecture.moduleId, title: lecture.title, lectureId: lecture.id, cards: cards.map((c) => ({ ...c, id: uid('fc') })) });
+  /** Makes the flashcards and quiz together, then opens whichever was asked for (the cards by default). */
+  const build = async (open: 'cards' | 'quiz' = 'cards') => {
+    setBusy('build');
+    const ids = await buildStudySet(lecture.id);
     setBusy(null);
-    router.push(`/deck/${deckId}`);
+    if (open === 'quiz' && ids.quizId) router.push({ pathname: '/quiz/[id]', params: { id: ids.quizId, from: 'lecture' } });
+    else if (ids.deckId) router.push({ pathname: '/deck/[id]', params: { id: ids.deckId, from: 'lecture' } });
   };
-  const makeQuiz = async () => {
-    if (quiz) return router.push(`/quiz/${quiz.id}`);
-    setBusy('quiz');
-    const questions = await ai.quiz(material);
-    const quizId = actions.addQuiz({
-      moduleId: lecture.moduleId,
-      title: lecture.title,
-      lectureId: lecture.id,
-      questions: questions.map((q) => ({ ...q, id: uid('q') })),
-      attempts: [],
+  const editNotes = () => router.push({ pathname: '/add', params: { type: 'lecture', lectureId: lecture.id } });
+
+  const go = () => {
+    if (next.kind === 'notes') return editNotes();
+    if (next.kind === 'summary') return summarise();
+    if (next.kind === 'build') return build();
+    if ((next.kind === 'cards' || next.kind === 'review') && j.deck) return router.push({ pathname: '/deck/[id]', params: { id: j.deck.id, from: 'lecture' } });
+    if (j.quiz) router.push({ pathname: '/quiz/[id]', params: { id: j.quiz.id, from: 'lecture' } });
+  };
+  const openStep = (k: StepKey) => {
+    if (k === 'notes') return setTab('Transcript');
+    if (k === 'summary') return sum ? setTab('Summary') : lecture.transcript.trim() ? summarise() : setTab('Transcript');
+    if (k === 'cards') return j.deck ? router.push({ pathname: '/deck/[id]', params: { id: j.deck.id, from: 'lecture' } }) : build('cards');
+    if (k === 'quiz') return j.quiz ? router.push({ pathname: '/quiz/[id]', params: { id: j.quiz.id, from: 'lecture' } }) : build('quiz');
+  };
+  const remove = () =>
+    confirm('Delete this lecture?', 'Its transcript and summary will be deleted. Flashcards and quizzes made from it are kept.', 'Delete', () => {
+      actions.removeLecture(lecture.id);
+      showToast({ title: 'Lecture deleted', icon: 'trash-outline', quiet: true });
+      router.back();
     });
-    setBusy(null);
-    router.push(`/quiz/${quizId}`);
-  };
+  const allDone = !j.next;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -68,36 +79,55 @@ export default function LectureScreen() {
         title={m.name}
         onClose={() => router.back()}
         closeIcon="chevron-back"
-        right={
-          <IconButton
-            icon="trash-outline"
-            size={40}
-            label="Delete lecture"
-            onPress={() => {
-              actions.removeLecture(lecture.id);
-              router.back();
-            }}
-          />
-        }
+        right={<IconButton icon="trash-outline" size={40} label="Delete lecture" onPress={remove} />}
       />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
         <FadeIn style={{ paddingHorizontal: space.xl }}>
-          <Row gap={6}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: m.color }} />
-            <Text style={[type.caption, { color: m.color, fontWeight: '700' }]}>{m.name}</Text>
-          </Row>
-          <Text style={[type.title, { marginTop: 6 }]}>{lecture.title}</Text>
-          <Text style={[type.caption, { marginTop: 4 }]}>
+          <Text style={type.title}>{lecture.title}</Text>
+          <Text style={[type.caption, { marginTop: 6 }]}>
             {fmtDate(lecture.date)}
-            {lecture.durationSec ? ` · ${fmtLength(lecture.durationSec)} recorded` : ''} · {splitSentences(lecture.transcript).length} sentences
+            {lecture.durationSec ? ` · ${fmtLength(lecture.durationSec)} recorded` : ''}
+            {lecture.transcript.trim() ? ` · ${splitSentences(lecture.transcript).length} sentences` : ''}
           </Text>
         </FadeIn>
 
-        <Row gap={space.sm} style={{ paddingHorizontal: space.xl, marginTop: space.xl }}>
-          <ToolButton icon="layers" label={deck ? 'Flashcards' : 'Make cards'} loading={busy === 'cards'} onPress={makeCards} />
-          <ToolButton icon="help-buoy" label={quiz ? 'Quiz' : 'Make quiz'} loading={busy === 'quiz'} onPress={makeQuiz} />
-          <ToolButton icon="sparkles" label="Ask AI" onPress={() => router.push({ pathname: '/ask', params: { lectureId: lecture.id } })} accent />
-        </Row>
+        {/* The study path: what's done, and one clear next step. */}
+        <FadeIn delay={60} style={{ paddingHorizontal: space.xl, marginTop: space.xl }}>
+          <Card style={{ padding: space.xl }}>
+            <Row style={{ justifyContent: 'space-between', marginBottom: space.lg }}>
+              <Text style={type.micro}>Study path</Text>
+              <Text style={[type.caption, { color: allDone ? colors.success : colors.textMuted, fontWeight: '600' }]}>
+                {allDone ? 'All done' : `${j.done} of ${j.steps.length} done`}
+              </Text>
+            </Row>
+            <Stepper steps={j.steps} onStep={openStep} />
+            {fresh && j.deck && j.quiz ? (
+              <Row gap={8} style={{ marginTop: space.lg, backgroundColor: colors.successSoft, borderRadius: 12, padding: 12 }}>
+                <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                <Text style={[type.caption, { color: colors.ink, flex: 1 }]}>
+                  Made from your lecture just now: a summary, {j.deck.cards.length} flashcards and a {j.quiz.questions.length}-question quiz.
+                </Text>
+              </Row>
+            ) : null}
+            <Button
+              label={busy === 'build' ? 'Making flashcards & quiz…' : busy === 'summary' ? 'Summarising…' : next.label}
+              icon={next.icon as never}
+              variant={allDone ? 'ghost' : 'primary'}
+              loading={!!busy}
+              onPress={go}
+              style={{ marginTop: space.lg }}
+            />
+            <Pressable
+              onPress={() => router.push({ pathname: '/ask', params: { lectureId: lecture.id } })}
+              hitSlop={8}
+              style={{ alignSelf: 'center', marginTop: space.md, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              accessibilityRole="button"
+            >
+              <Ionicons name="sparkles-outline" size={15} color={colors.blue} />
+              <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>Ask AI about this lecture</Text>
+            </Pressable>
+          </Card>
+        </FadeIn>
 
         <Segmented options={['Summary', 'Transcript'] as ('Summary' | 'Transcript')[]} value={tab} onChange={setTab} style={{ marginHorizontal: space.xl, marginTop: space.xl }} />
 
@@ -107,18 +137,10 @@ export default function LectureScreen() {
               lecture.transcript.trim() ? (
                 <Card tone="lavender">
                   <Text style={type.subheading}>No summary yet</Text>
-                  <Text style={[type.caption, { marginTop: 4 }]}>Generate an overview, key points, highlights and key terms.</Text>
-                  <Button
-                    label="Summarise lecture"
-                    icon="sparkles"
-                    loading={busy === 'summary'}
-                    onPress={summarise}
-                    small
-                    style={{ alignSelf: 'flex-start', marginTop: space.md }}
-                  />
+                  <Text style={[type.caption, { marginTop: 4 }]}>Tap Summarise lecture above for an overview, key points and key terms. It takes a few seconds.</Text>
                 </Card>
               ) : (
-                <Empty icon="document-text-outline" title="No transcript" body="Add a transcript or notes in the Transcript tab to unlock summaries and study tools." />
+                <Empty flush icon="document-text-outline" title="No transcript" body="Add a transcript or notes in the Transcript tab to unlock summaries and study tools." />
               )
             ) : (
               <>
@@ -183,6 +205,16 @@ export default function LectureScreen() {
                 <Row style={{ justifyContent: 'center' }}>
                   <Tag label={sum.generatedBy === 'cloud' ? 'Summarised by UniCircle AI' : 'Summarised on-device'} />
                 </Row>
+                {/* Read to the end, and the next step is right here rather than back at the top. */}
+                {!allDone && next.kind !== 'summary' ? (
+                  <Card tone="navy" style={{ marginTop: space.sm, padding: space.xl }}>
+                    <Text style={{ color: colors.lavender, fontWeight: '600', fontSize: 14 }}>Next step</Text>
+                    <Text style={{ color: colors.white, fontSize: 18, fontWeight: '700', marginTop: 6, lineHeight: 24 }}>
+                      {next.kind === 'quiz' ? 'Check what stuck with a quick quiz' : next.kind === 'notes' ? 'Add a bit more detail to your notes' : 'Test yourself while it’s fresh'}
+                    </Text>
+                    <Button label={busy === 'build' ? 'Making flashcards & quiz…' : next.label} icon={next.icon as never} variant="accent" small loading={!!busy} onPress={go} style={{ alignSelf: 'flex-start', marginTop: space.lg }} />
+                  </Card>
+                ) : null}
               </>
             )}
           </FadeIn>
@@ -222,25 +254,5 @@ export default function LectureScreen() {
         )}
       </ScrollView>
     </View>
-  );
-}
-
-function ToolButton({ icon, label, onPress, loading, accent }: { icon: IconName; label: string; onPress: () => void; loading?: boolean; accent?: boolean }) {
-  return (
-    <PressableScale
-      onPress={onPress}
-      style={{
-        flex: 1,
-        alignItems: 'center',
-        paddingVertical: space.md,
-        borderRadius: radius.lg,
-        backgroundColor: accent ? colors.navy : colors.surface,
-        borderWidth: 1,
-        borderColor: accent ? colors.navy : colors.border,
-      }}
-    >
-      <Ionicons name={loading ? 'hourglass-outline' : icon} size={20} color={accent ? colors.lavender : colors.lavenderInk} />
-      <Text style={[type.caption, { marginTop: 4, fontWeight: '700', color: accent ? colors.white : colors.ink }]}>{loading ? 'Working…' : label}</Text>
-    </PressableScale>
   );
 }

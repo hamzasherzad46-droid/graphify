@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,13 +11,41 @@ import { setActiveThread } from '@/lib/social';
 import { colors, space, type } from '@/lib/theme';
 import { fmtTime } from '@/lib/date';
 
+/** Longest message the server accepts. */
+const LIMIT = 2000;
+/** The message box grows with what you write, from one line up to about five, then scrolls. */
+const BOX_MIN = 46;
+const BOX_MAX = 136;
+/** On a computer Enter sends (Shift+Enter for a new line). On a phone Return starts a new line, like iMessage. */
+const enterSends =
+  Platform.OS === 'web' && typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+
+/** Cut to the limit without splitting an emoji in half. */
+function cutToLimit(t: string) {
+  const s = t.slice(0, LIMIT);
+  return /[\uD800-\uDBFF]$/.test(s) ? s.slice(0, -1) : s;
+}
+
 export default function Chat() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const s = useApp();
   const insets = useSafeAreaInsets();
   const thread = s.threads.find((t) => t.id === id);
   const [text, setText] = useState('');
+  const [wasCut, setWasCut] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
+  const box = useRef<TextInputInstance>(null);
+
+  // On the web the box is a textarea: size it to its text, so it grows while you write and shrinks after sending.
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const el = box.current as unknown as HTMLTextAreaElement | null;
+    if (!el?.style) return;
+    el.style.height = '0px';
+    const full = el.scrollHeight;
+    el.style.height = `${Math.min(Math.max(full, BOX_MIN), BOX_MAX)}px`;
+    el.style.overflowY = full > BOX_MAX ? 'auto' : 'hidden';
+  }, [text]);
 
   // Opened from a link or a banner before the conversation existed on this phone.
   useEffect(() => {
@@ -42,11 +70,22 @@ export default function Chat() {
   const allowed = canMessage(s, other.id);
 
   const send = () => {
-    const t = text.trim();
+    const t = text.replace(/\n{3,}/g, '\n\n').trim();
     if (!t) return;
     actions.sendMessage(thread.id, t);
     setText('');
+    setWasCut(false);
   };
+  const change = (t: string) => {
+    if (t.length > LIMIT) {
+      setText(cutToLimit(t));
+      setWasCut(true);
+    } else {
+      setText(t);
+      if (t.length < LIMIT) setWasCut(false);
+    }
+  };
+  const near = text.length >= LIMIT - 200;
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -98,7 +137,9 @@ export default function Chat() {
                   borderColor: colors.danger,
                 }}
               >
-                <Text style={[type.body, { color: mine ? colors.white : colors.text }]}>{m.text}</Text>
+                <Text selectable style={[type.body, { color: mine ? colors.white : colors.text }]}>
+                  {m.text}
+                </Text>
               </Pressable>
               {m.failed ? (
                 <Row gap={4} style={{ marginTop: 3, marginHorizontal: 8, maxWidth: '85%' }}>
@@ -115,40 +156,61 @@ export default function Chat() {
         })}
       </ScrollView>
       {allowed ? (
-        <Row
-          gap={space.sm}
-          style={{ paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: Math.max(insets.bottom, space.lg), borderTopWidth: 1, borderTopColor: colors.border }}
-        >
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            placeholder="Message"
-            placeholderTextColor={colors.textFaint}
-            onSubmitEditing={send}
-            submitBehavior="submit"
-            returnKeyType="send"
-            maxLength={2000}
-            accessibilityLabel={`Message ${first}`}
-            style={{
-              flex: 1,
-              height: 46,
-              borderRadius: 23,
-              backgroundColor: colors.surface,
-              borderWidth: 1,
-              borderColor: colors.border,
-              paddingHorizontal: space.lg,
-              fontSize: 16,
-              color: colors.text,
-            }}
-          />
-          <PressableScale
-            onPress={send}
-            style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: text.trim() ? colors.blue : colors.lavender, alignItems: 'center', justifyContent: 'center' }}
-            accessibilityLabel="Send"
-          >
-            <Ionicons name="arrow-up" size={20} color={colors.white} />
-          </PressableScale>
-        </Row>
+        <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: Math.max(insets.bottom, space.lg), borderTopWidth: 1, borderTopColor: colors.border }}>
+          {(near || wasCut) && (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[type.caption, { fontSize: 13, marginBottom: 6, marginHorizontal: 8, textAlign: wasCut ? 'left' : 'right', color: wasCut || text.length >= LIMIT ? colors.danger : colors.textFaint }]}
+            >
+              {wasCut
+                ? `Messages can be up to ${LIMIT.toLocaleString('en-GB')} characters, so the end was cut off.`
+                : `${text.length.toLocaleString('en-GB')} / ${LIMIT.toLocaleString('en-GB')}`}
+            </Text>
+          )}
+          <Row gap={space.sm} style={{ alignItems: 'flex-end' }}>
+            <TextInput
+              ref={box}
+              value={text}
+              onChangeText={change}
+              placeholder="Message"
+              placeholderTextColor={colors.textFaint}
+              multiline
+              {...(Platform.OS === 'web' ? ({ rows: 1 } as object) : null)}
+              blurOnSubmit={false}
+              onKeyPress={(e) => {
+                const k = e.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
+                if (enterSends && k.key === 'Enter' && !k.shiftKey && !k.isComposing) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+              accessibilityLabel={`Message ${first}`}
+              style={{
+                flex: 1,
+                minHeight: BOX_MIN,
+                maxHeight: BOX_MAX,
+                borderRadius: 23,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.border,
+                paddingHorizontal: space.lg,
+                paddingTop: 11,
+                paddingBottom: 11,
+                fontSize: 16,
+                lineHeight: 22,
+                textAlignVertical: 'top',
+                color: colors.text,
+              }}
+            />
+            <PressableScale
+              onPress={send}
+              style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: text.trim() ? colors.blue : colors.lavender, alignItems: 'center', justifyContent: 'center' }}
+              accessibilityLabel="Send"
+            >
+              <Ionicons name="arrow-up" size={20} color={colors.white} />
+            </PressableScale>
+          </Row>
+        </View>
       ) : (
         <View style={{ paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: Math.max(insets.bottom, space.lg) + 4, borderTopWidth: 1, borderTopColor: colors.border, gap: space.md }}>
           <Text style={[type.caption, { textAlign: 'center' }]}>You can message {first} once you’re friends.</Text>

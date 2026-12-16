@@ -37,10 +37,13 @@ const newId = (p) => `${p}_${randomBytes(9).toString('base64url')}`;
 const convId = (a, b) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 const now = () => new Date().toISOString();
 
-/** Trim, drop control characters, cap the length. */
+/** Trim, drop control characters (new lines and tabs stay), cap the length without splitting an emoji. */
 function clean(v, max) {
   if (typeof v !== 'string') return '';
-  return v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').trim().slice(0, max);
+  const s = v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').trim();
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max);
+  return (/[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut).trimEnd();
 }
 
 class HttpError extends Error {
@@ -519,7 +522,7 @@ export class Hub extends DurableObject {
     const clientId = clean(msg.clientId, 64);
     if (!to || to.id === u.id) return { type: 'error', clientId, reason: 'no-such-user' };
     if (!this.canMessage(u, to)) return { type: 'error', clientId, reason: 'not-friends' };
-    const text = clean(msg.text, 2000);
+    const text = clean(typeof msg.text === 'string' ? msg.text.replace(/\n{3,}/g, '\n\n') : '', 2000);
     if (!text) return { type: 'error', clientId, reason: 'empty' };
     if (!this.allow(`msg:${u.id}`, 30, 10_000)) return { type: 'error', clientId, reason: 'slow-down' };
     const cid = convId(u.id, to.id);
@@ -608,7 +611,8 @@ export class Hub extends DurableObject {
   // WebSocket
 
   async webSocketMessage(ws, raw) {
-    if (typeof raw !== 'string' || raw.length > 16_000) return;
+    // A full 2,000-character message with every character escaped stays well under this.
+    if (typeof raw !== 'string' || raw.length > 32_000) return;
     let msg;
     try {
       msg = JSON.parse(raw);

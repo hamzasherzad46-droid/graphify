@@ -109,8 +109,8 @@ export default function DeckScreen() {
       </View>
 
       {done ? (
-        // Scrolls when the screen is short (Safari with its toolbars), centred otherwise.
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.xl, paddingVertical: space.xl }}>
+        // Top-aligned and scrollable, so it fits short screens (Safari with its toolbars) too.
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.xl }}>
         <FadeIn>
           <View style={{ alignItems: 'center' }}>
             <Ring value={queue.length ? correct / queue.length : 1} size={108} label={`${correct}/${queue.length}`} color={m.color} />

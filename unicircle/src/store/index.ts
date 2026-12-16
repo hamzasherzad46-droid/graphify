@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppState, Assignment, ClassSession, Deck, Exam, HomeNation, Lecture, Module, MoneyLine, MyFlatmateProfile, Person, Profile, ProfilePhoto, Quiz, Reminder, ReportReason, SaveEntry, Spend } from '@/data/types';
+import type { AppState, Assignment, ClassSession, Deck, Exam, HomeNation, Lecture, Module, MoneyLine, MyFlatmateProfile, Person, Profile, ProfilePhoto, Quiz, Reminder, ReportReason, SaveEntry, SavedCampus, Spend } from '@/data/types';
 import { buildSeed } from '@/data/seed';
 import { uid } from '@/lib/id';
 import { addDays, isSameDay, startOfDay } from '@/lib/date';
@@ -45,9 +45,14 @@ export async function hydrate() {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) {
       const seed = buildSeed(false);
-      const saved = JSON.parse(raw) as AppState & { posts?: unknown; communities?: unknown };
+      const saved = JSON.parse(raw) as AppState & { posts?: unknown; communities?: unknown; events?: unknown; spaces?: unknown; societies?: unknown; info?: unknown };
+      // Features that were removed: drop their saved data.
       delete saved.posts;
       delete saved.communities;
+      delete saved.events;
+      delete saved.spaces;
+      delete saved.societies;
+      delete saved.info;
       state = { ...seed, ...saved };
       // Version 2: friends, messages and flatmate listings are real accounts now, so the demo ones go.
       // Reminders ticked off more than a fortnight ago are only clutter.
@@ -351,14 +356,8 @@ export const actions = {
   },
 
   // Campus
-  toggleGoing(id: string) {
-    patch('events', (l) => replaceById(l, id, (e) => ({ ...e, going: !e.going })));
-  },
-  toggleSpace(id: string) {
-    patch('spaces', (l) => replaceById(l, id, (e) => ({ ...e, saved: !e.saved })));
-  },
-  toggleSociety(id: string) {
-    patch('societies', (l) => replaceById(l, id, (e) => ({ ...e, joined: !e.joined })));
+  setCampus(campus?: SavedCampus) {
+    setState((s) => ({ ...s, campus }));
   },
 
   // Flatmates

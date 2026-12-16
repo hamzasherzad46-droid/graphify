@@ -1,219 +1,226 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Keyboard, Linking, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { Button, Card, Chip, DateTile, FadeIn, Group, IconTile, ListItem, ProgressBar, Row, Screen, Segmented, Tag } from '@/components/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, Chip, Group, IconTile, ListItem, Row, Screen } from '@/components/ui';
+import { CampusMap } from '@/components/campus-map';
 import { actions, useApp } from '@/store';
-import { colors, radius, space, type } from '@/lib/theme';
-import { fmtTime, relativeDay } from '@/lib/date';
-import type { CampusEvent } from '@/data/types';
+import { colors, mode, radius, shadow, space, type } from '@/lib/theme';
+import { asCampus, directionsUrl, knownCampus, lookUpCampus, searchCampus, searchPlaces, type Place } from '@/lib/campus';
 
-type Tab = 'Events' | 'Spaces' | 'Societies' | 'Info';
-const CATS: (CampusEvent['category'] | 'All')[] = ['All', 'Social', 'Academic', 'Careers', 'Wellbeing', 'Sport', 'Society'];
-const CAT_COLOR: Record<CampusEvent['category'], string> = {
-  Social: '#C2569B',
-  Academic: '#3D5BFF',
-  Careers: '#1FA38A',
-  Wellbeing: '#7B6CF6',
-  Sport: '#E07A5F',
-  Society: '#D4A72C',
-};
+/** Quick searches students make most: the label shown, and what we search for. */
+const QUICK: [string, string][] = [
+  ['Library', 'library'],
+  ['Students’ union', 'students union'],
+  ['Café', 'cafe'],
+  ['Sports centre', 'sports centre'],
+  ['Cash machine', 'atm'],
+];
 
+/** A map of the student's own campus, with search for buildings and directions. */
 export default function Campus() {
   const s = useApp();
-  const [tab, setTab] = useState<Tab>('Events');
-  return (
-    <Screen title="Campus" subtitle={s.profile.university}>
-      <FlatmatesEntry />
-      <Segmented options={['Events', 'Spaces', 'Societies', 'Info'] as Tab[]} value={tab} onChange={setTab} style={{ marginHorizontal: space.xl }} />
-      {tab === 'Events' && <Events />}
-      {tab === 'Spaces' && <Spaces />}
-      {tab === 'Societies' && <Societies />}
-      {tab === 'Info' && <Info />}
-    </Screen>
-  );
-}
+  const uni = s.profile.university;
+  const insets = useSafeAreaInsets();
+  const narrow = useWindowDimensions().width < 360; // small phones: the Directions button goes under the name
+  const known = useMemo(() => knownCampus(uni), [uni]);
+  const chosen = s.campus && s.campus.university === uni ? s.campus : undefined;
+  const home: Place | undefined = chosen ?? known;
 
-function FlatmatesEntry() {
-  const s = useApp();
-  const rooms = s.flatmates.filter((l) => l.kind === 'room').length;
-  return (
-    <Card onPress={() => router.push('/flatmates')} style={{ marginHorizontal: space.xl, marginBottom: space.xl, padding: space.lg }}>
-      <Row gap={space.md}>
-        <View style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="home" size={22} color={colors.lavender} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={type.subheading}>Find flatmates</Text>
-          <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={2}>
-            {s.myFlatmate ? `${s.flatmates.length} students · ${rooms} rooms available` : 'Rooms and housemates matched to you'}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={17} color={colors.textFaint} />
-      </Row>
-    </Card>
-  );
-}
+  const [finding, setFinding] = useState<'idle' | 'looking' | 'missing'>('idle');
+  useEffect(() => {
+    if (home || finding !== 'idle') return;
+    setFinding('looking');
+    lookUpCampus(uni)
+      .then((p) => (p ? actions.setCampus({ ...asCampus(p), university: uni }) : setFinding('missing')))
+      .catch(() => setFinding('missing'));
+  }, [uni, home, finding]);
 
-function Events() {
-  const s = useApp();
-  const [cat, setCat] = useState<(typeof CATS)[number]>('All');
-  const list = [...s.events].filter((e) => cat === 'All' || e.category === cat).sort((a, b) => a.date.localeCompare(b.date));
+  const [focus, setFocus] = useState<Place | null>(null);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Place[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState('');
+
+  const search = async (q = query) => {
+    const text = q.trim();
+    if (!text) return;
+    Keyboard.dismiss();
+    setSearching(true);
+    setError('');
+    try {
+      const found = home ? await searchCampus(text, home) : await searchPlaces(text);
+      setResults(found);
+      if (!found.length) setError(`Nothing found for “${text}”. Try another word, like “library”.`);
+    } catch {
+      setResults(null);
+      setError('Couldn’t search right now. Check your connection and try again.');
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const pick = (p: Place) => {
+    setFocus(p);
+    setResults(null);
+    setError('');
+  };
+  const clear = () => {
+    setQuery('');
+    setResults(null);
+    setError('');
+    setFocus(null);
+  };
+
+  const shown = focus ?? home;
+  const bottom = 74 + Math.max(insets.bottom, 14) + space.lg; // clear the floating tab bar
+
   return (
-    <FadeIn>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.xl, marginTop: space.lg }}>
-        {CATS.map((c) => (
-          <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} color={c !== 'All' ? CAT_COLOR[c] : undefined} />
-        ))}
-      </ScrollView>
-      <View style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.xl }}>
-        {list.map((e) => (
-          <Card key={e.id}>
-            <Row gap={space.lg} style={{ alignItems: 'flex-start' }}>
-              <DateTile date={e.date} color={CAT_COLOR[e.category]} />
-              <View style={{ flex: 1 }}>
-                <Text style={[type.caption, { color: CAT_COLOR[e.category], fontWeight: '600' }]}>{e.category}</Text>
-                <Text style={[type.subheading, { marginTop: 4 }]} numberOfLines={2}>
-                  {e.title}
-                </Text>
-                <Text style={[type.caption, { marginTop: 6 }]}>
-                  {relativeDay(e.date)} · {fmtTime(e.date)}
+    <Screen title="Campus" subtitle={uni} scroll={false}>
+      {/* Search */}
+      <View style={{ paddingHorizontal: space.xl }}>
+        <Row
+          gap={space.sm}
+          style={{ height: 50, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, paddingLeft: space.lg, paddingRight: 6 }}
+        >
+          <Ionicons name="search" size={18} color={colors.textMuted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={() => search()}
+            placeholder={home ? 'Find a building, library, café…' : 'Search for your campus'}
+            placeholderTextColor={colors.textFaint}
+            returnKeyType="search"
+            accessibilityLabel="Search the campus map"
+            style={[type.body, { flex: 1, minWidth: 0, outlineStyle: 'none' } as object]}
+          />
+          {searching ? <ActivityIndicator color={colors.textMuted} style={{ marginRight: space.md }} /> : null}
+          {query || focus ? (
+            <Pressable onPress={clear} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search" style={{ padding: 8 }}>
+              <Ionicons name="close-circle" size={20} color={colors.textFaint} />
+            </Pressable>
+          ) : null}
+        </Row>
+      </View>
+
+      {/* Map */}
+      {/* The map fills the space; on short phones it keeps a usable size and the page scrolls instead. */}
+      <ScrollView
+        style={{ flex: 1, marginTop: space.md }}
+        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: space.xl, paddingBottom: bottom, gap: space.sm }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={{ flex: 1, minHeight: 180, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceAlt }}>
+          {shown ? (
+            <CampusMap box={shown.box} pin={shown.pin} dark={mode === 'dark'} />
+          ) : (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl }}>
+              {finding === 'missing' ? (
+                <>
+                  <IconTile icon="map-outline" size={52} />
+                  <Text style={[type.subheading, { textAlign: 'center', marginTop: space.lg }]}>We couldn’t find {uni} on the map</Text>
+                  <Text style={[type.caption, { textAlign: 'center', marginTop: 4 }]}>Search for your campus above, then tap “Set as my campus”.</Text>
+                </>
+              ) : (
+                <>
+                  <ActivityIndicator color={colors.lavenderInk} />
+                  <Text style={[type.caption, { marginTop: space.md }]}>Finding {uni}…</Text>
+                </>
+              )}
+            </View>
+          )}
+
+          {/* Quick searches, floating on the map. They stop short of the map's zoom buttons on the right. */}
+          {home && !focus && !results && !error ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ position: 'absolute', top: space.sm, left: 0, right: 52, flexGrow: 0 }}
+              contentContainerStyle={{ paddingHorizontal: space.sm, paddingVertical: 4, gap: space.sm }}
+              keyboardShouldPersistTaps="handled"
+            >
+              {QUICK.map(([label, q]) => (
+                <View key={label} style={[{ borderRadius: radius.pill }, shadow as object]}>
+                  <Chip
+                    label={label}
+                    onPress={() => {
+                      setQuery(label);
+                      search(q);
+                    }}
+                  />
+                </View>
+              ))}
+            </ScrollView>
+          ) : null}
+
+          {/* Search results, over the map */}
+          {results?.length || error ? (
+            <View pointerEvents="box-none" style={{ position: 'absolute', top: space.sm, left: space.sm, right: space.sm, bottom: space.sm }}>
+              {results?.length ? (
+                <ScrollView style={[{ flexGrow: 0, borderRadius: radius.lg }, shadow as object]} keyboardShouldPersistTaps="handled">
+                  <Group style={{ marginHorizontal: 0 }}>
+                    {results.map((p) => (
+                      <ListItem
+                        key={`${p.name}${p.pin[0]}${p.pin[1]}`}
+                        title={p.name}
+                        subtitle={p.detail}
+                        left={<IconTile icon="location-outline" />}
+                        onPress={() => pick(p)}
+                      />
+                    ))}
+                  </Group>
+                </ScrollView>
+              ) : (
+                <View style={[{ backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg }, shadow as object]}>
+                  <Text style={type.caption}>{error}</Text>
+                </View>
+              )}
+            </View>
+          ) : null}
+        </View>
+
+        {/* What's pinned, and how to get there. Under the map, so nothing covers the map or its credits. */}
+        {shown ? (
+          <View style={{ backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, paddingVertical: space.md, paddingHorizontal: space.lg }}>
+            <View style={{ flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'stretch' : 'center', gap: space.md }}>
+              <View style={{ flex: narrow ? undefined : 1, minWidth: 0 }}>
+                <Text style={type.bodyStrong} numberOfLines={2}>
+                  {shown.name}
                 </Text>
                 <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={1}>
-                  {e.place}
-                </Text>
-                <Text style={[type.body, { fontSize: 15, lineHeight: 23, color: colors.textMuted, marginTop: space.md }]} numberOfLines={2}>
-                  {e.blurb}
-                </Text>
-                <Button
-                  label={e.going ? 'Going' : 'I’m going'}
-                  icon={e.going ? 'checkmark' : undefined}
-                  small
-                  variant={e.going ? 'secondary' : 'ghost'}
-                  style={{ alignSelf: 'flex-start', marginTop: space.lg }}
-                  onPress={() => actions.toggleGoing(e.id)}
-                />
-              </View>
-            </Row>
-          </Card>
-        ))}
-      </View>
-    </FadeIn>
-  );
-}
-
-function Spaces() {
-  const s = useApp();
-  const list = [...s.spaces].sort((a, b) => Number(b.saved) - Number(a.saved) || a.busyness - b.busyness);
-  return (
-    <FadeIn style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.xl }}>
-      <Text style={type.caption}>Live occupancy estimates. Quietest spaces first.</Text>
-      {list.map((sp) => {
-        const tone = sp.busyness > 75 ? colors.danger : sp.busyness > 50 ? colors.warning : colors.success;
-        return (
-          <Card key={sp.id}>
-            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <View style={{ flex: 1 }}>
-                <Text style={type.subheading}>{sp.name}</Text>
-                <Text style={[type.caption, { marginTop: 2 }]}>
-                  {sp.building} · {sp.hours}
+                  {focus ? focus.detail || 'Pinned on the map' : 'Your campus'}
                 </Text>
               </View>
-              <Pressable
-                onPress={() => actions.toggleSpace(sp.id)}
-                hitSlop={12}
-                accessibilityRole="button"
-                accessibilityLabel={sp.saved ? `Unsave ${sp.name}` : `Save ${sp.name}`}
-                style={{ padding: 4 }}
-              >
-                <Ionicons name={sp.saved ? 'bookmark' : 'bookmark-outline'} size={22} color={sp.saved ? colors.lavenderInk : colors.textMuted} />
-              </Pressable>
-            </Row>
-            <Row style={{ marginTop: space.lg }}>
-              <View style={{ flex: 1 }}>
-                <ProgressBar value={sp.busyness / 100} color={tone} track={colors.surfaceAlt} />
-              </View>
-              <Text style={[type.caption, { color: tone, fontWeight: '700', width: 82, textAlign: 'right' }]}>
-                {sp.busyness > 75 ? 'Very busy' : sp.busyness > 50 ? 'Busy' : 'Quiet'}
-              </Text>
-            </Row>
-            <Row gap={8} style={{ marginTop: space.md, flexWrap: 'wrap' }}>
-              {sp.features.map((f) => (
-                <Tag key={f} label={f} color={colors.textMuted} bg={colors.surfaceAlt} />
-              ))}
-            </Row>
-          </Card>
-        );
-      })}
-    </FadeIn>
-  );
-}
-
-function Societies() {
-  const s = useApp();
-  return (
-    <FadeIn style={{ paddingHorizontal: space.xl, gap: space.md, marginTop: space.xl }}>
-      {s.societies.map((so) => (
-        <Card key={so.id}>
-          <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
-            <View
-              style={{
-                width: 46,
-                height: 46,
-                borderRadius: radius.md,
-                backgroundColor: so.joined ? colors.navy : colors.lavenderSoft,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text style={{ fontSize: 18, fontWeight: '800', color: so.joined ? colors.lavender : colors.lavenderInk }}>{so.name[0]}</Text>
+              <Button label="Directions" icon="navigate" small variant="accent" onPress={() => Linking.openURL(directionsUrl(shown))} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={type.subheading}>{so.name}</Text>
-              <Text style={[type.caption, { marginTop: 2 }]}>{so.category}</Text>
-              <Text style={[type.body, { fontSize: 15, lineHeight: 23, marginTop: space.sm }]}>{so.blurb}</Text>
-              <Row gap={8} style={{ marginTop: space.md }}>
-                <Ionicons name="calendar-outline" size={16} color={colors.blue} />
-                <Text style={[type.caption, { color: colors.blue, fontWeight: '600', flexShrink: 1 }]}>{so.nextMeet}</Text>
+            {focus ? (
+              <Row gap={space.lg} style={{ marginTop: space.sm + 2, flexWrap: 'wrap', rowGap: space.sm }}>
+                {home ? (
+                  <Pressable onPress={() => setFocus(null)} hitSlop={8} accessibilityRole="button">
+                    <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>‹ Back to campus</Text>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  onPress={() => {
+                    actions.setCampus({ ...asCampus(focus), university: uni });
+                    setFocus(null);
+                    setQuery('');
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                >
+                  <Text style={[type.caption, { color: colors.lavenderInk, fontWeight: '700' }]}>Set as my campus</Text>
+                </Pressable>
               </Row>
-              <Button
-                label={so.joined ? 'Member' : 'Join'}
-                icon={so.joined ? 'checkmark' : 'add'}
-                small
-                variant={so.joined ? 'secondary' : 'primary'}
-                style={{ alignSelf: 'flex-start', marginTop: space.lg }}
-                onPress={() => actions.toggleSociety(so.id)}
-              />
-            </View>
-          </Row>
-        </Card>
-      ))}
-    </FadeIn>
-  );
-}
-
-function Info() {
-  const s = useApp();
-  return (
-    <FadeIn style={{ marginTop: space.xl }}>
-      <Group>
-        {s.info.map((i) => (
-          <ListItem key={i.id} title={i.title} subtitle={i.detail} left={<IconTile icon={i.icon as never} color={colors.blue} bg={colors.blueSoft} />} />
-        ))}
-      </Group>
-      <View style={{ paddingHorizontal: space.xl }}>
-      <Card tone="navy" style={{ marginTop: space.lg, padding: space.xl }}>
-        <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
-          <Ionicons name="heart" size={22} color={colors.lavender} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.white, fontWeight: '700', fontSize: 16 }}>Need to talk to someone?</Text>
-            <Text style={{ color: 'rgba(255,255,255,0.78)', fontSize: 15, marginTop: 4, lineHeight: 22 }}>
-              Text SHOUT to 85258 for free, 24/7 support, or call Samaritans on 116 123.
-            </Text>
+            ) : chosen && known ? (
+              <Pressable onPress={() => actions.setCampus(undefined)} hitSlop={8} style={{ marginTop: space.md, alignSelf: 'flex-start' }} accessibilityRole="button">
+                <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>Use the main campus</Text>
+              </Pressable>
+            ) : null}
           </View>
-        </Row>
-      </Card>
-      </View>
-    </FadeIn>
+        ) : null}
+      </ScrollView>
+    </Screen>
   );
 }

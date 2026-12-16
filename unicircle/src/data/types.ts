@@ -200,41 +200,13 @@ export interface Thread {
 }
 
 // Campus
-export interface CampusEvent {
-  id: ID;
-  title: string;
-  date: string;
-  place: string;
-  host: string;
-  category: 'Social' | 'Careers' | 'Academic' | 'Wellbeing' | 'Sport' | 'Society';
-  going: boolean;
-  blurb: string;
-}
-
-export interface StudySpace {
-  id: ID;
+/** The campus shown on the Campus map when the student picked one, or we looked theirs up. */
+export interface SavedCampus {
+  university: string;
   name: string;
-  building: string;
-  busyness: number; // 0-100
-  hours: string;
-  features: string[];
-  saved: boolean;
-}
-
-export interface Society {
-  id: ID;
-  name: string;
-  category: string;
-  blurb: string;
-  joined: boolean;
-  nextMeet: string;
-}
-
-export interface InfoLink {
-  id: ID;
-  title: string;
-  detail: string;
-  icon: string;
+  detail?: string;
+  box: [number, number, number, number];
+  pin: [number, number];
 }
 
 // Flatmates
@@ -361,10 +333,7 @@ export interface AppState {
   friendRequests: ID[]; // requests sent to you
   sentRequests: ID[]; // requests you sent, waiting for them to accept
   threads: Thread[];
-  events: CampusEvent[];
-  spaces: StudySpace[];
-  societies: Society[];
-  info: InfoLink[];
+  campus?: SavedCampus;
   flatmates: FlatmateListing[];
   myFlatmate?: MyFlatmateProfile;
   savedFlatmates: ID[];

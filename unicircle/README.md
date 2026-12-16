@@ -21,7 +21,9 @@ AI features work offline straight away in **on-device mode**. For Claude-powered
 server in [`server/`](server/README.md) and set `EXPO_PUBLIC_UNICIRCLE_API_URL` (see `.env.example`).
 
 Friends, messages and flatmate listings use real accounts on the chat server in
-[`chat-server/`](chat-server/README.md). Point the app at it with `EXPO_PUBLIC_UNICIRCLE_CHAT_URL`.
+[`chat-worker/`](chat-worker/README.md), which runs on Cloudflare's free plan. Point the app at it
+with `EXPO_PUBLIC_UNICIRCLE_CHAT_URL`. [`chat-server/`](chat-server/README.md) is the earlier Node
+version of the same server, with the same API.
 
 ```bash
 npm run typecheck
@@ -82,12 +84,13 @@ src/lib/money.ts         Budget maths: everything converted to monthly, then sho
 src/lib/flatmates.ts     Flatmate matching: transparent score with reasons and clashes
 src/data/                Types, sample semester, UK university list
 server/                  Claude-backed AI server (keeps API keys off devices)
-chat-server/             Accounts, friends, real-time messages and flatmate listings
+chat-worker/             Chat server on Cloudflare: accounts, friends, real-time messages, listings
+chat-server/             The earlier Node version of the chat server (same API)
 ```
 
 ## What's real and what's still to do
 
 - **Works now, on device:** timetable (manual entry and iCal), coursework, recording, the summaries, flashcards, quizzes and Q&A from the on-device engine, exam plans, and saving everything locally.
 - **Needs the server:** Claude-quality summaries and explanations, plus transcription of native recordings, which also needs a speech-to-text provider (see `server/README.md`). The web build transcribes live using the browser's speech recognition.
-- **Real accounts:** friends, messages and flatmate listings, through `chat-server/`. An account lives on the device that made it (no password or sign-in yet), so clearing the browser's data loses it.
+- **Real accounts:** friends, messages and flatmate listings, through `chat-worker/`. An account lives on the device that made it (no password or sign-in yet), so clearing the browser's data loses it.
 - **Demo data for now:** campus content (events, study-space busyness). A production version needs university sign-in, message moderation and reporting on the server, and campus data feeds for each university.

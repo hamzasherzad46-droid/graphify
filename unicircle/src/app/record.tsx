@@ -140,6 +140,8 @@ export default function Record() {
    * The student lands on the lecture with everything ready and one clear next step.
    */
   const finish = async () => {
+    // A second tap while saving would save the lecture twice.
+    if (phase === 'processing') return;
     setPhase('processing');
     let uri: string | null = null;
     if (status.isRecording || phase === 'paused') {

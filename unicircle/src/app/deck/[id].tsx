@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Animated, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -109,7 +109,9 @@ export default function DeckScreen() {
       </View>
 
       {done ? (
-        <FadeIn style={{ flex: 1, justifyContent: 'center', paddingHorizontal: space.xl }}>
+        // Scrolls when the screen is short (Safari with its toolbars), centred otherwise.
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.xl, paddingVertical: space.xl }}>
+        <FadeIn>
           <View style={{ alignItems: 'center' }}>
             <Ring value={queue.length ? correct / queue.length : 1} size={108} label={`${correct}/${queue.length}`} color={m.color} />
             <Text style={[type.title, { marginTop: space.lg, textAlign: 'center' }]}>{correct === queue.length ? 'You knew every card' : 'Session complete'}</Text>
@@ -137,6 +139,7 @@ export default function DeckScreen() {
             <Button label={from === 'lecture' ? 'Back to lecture' : 'Done'} variant={lecture ? 'ghost' : 'primary'} onPress={() => router.back()} />
           </View>
         </FadeIn>
+        </ScrollView>
       ) : card ? (
         <>
           <Pressable onPress={toggle} style={{ flex: 1, margin: space.xl }} accessibilityRole="button" accessibilityLabel="Flip card">

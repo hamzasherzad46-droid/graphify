@@ -1,0 +1,652 @@
+/**
+ * UniCircle chat server on Cloudflare Workers: accounts, friends, real-time messages and flatmate
+ * listings. It speaks the same protocol as ../chat-server (the earlier Node version), so the app
+ * works with either.
+ *
+ * One Durable Object ("Hub") holds every open WebSocket, so a message goes straight from one phone
+ * to the other. Everything is stored in the object's own SQLite database. Between messages the
+ * object sleeps (WebSocket hibernation), keep-alive pings are answered without waking it, and data
+ * is read only when it's needed, which keeps a small app well inside Cloudflare's free plan.
+ *
+ * HTTP (JSON, `Authorization: Bearer <token>` except register):
+ *   POST   /api/register         { name, university, course, year } -> { token, me }
+ *   GET    /api/me                -> snapshot
+ *   PUT    /api/me                { name?, university?, course?, year? }
+ *   DELETE /api/me                deletes the account, its friendships and its messages
+ *   GET    /api/people?q=         search, or suggestions when q is empty
+ *   POST   /api/friends/:action   { id }   action: request | accept | decline | cancel | remove
+ *   PUT    /api/flatmate          { profile }   (null to take your listing down)
+ *
+ * WebSocket /ws. Client sends { type: 'auth', token } first, then:
+ *   { type: 'send', to, text, clientId }  -> { type: 'ack', clientId, message } (or 'error')
+ *   { type: 'read', with }                 marks a conversation read
+ *   { type: 'ping' }                       -> { type: 'pong' }
+ * Server pushes: snapshot, message, social, flatmates, presence.
+ */
+import { DurableObject } from 'cloudflare:workers';
+import { createHash, randomBytes } from 'node:crypto';
+
+const COLORS = ['#3D5BFF', '#7B6CF6', '#1FA38A', '#E07A5F', '#D4A72C', '#C2569B', '#2B8FD6', '#5E6A8F'];
+const KEEP = 1000; // messages kept per conversation
+const RECENT = 200; // most recent messages sent per conversation on connect (and kept in memory)
+const STALE = 75_000; // a connection silent this long (three missed pings) is treated as gone
+const SWEEP_EVERY = 60_000;
+
+const hash = (t) => createHash('sha256').update(t).digest('hex');
+const newId = (p) => `${p}_${randomBytes(9).toString('base64url')}`;
+const convId = (a, b) => (a < b ? `${a}:${b}` : `${b}:${a}`);
+const now = () => new Date().toISOString();
+
+/** Trim, drop control characters, cap the length. */
+function clean(v, max) {
+  if (typeof v !== 'string') return '';
+  return v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').trim().slice(0, max);
+}
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+  'Access-Control-Max-Age': '86400',
+};
+
+const reply = (status, body) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS } });
+
+// ---------------------------------------------------------------------------------------------
+// Front door: answers health checks and CORS itself, hands everything else to the one Hub.
+
+export default {
+  async fetch(request, env) {
+    const path = new URL(request.url).pathname;
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (path === '/' || path === '/health') return reply(200, { ok: true });
+    if (path !== '/ws' && !path.startsWith('/api/')) return reply(404, { error: 'Not found' });
+    return env.HUB.get(env.HUB.idFromName('unicircle')).fetch(request);
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// Stored form of a user: sets become arrays.
+
+const SETS = ['friends', 'incoming', 'outgoing', 'convWith', 'heardFrom'];
+function toStored(u) {
+  const out = { ...u };
+  for (const k of SETS) out[k] = [...u[k]];
+  return out;
+}
+function fromStored(u) {
+  const out = { ...u, lastRead: u.lastRead || {}, flatmate: u.flatmate || null };
+  for (const k of SETS) out[k] = new Set(u[k] || []);
+  return out;
+}
+
+function me(u) {
+  return { id: u.id, name: u.name, university: u.university, course: u.course, year: u.year, color: u.color };
+}
+
+function listingOf(u) {
+  const f = u.flatmate;
+  if (!f || !f.visible) return null;
+  return { ...f, id: `fm_${u.id}`, personId: u.id, verified: false, postedAt: f.updatedAt || u.createdAt };
+}
+
+// ---------------------------------------------------------------------------------------------
+
+export class Hub extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, token TEXT NOT NULL, flatmate INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL);
+      CREATE UNIQUE INDEX IF NOT EXISTS users_token ON users (token);
+      CREATE INDEX IF NOT EXISTS users_flatmate ON users (flatmate);
+      CREATE TABLE IF NOT EXISTS messages (conv TEXT NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (conv, n)) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, times TEXT NOT NULL, until INTEGER NOT NULL);
+    `);
+    /** Users read so far while awake. Every change is written through to SQLite at once. */
+    this.users = new Map();
+    this.byToken = new Map();
+    this.allLoaded = false;
+    /** conversation id -> { n: last message number, msgs: the most recent messages } */
+    this.convs = new Map();
+    /** user id -> open sockets (rebuilt from the sockets themselves after a sleep) */
+    this.sockets = new Map();
+    /** socket -> last time it sent us something */
+    this.seen = new Map();
+    this.buckets = new Map();
+    this.lastSweep = 0;
+    for (const ws of ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment();
+      if (a?.uid) this.addSocket(a.uid, ws);
+    }
+    // Keep-alive pings are answered by Cloudflare without waking this object.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Storage
+
+  remember(u) {
+    this.users.set(u.id, u);
+    this.byToken.set(u.tokenHash, u.id);
+    return u;
+  }
+
+  user(id) {
+    if (typeof id !== 'string' || !id) return null;
+    const hit = this.users.get(id);
+    if (hit) return hit;
+    const row = this.sql.exec('SELECT data FROM users WHERE id = ?', id).toArray()[0];
+    return row ? this.remember(fromStored(JSON.parse(row.data))) : null;
+  }
+
+  userByToken(token) {
+    if (typeof token !== 'string' || !token) return null;
+    const h = hash(token);
+    const id = this.byToken.get(h);
+    if (id) return this.user(id);
+    const row = this.sql.exec('SELECT data FROM users WHERE token = ?', h).toArray()[0];
+    return row ? this.remember(fromStored(JSON.parse(row.data))) : null;
+  }
+
+  allUsers() {
+    if (!this.allLoaded) {
+      for (const row of this.sql.exec('SELECT id, data FROM users')) if (!this.users.has(row.id)) this.remember(fromStored(JSON.parse(row.data)));
+      this.allLoaded = true;
+    }
+    return [...this.users.values()];
+  }
+
+  /** Students with a flatmate listing up. */
+  listers() {
+    if (this.allLoaded) return [...this.users.values()].filter((u) => u.flatmate?.visible);
+    const out = [];
+    for (const row of this.sql.exec('SELECT id, data FROM users WHERE flatmate = 1')) out.push(this.users.get(row.id) || this.remember(fromStored(JSON.parse(row.data))));
+    return out;
+  }
+
+  saveUser(u) {
+    this.sql.exec(
+      'INSERT INTO users (id, token, flatmate, data) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET flatmate = excluded.flatmate, data = excluded.data',
+      u.id,
+      u.tokenHash,
+      u.flatmate?.visible ? 1 : 0,
+      JSON.stringify(toStored(u)),
+    );
+  }
+
+  conv(cid) {
+    let c = this.convs.get(cid);
+    if (!c) {
+      const rows = this.sql.exec('SELECT n, data FROM messages WHERE conv = ? ORDER BY n DESC LIMIT ?', cid, RECENT).toArray();
+      c = { n: rows[0]?.n ?? 0, msgs: rows.reverse().map((r) => JSON.parse(r.data)) };
+      this.convs.set(cid, c);
+    }
+    return c;
+  }
+
+  saveMessage(cid, c, m) {
+    c.n += 1;
+    c.msgs.push(m);
+    if (c.msgs.length > RECENT) c.msgs.splice(0, c.msgs.length - RECENT);
+    this.sql.exec('INSERT INTO messages (conv, n, data) VALUES (?, ?, ?)', cid, c.n, JSON.stringify(m));
+    if (c.n > KEEP && c.n % 100 === 0) this.sql.exec('DELETE FROM messages WHERE conv = ? AND n <= ?', cid, c.n - KEEP);
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Connections and presence
+
+  addSocket(uid, ws) {
+    const set = this.sockets.get(uid) || new Set();
+    set.add(ws);
+    this.sockets.set(uid, set);
+  }
+
+  alive(ws) {
+    if (ws.readyState !== WebSocket.OPEN) return false;
+    const pinged = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() || 0;
+    const last = Math.max(this.seen.get(ws) || 0, pinged, ws.deserializeAttachment()?.at || 0);
+    return Date.now() - last < STALE;
+  }
+
+  online(uid) {
+    for (const ws of this.sockets.get(uid) || []) if (this.alive(ws)) return true;
+    return false;
+  }
+
+  /** Forget a closed connection; tell friends if that was the last one. */
+  drop(ws) {
+    this.seen.delete(ws);
+    const uid = ws.deserializeAttachment()?.uid;
+    const set = uid && this.sockets.get(uid);
+    if (!set || !set.delete(ws)) return;
+    if (!set.size) this.sockets.delete(uid);
+    const u = this.user(uid);
+    if (u && !this.online(uid)) this.pushPresence(u, false);
+  }
+
+  /** Close connections that stopped answering (phone locked, network gone) and ones that never signed in. */
+  sweep(force = false) {
+    const t = Date.now();
+    if (!force && t - this.lastSweep < SWEEP_EVERY / 2) return;
+    this.lastSweep = t;
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment();
+      const gone = a?.uid ? !this.alive(ws) : t - (a?.at || 0) > 10_000;
+      if (!gone) continue;
+      try {
+        ws.close(a?.uid ? 4002 : 4000, a?.uid ? 'stale' : 'auth');
+      } catch {}
+      this.drop(ws);
+    }
+  }
+
+  async alarm() {
+    this.sweep(true);
+    const t = Date.now();
+    this.sql.exec('DELETE FROM limits WHERE until < ?', t);
+    for (const [k, v] of this.buckets) if (!v.some((x) => t - x < 3_600_000)) this.buckets.delete(k);
+    if (this.ctx.getWebSockets().length) await this.ctx.storage.setAlarm(t + SWEEP_EVERY);
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Views
+
+  /** What someone else sees about a user. Friend lists are never exposed, only friends you share. */
+  pub(u, viewer) {
+    return {
+      id: u.id,
+      name: u.name,
+      university: u.university,
+      course: u.course,
+      year: u.year,
+      color: u.color,
+      friendIds: viewer ? [...u.friends].filter((f) => viewer.friends.has(f)) : [],
+      online: this.online(u.id),
+    };
+  }
+
+  flatmatesFor(viewer, owners = this.listers()) {
+    const list = [];
+    const people = [];
+    for (const u of owners) {
+      if (u.id === viewer.id) continue;
+      const l = listingOf(u);
+      if (l) {
+        list.push(l);
+        people.push(this.pub(u, viewer));
+      }
+    }
+    list.sort((a, b) => b.postedAt.localeCompare(a.postedAt));
+    return { listings: list, people };
+  }
+
+  /** Everyone the user has a connection with, for the people cache on their phone. */
+  socialFor(u) {
+    const ids = new Set([...u.friends, ...u.incoming, ...u.outgoing, ...u.convWith]);
+    return {
+      people: [...ids].map((id) => this.user(id)).filter(Boolean).map((x) => this.pub(x, u)),
+      friends: [...u.friends],
+      incoming: [...u.incoming],
+      outgoing: [...u.outgoing],
+    };
+  }
+
+  threadsFor(u) {
+    const out = [];
+    for (const other of u.convWith) {
+      if (!this.user(other)) continue;
+      const cid = convId(u.id, other);
+      const { msgs } = this.conv(cid);
+      if (!msgs.length) continue;
+      const read = u.lastRead[cid] || '';
+      out.push({ with: other, messages: msgs.slice(-RECENT), unread: msgs.filter((m) => m.from === other && m.at > read).length });
+    }
+    return out;
+  }
+
+  snapshot(u) {
+    return { type: 'snapshot', me: me(u), ...this.socialFor(u), threads: this.threadsFor(u), flatmates: this.flatmatesFor(u) };
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Push
+
+  push(uid, event) {
+    const set = this.sockets.get(uid);
+    if (!set) return;
+    const data = JSON.stringify(event);
+    for (const ws of set) {
+      try {
+        if (ws.readyState === WebSocket.OPEN) ws.send(data);
+      } catch {}
+    }
+  }
+
+  pushSocial(...ids) {
+    for (const id of new Set(ids)) {
+      const u = this.sockets.has(id) && this.user(id);
+      if (u) this.push(id, { type: 'social', ...this.socialFor(u) });
+    }
+  }
+
+  pushFlatmates() {
+    const owners = this.listers();
+    for (const id of this.sockets.keys()) {
+      const u = this.user(id);
+      if (u) this.push(id, { type: 'flatmates', ...this.flatmatesFor(u, owners) });
+    }
+  }
+
+  /** Tell someone's friends when they come online or go offline. */
+  pushPresence(u, online) {
+    for (const f of u.friends) this.push(f, { type: 'presence', id: u.id, online });
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Limits
+
+  /** Allow `n` actions per `ms` for this key. `keep` stores the count so it survives a sleep. */
+  allow(key, n, ms, keep = false) {
+    const t = Date.now();
+    let list = this.buckets.get(key);
+    if (!list && keep) {
+      const row = this.sql.exec('SELECT times FROM limits WHERE key = ?', key).toArray()[0];
+      list = row ? JSON.parse(row.times) : [];
+    }
+    list = (list || []).filter((x) => t - x < ms);
+    if (list.length >= n) {
+      this.buckets.set(key, list);
+      return false;
+    }
+    list.push(t);
+    this.buckets.set(key, list);
+    if (keep) this.sql.exec('INSERT OR REPLACE INTO limits (key, times, until) VALUES (?, ?, ?)', key, JSON.stringify(list), t + ms);
+    return true;
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Actions
+
+  register(body) {
+    const name = clean(body.name, 60);
+    if (!name) throw new HttpError(400, 'Name is required');
+    const token = randomBytes(32).toString('base64url');
+    const u = this.remember({
+      id: newId('u'),
+      name,
+      university: clean(body.university, 100),
+      course: clean(body.course, 100),
+      year: clean(body.year, 40),
+      color: COLORS[randomBytes(1)[0] % COLORS.length],
+      tokenHash: hash(token),
+      createdAt: now(),
+      friends: new Set(),
+      incoming: new Set(),
+      outgoing: new Set(),
+      convWith: new Set(),
+      heardFrom: new Set(),
+      lastRead: {},
+      flatmate: null,
+    });
+    this.saveUser(u);
+    return { token, me: me(u) };
+  }
+
+  updateMe(u, body) {
+    for (const [k, max] of [['name', 60], ['university', 100], ['course', 100], ['year', 40]]) {
+      if (typeof body[k] === 'string') {
+        const v = clean(body[k], max);
+        if (k !== 'name' || v) u[k] = v;
+      }
+    }
+    this.saveUser(u);
+    this.pushSocial(...u.friends, ...u.incoming, ...u.outgoing, ...u.convWith);
+    if (u.flatmate?.visible) this.pushFlatmates();
+    return { me: me(u) };
+  }
+
+  deleteMe(u) {
+    const touched = new Set([...u.friends, ...u.incoming, ...u.outgoing]);
+    for (const id of touched) {
+      const o = this.user(id);
+      if (!o) continue;
+      o.friends.delete(u.id);
+      o.incoming.delete(u.id);
+      o.outgoing.delete(u.id);
+      this.saveUser(o);
+    }
+    for (const other of u.convWith) {
+      const cid = convId(u.id, other);
+      this.sql.exec('DELETE FROM messages WHERE conv = ?', cid);
+      this.convs.delete(cid);
+      const o = this.user(other);
+      if (o) {
+        o.convWith.delete(u.id);
+        o.heardFrom.delete(u.id);
+        delete o.lastRead[cid];
+        this.saveUser(o);
+      }
+      touched.add(other);
+    }
+    this.sql.exec('DELETE FROM users WHERE id = ?', u.id);
+    this.users.delete(u.id);
+    this.byToken.delete(u.tokenHash);
+    for (const ws of this.sockets.get(u.id) || []) {
+      this.seen.delete(ws);
+      try {
+        ws.close(4001, 'deleted');
+      } catch {}
+    }
+    this.sockets.delete(u.id);
+    this.pushSocial(...touched);
+    if (u.flatmate?.visible) this.pushFlatmates();
+    return { ok: true };
+  }
+
+  friends(u, action, id) {
+    const o = this.user(id);
+    if (!o || o.id === u.id) throw new HttpError(404, 'No such student');
+    if (!this.allow(`fr:${u.id}`, 60, 3_600_000, true)) throw new HttpError(429, 'Too many requests. Try again later.');
+    if (action === 'request') {
+      if (u.friends.has(id)) return { ok: true };
+      if (u.incoming.has(id)) return this.friends(u, 'accept', id); // they already asked you
+      u.outgoing.add(id);
+      o.incoming.add(u.id);
+    } else if (action === 'accept') {
+      if (!u.incoming.has(id)) throw new HttpError(409, 'No request to accept');
+      u.incoming.delete(id);
+      o.outgoing.delete(u.id);
+      u.friends.add(id);
+      o.friends.add(u.id);
+    } else if (action === 'decline') {
+      u.incoming.delete(id);
+      o.outgoing.delete(u.id);
+    } else if (action === 'cancel') {
+      u.outgoing.delete(id);
+      o.incoming.delete(u.id);
+    } else if (action === 'remove') {
+      u.friends.delete(id);
+      o.friends.delete(u.id);
+    } else throw new HttpError(404, 'Unknown action');
+    this.saveUser(u);
+    this.saveUser(o);
+    this.pushSocial(u.id, o.id);
+    return { ok: true };
+  }
+
+  people(u, q) {
+    const query = clean(q || '', 60).toLowerCase();
+    const uni = (u.university || '').toLowerCase();
+    const course = (u.course || '').toLowerCase();
+    const mutual = (o) => [...o.friends].filter((f) => u.friends.has(f)).length;
+    const list = this.allUsers()
+      .filter((o) => o.id !== u.id)
+      .filter((o) => !query || `${o.name} ${o.course} ${o.university}`.toLowerCase().includes(query))
+      .map((o) => ({ o, score: mutual(o) * 4 + (uni && o.university.toLowerCase() === uni ? 2 : 0) + (course && o.course.toLowerCase() === course ? 1 : 0) }))
+      .sort((a, b) => b.score - a.score || b.o.createdAt.localeCompare(a.o.createdAt))
+      .slice(0, 40);
+    return { people: list.map(({ o }) => this.pub(o, u)) };
+  }
+
+  setFlatmate(u, body) {
+    const p = body.profile;
+    if (p !== null && (typeof p !== 'object' || Array.isArray(p) || JSON.stringify(p).length > 8000)) throw new HttpError(400, 'Invalid profile');
+    u.flatmate = p ? { ...p, bio: clean(p.bio, 1200), updatedAt: now() } : null;
+    this.saveUser(u);
+    this.pushFlatmates();
+    return { ok: true };
+  }
+
+  /**
+   * Friends can always message each other. So can anyone and a student with a flatmate listing up
+   * (they asked to be contacted), and you can always reply to someone who messaged you first.
+   */
+  canMessage(u, to) {
+    return u.friends.has(to.id) || !!to.flatmate?.visible || u.heardFrom.has(to.id);
+  }
+
+  send(u, msg) {
+    const to = this.user(msg.to);
+    const clientId = clean(msg.clientId, 64);
+    if (!to || to.id === u.id) return { type: 'error', clientId, reason: 'no-such-user' };
+    if (!this.canMessage(u, to)) return { type: 'error', clientId, reason: 'not-friends' };
+    const text = clean(msg.text, 2000);
+    if (!text) return { type: 'error', clientId, reason: 'empty' };
+    if (!this.allow(`msg:${u.id}`, 30, 10_000)) return { type: 'error', clientId, reason: 'slow-down' };
+    const cid = convId(u.id, to.id);
+    const c = this.conv(cid);
+    // A resend after a dropped connection: answer with the message already stored.
+    const dup = clientId && c.msgs.slice(-50).find((m) => m.from === u.id && m.clientId === clientId);
+    if (dup) return { type: 'ack', clientId, message: dup };
+    const m = { id: newId('m'), from: u.id, to: to.id, text, at: now(), clientId };
+    this.saveMessage(cid, c, m);
+    u.lastRead[cid] = m.at; // you've read your own message
+    u.convWith.add(to.id);
+    const first = !to.convWith.has(u.id) || !to.heardFrom.has(u.id);
+    to.convWith.add(u.id);
+    to.heardFrom.add(u.id);
+    this.push(to.id, { type: 'message', message: m, from: this.pub(u, to) });
+    this.push(u.id, { type: 'message', message: m, from: this.pub(to, u) }); // your other devices
+    this.saveUser(u);
+    if (first) this.saveUser(to);
+    return { type: 'ack', clientId, message: m };
+  }
+
+  markRead(u, other) {
+    if (!u.convWith.has(other)) return;
+    const cid = convId(u.id, other);
+    const last = this.conv(cid).msgs.at(-1);
+    if (!last || u.lastRead[cid] === last.at) return;
+    u.lastRead[cid] = last.at;
+    this.saveUser(u);
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // HTTP
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method;
+
+    if (path === '/ws') {
+      if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return reply(426, { error: 'Expected a WebSocket' });
+      const { 0: client, 1: server } = new WebSocketPair();
+      this.ctx.acceptWebSocket(server);
+      server.serializeAttachment({ uid: null, at: Date.now() });
+      this.sweep();
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    try {
+      // Read the body first: everything after this runs without pausing, so nothing can change in between.
+      let body = {};
+      if (method === 'POST' || method === 'PUT') {
+        const text = await request.text();
+        if (text.length > 64_000) throw new HttpError(413, 'Too large');
+        try {
+          body = text ? JSON.parse(text) : {};
+        } catch {
+          throw new HttpError(400, 'Invalid JSON');
+        }
+        if (!body || typeof body !== 'object') throw new HttpError(400, 'Invalid JSON');
+      }
+      this.sweep();
+      if (path === '/api/register' && method === 'POST') {
+        const ip = request.headers.get('CF-Connecting-IP') || '';
+        if (!this.allow(`reg:${ip}`, 20, 3_600_000, true)) throw new HttpError(429, 'Too many new accounts from here. Try again later.');
+        return reply(200, this.register(body));
+      }
+      const m = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '');
+      const u = m && this.userByToken(m[1]);
+      if (!u) throw new HttpError(401, 'Not signed in');
+      if (path === '/api/me' && method === 'GET') return reply(200, this.snapshot(u));
+      if (path === '/api/me' && method === 'PUT') return reply(200, this.updateMe(u, body));
+      if (path === '/api/me' && method === 'DELETE') return reply(200, this.deleteMe(u));
+      if (path === '/api/people' && method === 'GET') return reply(200, this.people(u, url.searchParams.get('q')));
+      const fr = /^\/api\/friends\/(request|accept|decline|cancel|remove)$/.exec(path);
+      if (fr && method === 'POST') return reply(200, this.friends(u, fr[1], String(body.id || '')));
+      if (path === '/api/flatmate' && method === 'PUT') return reply(200, this.setFlatmate(u, body));
+      throw new HttpError(404, 'Not found');
+    } catch (e) {
+      if (e instanceof HttpError) return reply(e.status, { error: e.message });
+      console.error(e);
+      return reply(500, { error: 'Something went wrong' });
+    }
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // WebSocket
+
+  async webSocketMessage(ws, raw) {
+    if (typeof raw !== 'string' || raw.length > 16_000) return;
+    let msg;
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== 'object') return;
+    this.seen.set(ws, Date.now());
+    if (msg.type === 'ping') return ws.send('{"type":"pong"}');
+    const a = ws.deserializeAttachment() || {};
+    if (!a.uid) {
+      if (msg.type !== 'auth') return;
+      const u = this.userByToken(String(msg.token || ''));
+      if (!u) return ws.close(4001, 'unknown');
+      const first = !this.online(u.id);
+      ws.serializeAttachment({ uid: u.id, at: Date.now() });
+      this.addSocket(u.id, ws);
+      ws.send(JSON.stringify(this.snapshot(u)));
+      if (first) this.pushPresence(u, true);
+      this.sweep();
+      // Check for dead connections every minute while anyone is connected.
+      if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + SWEEP_EVERY);
+      return;
+    }
+    const u = this.user(a.uid);
+    if (!u) return ws.close(4001, 'deleted');
+    if (msg.type === 'send') ws.send(JSON.stringify(this.send(u, msg)));
+    else if (msg.type === 'read') this.markRead(u, String(msg.with || ''));
+  }
+
+  async webSocketClose(ws) {
+    try {
+      ws.close(1000, 'bye');
+    } catch {}
+    this.drop(ws);
+  }
+
+  async webSocketError(ws) {
+    this.drop(ws);
+  }
+}

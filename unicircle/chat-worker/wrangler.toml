@@ -1,0 +1,16 @@
+# UniCircle chat server on Cloudflare Workers (free plan). Deploy: npx wrangler deploy
+name = "unicircle-chat"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+# SQLite-backed Durable Objects are the kind the free plan offers.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]

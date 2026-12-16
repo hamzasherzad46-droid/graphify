@@ -1,0 +1,14 @@
+{
+  "name": "unicircle-chat-worker",
+  "private": true,
+  "type": "module",
+  "description": "UniCircle accounts, friends, real-time messages and flatmate listings, on Cloudflare Workers.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "wrangler": "^4.173.1"
+  }
+}

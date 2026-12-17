@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, FadeIn, Input, PressableScale, Row } from '@/components/ui';
 import { actions } from '@/store';
 import { colors, radius, space, type } from '@/lib/theme';
-import { UK_UNIVERSITIES } from '@/data/universities';
+import { ALSO_KNOWN_AS, UK_UNIVERSITIES } from '@/data/universities';
 import type { StudyLevel } from '@/data/types';
 
 const LEVELS: StudyLevel[] = ['Foundation', 'Undergraduate', 'Postgraduate taught', 'Postgraduate research'];
@@ -30,9 +30,11 @@ export default function Onboarding() {
   const [sample, setSample] = useState(true);
 
   const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    // "kings", "king's" and "King’s" all find King’s College London.
+    const flat = (s: string) => s.toLowerCase().replace(/[’'`.,]/g, '').replace(/\s+/g, ' ');
+    const q = flat(query.trim());
     if (!q) return UK_UNIVERSITIES.slice(0, 6);
-    return UK_UNIVERSITIES.filter((u) => u.toLowerCase().includes(q)).slice(0, 6);
+    return UK_UNIVERSITIES.filter((u) => [u, ...(ALSO_KNOWN_AS[u] ?? [])].some((n) => flat(n).includes(q))).slice(0, 6);
   }, [query]);
 
   const finish = () => {

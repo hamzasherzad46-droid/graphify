@@ -745,6 +745,11 @@ export class Hub extends DurableObject {
   async report(u, body) {
     const o = this.user(String(body.id || ''));
     if (!o || o.id === u.id) throw new HttpError(404, 'No such student');
+    if (u.suspended) throw new HttpError(403, 'Your account is suspended.');
+    // Only someone who could meet them, or has dealt with them, can report them, so accounts made
+    // up just to report someone get nowhere.
+    const knows = this.sameCircle(u, o) || u.convWith.has(o.id) || u.friends.has(o.id) || u.incoming.has(o.id) || u.outgoing.has(o.id) || this.isAdmin(u);
+    if (!knows) throw new HttpError(404, 'No such student');
     if (!this.allow(`rp:${u.id}`, 20, 86_400_000, true)) throw new HttpError(429, 'You’ve sent a lot of reports today. Try again tomorrow.');
     const reason = REASONS[body.reason] ? body.reason : 'other';
     const note = clean(body.note, 1000);
@@ -759,7 +764,11 @@ export class Hub extends DurableObject {
     this.sql.exec('INSERT INTO reports (id, at, by, about, data) VALUES (?, ?, ?, ?, ?)', newId('r'), now(), u.id, o.id, JSON.stringify({ reason, note, said, listing }));
     if (body.block) this.setBlocked(u, o, true);
     const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
-    const reporters = this.sql.exec('SELECT COUNT(DISTINCT by) AS n FROM reports WHERE about = ? AND at > ?', o.id, weekAgo).toArray()[0]?.n || 0;
+    // With email codes on, reporters count once per university email, so one person with several
+    // accounts counts once (and App Review's sandbox accounts, which have no email, don't count).
+    const reporters = this.codesOn
+      ? this.sql.exec('SELECT COUNT(DISTINCT e.h) AS n FROM reports r JOIN emails e ON e.uid = r.by WHERE r.about = ? AND r.at > ?', o.id, weekAgo).toArray()[0]?.n || 0
+      : this.sql.exec('SELECT COUNT(DISTINCT by) AS n FROM reports WHERE about = ? AND at > ?', o.id, weekAgo).toArray()[0]?.n || 0;
     const auto = reporters >= AUTO_SUSPEND && !o.suspended && !o.demo && !this.isAdmin(o);
     if (auto) this.suspend(o, 'reports');
     const text = [

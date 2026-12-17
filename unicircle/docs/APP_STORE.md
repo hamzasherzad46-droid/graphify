@@ -1,0 +1,128 @@
+# UniCircle on the App Store
+
+What Apple checks, what UniCircle does about it, and what to type into App Store Connect.
+Updated 17 December 2026.
+
+## Links to give Apple
+
+| App Store Connect box | Value |
+| --- | --- |
+| Privacy Policy URL | `https://unicircle-fpnq.onrender.com/privacy` |
+| Support URL | `https://unicircle-fpnq.onrender.com/support` |
+| Bundle ID | `uk.unicircle.app` |
+| Devices | iPhone only (`supportsTablet: false`), so no iPad screenshots are needed |
+
+## Rules Apple applies, and how UniCircle meets them
+
+**1.2 People can post and chat (user-generated content).** Apple wants all five of these, and UniCircle has them:
+
+1. A filter for objectionable content. Names, courses and flatmate listings with swearing, sexual
+   words or slurs are refused in the app and on the server, and slurs are starred out of messages.
+2. A way to report people. Use the ••• menu in a chat or Report on a profile. Reports go to the
+   admin by email.
+3. A way to block people. Blocking hides both people from each other everywhere, and either person
+   can unblock from Profile → Blocked people.
+4. Acting on reports quickly. The Community rules promise a review within 24 hours. Three different
+   people reporting someone within a week pauses that person straight away. The admin can suspend
+   or lift a suspension from any profile.
+5. Published contact details: Profile → Contact us, and the Support URL.
+
+Everyone agrees to the Community rules and Privacy policy before they join.
+
+**5.1.1 Privacy.**
+
+- The privacy policy is inside the app (Profile → Privacy policy) and at the URL above.
+- Accounts can be deleted inside the app: Profile → Delete account.
+- Every permission message explains what it's for. The camera, photos, microphone and location are
+  each asked for only when they're first needed.
+
+**5.1.2(i) AI.** At the moment, study tools and photo checks run on the phone. If an AI server is
+ever switched on (`EXPO_PUBLIC_UNICIRCLE_API_URL`), the app must first name the provider in the
+privacy policy and ask the person before sending them anything.
+
+**4.8 Sign in with Apple is not needed.** UniCircle has its own login (a code sent to a university
+email address) and no Google, Facebook or other third-party sign-in. If Google sign-in is ever
+added, Sign in with Apple must be added too.
+
+**2.5.4 Background audio.** The `audio` background mode is used only so a lecture recording keeps
+going when the screen locks. iOS shows the red recording indicator the whole time.
+
+**2.1 Reviewers need to be able to log in.** Use the review login below.
+
+**Export compliance.** UniCircle uses only standard HTTPS, so `usesNonExemptEncryption` is `false`
+and Apple won't ask about encryption on every upload.
+
+**Privacy manifest.** UniCircle's own privacy manifest is in `app.json` → `ios.privacyManifests`.
+It declares no tracking and lists the data the server holds and the system APIs used.
+
+## Review login (for Apple's reviewers)
+
+Reviewers can't receive a code at a UK university email address, so the server has a special login
+for them:
+
+1. When you're ready to submit, ask Claude to turn on the review login. That sets two Cloudflare
+   secrets on `unicircle-chat`: `REVIEW_EMAIL` and a 6-digit `REVIEW_CODE`.
+2. In App Store Connect → App Review Information, leave **Sign-in required** ticked and fill in:
+   - **User name:** the review email
+   - **Password:** the 6-digit code
+   - **Notes:** paste the text below.
+
+> UniCircle is for students at UK universities. Normally you prove your university by entering a
+> code sent to your university email address. For App Review we've set up a login that doesn't
+> need a university email:
+>
+> 1. Open the app, tap Get started and fill in the short sign-up. Any name, course and university
+>    will do, for example University of Manchester.
+> 2. Go to the Circle tab. Enter the review email shown in the User name box, then tap Send code.
+>    No email is sent.
+> 3. Enter the 6-digit code shown in the Password box.
+>
+> You'll join a test group of two demo students. Messages and friend requests work, and the demo
+> students reply automatically. Real students never see the test group.
+>
+> Safety features (Guideline 1.2):
+>
+> - Report or block: the ••• button at the top of a chat, or the Report and Block links on a
+>   profile.
+> - Blocked people: Profile → Blocked people.
+> - Community rules, Privacy policy and Contact us: Profile → Privacy and safety.
+> - Delete account: Profile, at the bottom.
+>
+> Background audio is used only to keep a lecture recording going when the screen locks.
+
+## Privacy label (App Store Connect → App Privacy)
+
+- **Do you or your partners collect data?** Yes.
+- **Tracking:** No.
+
+Answer "Yes, linked to the person" and "App Functionality" only, with no tracking, for each of these:
+
+| Data type | Why |
+| --- | --- |
+| Contact Info → Name | Shown to other students |
+| Contact Info → Email Address | University email, used to check the university (only a fingerprint of it is kept) |
+| Identifiers → User ID | The account |
+| User Content → Emails or Text Messages | Chats between students |
+| User Content → Other User Content | Profile, course and flatmate listing |
+| User Content → Customer Support | Contact us messages |
+
+Not collected: location (it stays on the phone), audio (recordings stay on the phone), photos,
+health, financial info, browsing history, diagnostics and contacts.
+
+## Age rating
+
+Answer the questionnaire honestly. The answers that matter:
+
+- **Messaging and chat:** Yes.
+- **User-generated content:** Yes.
+- **Everything else:** None.
+
+The Community rules say people must be 16 or older. If Apple's suggested rating is lower than 16+,
+choose 16+ anyway.
+
+## Before you can submit
+
+- Join the Apple Developer Program. It costs $99 a year and isn't paid yet.
+- Build the iPhone app with EAS (`eas build -p ios`) and upload it (`eas submit -p ios`).
+- Take screenshots on a 6.9-inch iPhone.
+- Turn on the review login (see above).

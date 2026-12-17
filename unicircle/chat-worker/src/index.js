@@ -33,7 +33,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
-import { universityOfEmail } from './universities.js';
+import { UNI_DOMAINS, universityOfEmail } from './universities.js';
 
 const COLORS = ['#3D5BFF', '#7B6CF6', '#1FA38A', '#E07A5F', '#D4A72C', '#C2569B', '#2B8FD6', '#5E6A8F'];
 const KEEP = 1000; // messages kept per conversation
@@ -658,10 +658,25 @@ export class Hub extends DurableObject {
     return createHmac('sha256', this.pepper).update(`${kind}:${v}`).digest('base64url');
   }
 
+  /** The app owner's own allowlisted emails (OWNER_EMAILS). They get in without a university email. */
+  get ownerEmails() {
+    return new Set(
+      (this.env.OWNER_EMAILS || '')
+        .toLowerCase()
+        .split(/[,\s]+/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    );
+  }
+
   async verifyStart(u, body, ip, devCodes) {
     if (!this.codesOn) throw new HttpError(503, 'Email codes aren’t switched on yet.');
     const email = clean(body.email, 254).toLowerCase();
-    const found = universityOfEmail(email);
+    // An owner email is allowed in as whatever university the account chose at sign-up; everyone
+    // else must use their real university email.
+    const found = this.ownerEmails.has(email)
+      ? { university: UNI_DOMAINS[u.university] ? u.university : Object.keys(UNI_DOMAINS).find((k) => uniKey(k) === uniKey(u.university)) || u.university, domain: email.split('@')[1] || 'owner' }
+      : universityOfEmail(email);
     if (found.problem) {
       throw new HttpError(
         400,

@@ -10,16 +10,15 @@ import { colors, mode, radius, shadow, space, type } from '@/lib/theme';
 import { asCampus, boxAround, directionsUrl, grow, knownCampus, lookUpCampus, searchCampus, searchPlaces, type Place } from '@/lib/campus';
 import { metresBetween, TooFarError, walkDistance, walkingRoute, walkTime, type Turn, type Walk } from '@/lib/walk';
 import { useMyLocation } from '@/lib/use-location';
+import { closest, NEARBY, type NearbyKind } from '@/lib/nearby';
 
-/** Quick searches students make most: the label shown, and what we search for. */
-const QUICK: [string, string][] = [
-  ['Library', 'library'],
-  ['Students’ union', 'students union'],
-  ['Café', 'cafe'],
-  ['Food', 'restaurant'],
-  ['Sports centre', 'sports centre'],
-  ['Cash machine', 'atm'],
+/** What students look for most. Most come straight from the map; the students' union is searched for by name. */
+const QUICK: ({ kind: NearbyKind } | { label: string; icon: NearbyKind['icon']; query: string })[] = [
+  ...NEARBY.slice(0, 4).map((kind) => ({ kind })),
+  { label: 'Students’ union', icon: 'people-outline', query: 'students union' },
+  ...NEARBY.slice(4).map((kind) => ({ kind })),
 ];
+const CAFE = NEARBY[0];
 
 type Trip =
   | { state: 'loading'; to: Place }
@@ -109,6 +108,8 @@ export default function Campus() {
   const [focus, setFocus] = useState<Place | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[] | null>(null);
+  // Set when the list is "closest to you / campus": its heading, and where distances are measured from.
+  const [listHead, setListHead] = useState<{ title: string; from: [number, number]; fromMe: boolean; icon: NearbyKind['icon'] } | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
   const [trip, setTrip] = useState<Trip | null>(null);
@@ -142,12 +143,52 @@ export default function Campus() {
     return [Math.min(base[0], me.lat - 0.01), Math.min(base[1], me.lon - 0.015), Math.max(base[2], me.lat + 0.01), Math.max(base[3], me.lon + 0.015)];
   }, [homeKey, me && Math.round(me.lat * 200), me && Math.round(me.lon * 200)]);
 
+  // "Nearby" means near the student when they're around campus, otherwise near the campus itself.
+  const nearMe = !!me && !!home && metresBetween([me.lat, me.lon], home.pin) < 3000;
+  const origin: [number, number] | null = nearMe && me ? [me.lat, me.lon] : (home?.pin ?? null);
+  const originKey = origin ? `${Math.round(origin[0] * 1000)},${Math.round(origin[1] * 600)}` : '';
+
+  // The closest café, shown on the campus card.
+  const [cafe, setCafe] = useState<(Place & { metres: number }) | null>(null);
+  useEffect(() => {
+    setCafe(null);
+    if (!origin) return;
+    let live = true;
+    closest(origin, CAFE, 1)
+      .then((l) => live && setCafe(l[0] ?? null))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [originKey]);
+
+  const showNearby = async (kind: NearbyKind) => {
+    if (!origin) return;
+    Keyboard.dismiss();
+    setQuery(kind.label);
+    setSearching(true);
+    setError('');
+    const where = nearMe ? 'you' : 'campus';
+    try {
+      const found = await closest(origin, kind);
+      setResults(found);
+      setListHead({ title: `${kind.many} closest to ${where}`, from: origin, fromMe: nearMe, icon: kind.icon });
+      if (!found.length) setError(`No ${kind.many.toLowerCase()} within a 20-minute walk of ${where}.`);
+    } catch {
+      setResults(null);
+      setError('Couldn’t load the map. Check your connection and try again.');
+    } finally {
+      setSearching(false);
+    }
+  };
+
   const search = async (q = query) => {
     const text = q.trim();
     if (!text) return;
     Keyboard.dismiss();
     setSearching(true);
     setError('');
+    setListHead(null);
     try {
       const found = home ? await searchCampus(text, home) : await searchPlaces(text);
       setResults(found);
@@ -163,6 +204,7 @@ export default function Campus() {
   const pick = (p: Place) => {
     setFocus(p);
     setResults(null);
+    setListHead(null);
     setError('');
     look(placeBox(p));
   };
@@ -175,6 +217,7 @@ export default function Campus() {
   const clear = () => {
     setQuery('');
     setResults(null);
+    setListHead(null);
     setError('');
     if (focus) backToCampus();
   };
@@ -225,6 +268,7 @@ export default function Campus() {
   const bottom = 74 + Math.max(insets.bottom, 14) + space.lg; // clear the floating tab bar
   const openMaps = (p: Place) => Linking.openURL(directionsUrl(p));
   const away = focus ? fromMe(focus.pin) : null;
+  const fromCampus = focus && home && away === null ? metresBetween(home.pin, focus.pin) : null;
   const topInset = chipsShown ? 52 : 8;
 
   const sheet = (() => {
@@ -306,19 +350,67 @@ export default function Campus() {
         </View>
       );
     }
+    const caption = focus
+      ? [
+          away !== null && away < 20000 ? `${walkDistance(away)} away` : fromCampus !== null && fromCampus > 30 && fromCampus < 20000 ? `${walkDistance(fromCampus)} from campus` : '',
+          focus.detail,
+        ]
+          .filter(Boolean)
+          .join(' · ') || 'Pinned on the map'
+      : cafe
+        ? ''
+        : 'Your campus';
     return (
       <View>
         <Row gap={space.md}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={type.bodyStrong} numberOfLines={2}>
-              {shown.name}
-            </Text>
-            <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={1}>
-              {focus ? [away !== null && away < 20000 ? `${walkDistance(away)} away` : '', focus.detail].filter(Boolean).join(' · ') || 'Pinned on the map' : 'Your campus'}
-            </Text>
-          </View>
-          <Button label="Directions" icon="navigate" small variant="accent" onPress={() => directions(shown)} />
+          <Text style={[type.bodyStrong, { flex: 1, minWidth: 0 }]} numberOfLines={2}>
+            {shown.name}
+          </Text>
+          {narrow ? (
+            // Small phones: a round button, so the name has room.
+            <Pressable
+              onPress={() => directions(shown)}
+              accessibilityRole="button"
+              accessibilityLabel="Directions"
+              hitSlop={6}
+              style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
+            >
+              <Ionicons name="navigate" size={19} color={colors.white} />
+            </Pressable>
+          ) : (
+            <Button label="Directions" icon="navigate" small variant="accent" onPress={() => directions(shown)} />
+          )}
         </Row>
+        {/* Under the name, across the whole card so it isn't cut short */}
+        {caption ? (
+          <Text style={[type.caption, { marginTop: 2 }]} numberOfLines={1}>
+            {caption}
+          </Text>
+        ) : null}
+        {!focus && cafe ? (
+          <Pressable
+            onPress={() => pick(cafe)}
+            accessibilityRole="button"
+            accessibilityLabel={`Closest café: ${cafe.name}, ${walkDistance(cafe.metres)} ${nearMe ? 'away' : 'from campus'}`}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space.sm,
+              marginTop: space.sm,
+              paddingTop: space.sm,
+              borderTopWidth: 1,
+              borderTopColor: colors.border,
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <Ionicons name={CAFE.icon} size={17} color={colors.lavenderInk} />
+            <Text style={[type.caption, { flex: 1, minWidth: 0 }]} numberOfLines={1}>
+              <Text style={{ color: colors.text, fontWeight: '600' }}>{cafe.name}</Text> · closest café
+            </Text>
+            <Text style={[type.caption, { color: colors.text, fontWeight: '600' }]}>{walkDistance(cafe.metres)}</Text>
+            <Ionicons name="chevron-forward" size={15} color={colors.textFaint} />
+          </Pressable>
+        ) : null}
         {focus ? (
           <Row gap={space.lg} style={{ marginTop: space.sm + 2, flexWrap: 'wrap', rowGap: space.sm }}>
             {home ? (
@@ -326,17 +418,19 @@ export default function Campus() {
                 <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>‹ Back to campus</Text>
               </Pressable>
             ) : null}
-            <Pressable
-              onPress={() => {
-                actions.setCampus({ ...asCampus(focus), university: uni });
-                setFocus(null);
-                setQuery('');
-              }}
-              hitSlop={8}
-              accessibilityRole="button"
-            >
-              <Text style={[type.caption, { color: colors.lavenderInk, fontWeight: '700' }]}>Set as my campus</Text>
-            </Pressable>
+            {!focus.nearby ? (
+              <Pressable
+                onPress={() => {
+                  actions.setCampus({ ...asCampus(focus), university: uni });
+                  setFocus(null);
+                  setQuery('');
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+              >
+                <Text style={[type.caption, { color: colors.lavenderInk, fontWeight: '700' }]}>Set as my campus</Text>
+              </Pressable>
+            ) : null}
           </Row>
         ) : chosen && known ? (
           <Pressable onPress={() => actions.setCampus(undefined)} hitSlop={8} style={{ marginTop: space.sm + 2, alignSelf: 'flex-start' }} accessibilityRole="button">
@@ -417,17 +511,24 @@ export default function Campus() {
               contentContainerStyle={{ paddingHorizontal: space.sm, paddingVertical: 4, gap: space.sm }}
               keyboardShouldPersistTaps="handled"
             >
-              {QUICK.map(([label, q]) => (
-                <View key={label} style={[{ borderRadius: radius.pill }, shadow as object]}>
-                  <Chip
-                    label={label}
-                    onPress={() => {
-                      setQuery(label);
-                      search(q);
-                    }}
-                  />
-                </View>
-              ))}
+              {QUICK.map((q) => {
+                const label = 'kind' in q ? q.kind.label : q.label;
+                return (
+                  <View key={label} style={[{ borderRadius: radius.pill }, shadow as object]}>
+                    <Chip
+                      label={label}
+                      icon={'kind' in q ? q.kind.icon : q.icon}
+                      onPress={() => {
+                        if ('kind' in q) showNearby(q.kind);
+                        else {
+                          setQuery(label);
+                          search(q.query);
+                        }
+                      }}
+                    />
+                  </View>
+                );
+              })}
             </ScrollView>
           ) : null}
 
@@ -453,15 +554,21 @@ export default function Campus() {
             <View pointerEvents="box-none" style={{ position: 'absolute', top: space.sm, left: space.sm, right: space.sm, bottom: space.sm }}>
               {results?.length ? (
                 <ScrollView style={[{ flexGrow: 0, borderRadius: radius.lg }, shadow as object]} keyboardShouldPersistTaps="handled">
-                  <Group style={{ marginHorizontal: 0 }}>
+                  {listHead ? (
+                    <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, borderBottomWidth: 0, borderColor: colors.border, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 2 }}>
+                      <Text style={[type.caption, { fontWeight: '700' }]}>{listHead.title}</Text>
+                    </View>
+                  ) : null}
+                  <Group style={[{ marginHorizontal: 0 }, listHead ? { borderTopWidth: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 } : null]}>
                     {results.map((p) => {
-                      const d = fromMe(p.pin);
+                      const d = listHead ? metresBetween(listHead.from, p.pin) : fromMe(p.pin);
+                      const far = d !== null && d < 20000 ? `${walkDistance(d)} ${listHead && !listHead.fromMe ? 'from campus' : 'away'}` : '';
                       return (
                         <ListItem
                           key={`${p.name}${p.pin[0]}${p.pin[1]}`}
                           title={p.name}
-                          subtitle={[d !== null && d < 20000 ? `${walkDistance(d)} away` : '', p.detail].filter(Boolean).join(' · ')}
-                          left={<IconTile icon="location-outline" />}
+                          subtitle={[far, p.detail].filter(Boolean).join(' · ')}
+                          left={<IconTile icon={listHead?.icon ?? 'location-outline'} />}
                           onPress={() => pick(p)}
                         />
                       );
@@ -495,7 +602,7 @@ export default function Campus() {
           ) : null}
 
           {/* What's chosen, and the walk there */}
-          {sheet ? (
+          {sheet && !results?.length ? (
             <View
               onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))}
               style={[{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: space.md, paddingHorizontal: narrow ? space.md : space.lg }, shadow as object]}

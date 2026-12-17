@@ -85,10 +85,21 @@ interface Named {
   pts: number[];
   name: string;
 }
+/** A place drawn on the map: a café, a shop, a bus stop. */
+interface Poi {
+  x: number;
+  y: number;
+  name: string;
+  cls: string;
+  sub: string;
+}
 interface TileData {
   ways: Way[];
   names: Named[];
+  pois: Poi[];
 }
+/** The kinds of place kept from the street data, for "what's nearby". */
+const POI_KINDS = new Set(['cafe', 'fast_food', 'restaurant', 'bakery', 'grocery', 'shop', 'atm', 'bank', 'library', 'pharmacy', 'bus', 'sports_centre', 'post']);
 
 let template: Promise<string> | undefined;
 function tileTemplate() {
@@ -162,7 +173,22 @@ function readTile(buf: Uint8Array, tx: number, ty: number): TileData {
       }
     }
   }
-  return { ways, names };
+  const pois: Poi[] = [];
+  const q = vt.layers.poi;
+  if (q) {
+    const s = EXTENT / q.extent;
+    for (let i = 0; i < q.length; i++) {
+      const f = q.feature(i);
+      const cls = String(f.properties.class ?? '');
+      if (!POI_KINDS.has(cls)) continue;
+      const pt = f.loadGeometry()[0]?.[0];
+      // Places just over the tile's edge are repeated in the next tile: count each once.
+      if (!pt || pt.x < 0 || pt.y < 0 || pt.x >= q.extent || pt.y >= q.extent) continue;
+      const name = f.properties['name:en'] || f.properties.name || '';
+      pois.push({ x: tx * EXTENT + pt.x * s, y: ty * EXTENT + pt.y * s, name: String(name), cls, sub: String(f.properties.subclass ?? '') });
+    }
+  }
+  return { ways, names, pois };
 }
 
 // ---- A grid of line segments, for "what's the nearest path to here?" ----
@@ -672,6 +698,34 @@ export async function walkingRoute(from: LatLon, to: LatLon, destination: string
   for (const v of path) line.push([toLon(g.xs[v]), toLat(g.ys[v])]);
   line.push([to[1], to[0]]);
   return { line, metres, seconds: metres / SPEED, steps: describe(legs, scale, destination) };
+}
+
+export interface MapPlace {
+  name: string;
+  /** Its kind in the street data, e.g. "cafe", "grocery", "bus". */
+  cls: string;
+  /** More exactly, e.g. "convenience", "bus_stop". */
+  sub: string;
+  pin: LatLon;
+  /** Straight-line distance from the point asked about. */
+  metres: number;
+}
+
+/** Cafés, shops, cash machines and the like within `metres` of a point, nearest first. */
+export async function placesAround(at: LatLon, metres: number): Promise<MapPlace[]> {
+  const x = toX(at[1]), y = toY(at[0]);
+  const scale = mpp(at[0]);
+  const r = metres / scale;
+  const jobs: Promise<TileData>[] = [];
+  for (let tx = Math.floor((x - r) / EXTENT); tx <= Math.floor((x + r) / EXTENT); tx++)
+    for (let ty = Math.floor((y - r) / EXTENT); ty <= Math.floor((y + r) / EXTENT); ty++) jobs.push(loadTile(tx, ty));
+  const out: MapPlace[] = [];
+  for (const t of await Promise.all(jobs))
+    for (const p of t.pois) {
+      const d = Math.hypot(p.x - x, p.y - y) * scale;
+      if (d <= metres) out.push({ name: p.name, cls: p.cls, sub: p.sub, pin: [toLat(p.y), toLon(p.x)], metres: d });
+    }
+  return out.sort((a, b) => a.metres - b.metres);
 }
 
 /** "6 min" / "1 hr 5 min". */

@@ -12,6 +12,8 @@ export interface Place {
   detail?: string;
   box: Box;
   pin: [number, number];
+  /** A café, shop or stop near campus, rather than a building that could be the campus. */
+  nearby?: boolean;
 }
 
 const norm = (s: string) =>

@@ -8,6 +8,7 @@ import { actions, mutualFriends, mutualLabel, personById, useApp, photoOf } from
 import { colors, radius, space, type } from '@/lib/theme';
 import { matchScore, moveInLabel, priceLabel, type Match } from '@/lib/flatmates';
 import type { FlatmateListing } from '@/data/types';
+import { useNeedsVerify, VerifyUni } from '@/components/verify-uni';
 
 type Filter = 'Best matches' | 'Rooms' | 'Looking' | 'Saved';
 const FILTERS: Filter[] = ['Best matches', 'Rooms', 'Looking', 'Saved'];
@@ -17,6 +18,7 @@ export default function Flatmates() {
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<Filter>('Best matches');
   const me = s.myFlatmate;
+  const needsVerify = useNeedsVerify();
 
   const list = useMemo(() => {
     const scored = s.flatmates.map((l) => ({ l, m: me ? matchScore(me, l) : undefined }));
@@ -25,6 +27,16 @@ export default function Flatmates() {
     );
     return shown.sort((a, b) => (b.m?.score ?? 0) - (a.m?.score ?? 0) || b.l.postedAt.localeCompare(a.l.postedAt));
   }, [s.flatmates, s.savedFlatmates, me, filter]);
+
+  if (needsVerify)
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <SheetHeader title="Find flatmates" onClose={() => router.back()} closeIcon="chevron-back" />
+        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 48 }} keyboardShouldPersistTaps="handled">
+          <VerifyUni />
+        </ScrollView>
+      </View>
+    );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

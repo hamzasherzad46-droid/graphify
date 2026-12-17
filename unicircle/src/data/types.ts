@@ -176,6 +176,8 @@ export interface Person {
   university?: string;
   /** Has UniCircle open right now. */
   online?: boolean;
+  /** Confirmed their university with their university email. */
+  verified?: boolean;
 }
 
 export interface DirectMessage {
@@ -313,6 +315,10 @@ export interface Reminder {
 export interface Account {
   id: ID;
   token: string;
+  /** Proved their university with a code sent to their university email. */
+  verified?: boolean;
+  /** The server sends codes by email, so Circle needs a confirmed university email. */
+  codesOn?: boolean;
 }
 
 export interface AppState {

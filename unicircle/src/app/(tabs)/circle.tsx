@@ -6,6 +6,7 @@ import { Avatar, Empty, FadeIn, Group, ListItem, PressableScale, Row, Screen, Se
 import { FriendsPanel } from '@/components/friends-panel';
 import { actions, personById, useApp, photoOf } from '@/store';
 import { ConnectionHint } from '@/components/connection';
+import { useNeedsVerify, VerifyUni } from '@/components/verify-uni';
 import { colors, radius, space, type } from '@/lib/theme';
 import { timeAgo } from '@/lib/date';
 
@@ -21,6 +22,17 @@ export default function Circle() {
   }, [params.tab]);
   const requests = s.friendRequests.length;
   const friendsLabel = requests ? `Friends · ${requests}` : 'Friends';
+  const needsVerify = useNeedsVerify();
+
+  // Only students at your university: confirm it first.
+  if (needsVerify)
+    return (
+      <Screen title="Circle">
+        <FadeIn>
+          <VerifyUni />
+        </FadeIn>
+      </Screen>
+    );
 
   return (
     <Screen title="Circle">

@@ -6,6 +6,7 @@ import { Avatar, Button, Card, ModuleDot, Row, Segmented, SheetHeader, Tag } fro
 import { openPerson } from '@/components/people';
 import { confirm } from '@/lib/confirm';
 import { deleteAccount } from '@/lib/social';
+import { useNeedsVerify } from '@/components/verify-uni';
 import { EditableAvatar, PhotoCard, usePhotoFlow } from '@/components/photo-editor';
 import { priceLabel } from '@/lib/flatmates';
 import { actions, useApp, photoOf } from '@/store';
@@ -18,6 +19,7 @@ export default function Profile() {
   const p = s.profile;
   const flow = usePhotoFlow();
   const friends = s.people.filter((x) => s.friends.includes(x.id));
+  const needsVerify = useNeedsVerify();
   const stats = [
     { label: 'Lectures', value: s.lectures.length },
     { label: 'Cards', value: s.decks.reduce((a, d) => a + d.cards.length, 0) },
@@ -46,9 +48,13 @@ export default function Profile() {
             {p.course} · {p.year}
           </Text>
           <Text style={type.caption}>{p.university}</Text>
-          <Row style={{ marginTop: space.md }}>
+          <Row gap={space.sm} style={{ marginTop: space.md, flexWrap: 'wrap', justifyContent: 'center' }}>
             <Tag label={p.level} />
+            {s.account?.verified ? <Tag label="✓ Verified student" color={colors.blue} bg={colors.blueSoft} /> : null}
           </Row>
+          {needsVerify ? (
+            <Button label="Confirm your university email" icon="shield-checkmark-outline" small variant="secondary" style={{ marginTop: space.md }} onPress={() => router.navigate('/circle')} />
+          ) : null}
           <Button label="See how others see you" icon="eye-outline" small variant="ghost" style={{ marginTop: space.lg }} onPress={() => openPerson('me')} />
         </View>
 

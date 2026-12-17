@@ -58,6 +58,12 @@ interface ServerPerson {
   color: string;
   friendIds: string[];
   online: boolean;
+  verified?: boolean;
+}
+interface ServerMe {
+  id: string;
+  university: string;
+  verified?: boolean;
 }
 interface ServerMessage {
   id: string;
@@ -87,6 +93,7 @@ const toPerson = (p: ServerPerson): Person => ({
   color: p.color,
   friendIds: p.friendIds,
   online: p.online,
+  verified: !!p.verified,
 });
 
 function mergePeople(list: Person[], incoming: ServerPerson[]): Person[] {
@@ -101,6 +108,8 @@ function toMessage(m: ServerMessage, myId: string): DirectMessage {
 
 const ERRORS: Record<string, string> = {
   'not-friends': 'Not sent. You can message each other once you’re friends.',
+  verify: 'Not sent. Confirm your university email first (Circle tab).',
+  'other-uni': 'Not sent. You can only message students at your university.',
   'no-such-user': 'Not sent. This account no longer exists.',
   'slow-down': 'Not sent. You’re sending messages very quickly, try again in a moment.',
   empty: 'Not sent.',
@@ -125,10 +134,15 @@ function placeMessage(s: AppState, m: ServerMessage): AppState {
   return { ...s, threads };
 }
 
-function applySnapshot(d: Social & { threads: { with: string; messages: ServerMessage[]; unread: number }[]; flatmates: Flatmates }) {
+type Snapshot = Social & { me?: ServerMe; codesOn?: boolean; threads: { with: string; messages: ServerMessage[]; unread: number }[]; flatmates: Flatmates };
+
+function applySnapshot(d: Snapshot) {
   setState((s) => {
     const myId = s.account?.id;
-    if (!myId) return s;
+    if (!myId || !s.account) return s;
+    const verified = !!d.me?.verified;
+    // Your university is the one your university email proved.
+    const university = verified && d.me?.university ? d.me.university : s.profile.university;
     const fromServer: Thread[] = d.threads.map((t) => ({
       id: `dm_${t.with}`,
       participantIds: [t.with],
@@ -146,6 +160,8 @@ function applySnapshot(d: Social & { threads: { with: string; messages: ServerMe
     }
     return {
       ...s,
+      account: { ...s.account, verified, codesOn: !!d.codesOn },
+      profile: university === s.profile.university ? s.profile : { ...s.profile, university },
       people: mergePeople(s.people, [...d.people, ...d.flatmates.people]),
       friends: d.friends,
       friendRequests: d.incoming,
@@ -340,7 +356,10 @@ export function startSocial() {
         if (ws && ready) ws.send(JSON.stringify({ type: 'read', with: personId }));
       },
       friends(action, id) {
-        call(`/api/friends/${action}`, 'POST', { id }).catch(refresh);
+        call(`/api/friends/${action}`, 'POST', { id }).catch((e) => {
+          if (!(e instanceof SignedOut)) showToast({ title: 'Couldn’t do that', body: e instanceof Error ? e.message : 'Try again.', icon: 'alert-circle-outline', quiet: true });
+          refresh();
+        });
       },
       profile(p) {
         if (!getState().account) return;
@@ -374,6 +393,21 @@ export async function searchPeople(q: string): Promise<Person[]> {
   const people = r.people.map(toPerson);
   actions.rememberPeople(people);
   return people;
+}
+
+/**
+ * Email a 6-digit code to a university address. Resolves to the university the address belongs
+ * to; throws with a message to show if it can't be used.
+ */
+export async function startVerify(email: string): Promise<{ university: string; devCode?: string }> {
+  if (!BASE || !(await ensureAccount())) throw new Error('You’re offline. Try again when you’re connected.');
+  return call('/api/verify/start', 'POST', { email });
+}
+
+/** Check the code from the email. On success you're verified and everything reloads. */
+export async function checkVerify(code: string) {
+  const snap = await call<Snapshot>('/api/verify/check', 'POST', { code });
+  applySnapshot(snap);
 }
 
 /**

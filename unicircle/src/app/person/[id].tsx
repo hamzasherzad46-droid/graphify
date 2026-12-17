@@ -65,7 +65,10 @@ export default function PersonProfile() {
           <Text style={[type.caption, { marginTop: 2 }]}>
             {p.course} · {p.year}
           </Text>
-          <Text style={type.caption}>{isMe ? s.profile.university : p.university}</Text>
+          <Row gap={4} style={{ justifyContent: 'center' }}>
+            <Text style={type.caption}>{isMe ? s.profile.university : p.university}</Text>
+            {(isMe ? s.account?.verified : p.verified) ? <Ionicons name="checkmark-circle" size={15} color={colors.blue} accessibilityLabel="Verified student" /> : null}
+          </Row>
           {!isMe && p.online && (
             <Row gap={6} style={{ marginTop: space.xs }}>
               <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.success }} />

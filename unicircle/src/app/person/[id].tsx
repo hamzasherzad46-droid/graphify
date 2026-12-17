@@ -1,25 +1,14 @@
-import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar, Button, Card, PressableScale, Row, SheetHeader } from '@/components/ui';
-import { showToast } from '@/lib/toast';
+import { Avatar, Button, Card, Row, SheetHeader } from '@/components/ui';
 import { FriendButton, MutualFriends } from '@/components/people';
+import { SafetyActions, unblockPerson } from '@/components/safety';
 import { actions, canMessage, personById, relationship, useApp, photoOf } from '@/store';
 import { colors, space, type } from '@/lib/theme';
 import { matchScore, moveInLabel, priceLabel } from '@/lib/flatmates';
-import type { FlatmateListing, ReportReason } from '@/data/types';
-
-const REPORT_REASONS: { id: ReportReason; label: string }[] = [
-  { id: 'photo', label: 'Inappropriate photo' },
-  { id: 'hate', label: 'Racism or hate' },
-  { id: 'sexual', label: 'Sexual content' },
-  { id: 'violence', label: 'Violence, threats or extremism' },
-  { id: 'harassment', label: 'Bullying or harassment' },
-  { id: 'fake', label: 'Fake profile' },
-  { id: 'other', label: 'Something else' },
-];
+import type { FlatmateListing } from '@/data/types';
 
 /**
  * A student's profile: who they are and where they study, nothing more. Friendship is mutual
@@ -27,7 +16,7 @@ const REPORT_REASONS: { id: ReportReason; label: string }[] = [
  * and a bio belong in the flatmate listing, which is linked from here when they have one.
  */
 export default function PersonProfile() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, report } = useLocalSearchParams<{ id: string; report?: string }>();
   const s = useApp();
   const insets = useSafeAreaInsets();
   const p = personById(s, id);
@@ -43,21 +32,13 @@ export default function PersonProfile() {
       : undefined
     : s.flatmates.find((l) => l.personId === id);
   const match = listing && !isMe && s.myFlatmate ? matchScore(s.myFlatmate, listing) : undefined;
-
-
-  const [reporting, setReporting] = useState(false);
-  const reported = s.reports?.find((r) => r.personId === id);
-  const report = (reason: ReportReason) => {
-    actions.report(id, reason);
-    setReporting(false);
-    showToast({ title: 'Thanks for reporting', body: `${first}’s photo is hidden for you while it’s reviewed. They won’t know it was you.`, quiet: true });
-  };
+  const blocked = !isMe && !!s.blocked?.includes(id);
 
   const message = () => router.push({ pathname: '/chat/[id]', params: { id: actions.threadWith(id) } });
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <SheetHeader title={isMe ? 'Your profile' : ''} onClose={() => router.back()} closeIcon="chevron-back" />
+      <SheetHeader title={isMe ? 'Your profile' : ''} onClose={() => (router.canGoBack() ? router.back() : router.replace('/circle'))} closeIcon="chevron-back" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 48 }} showsVerticalScrollIndicator={false}>
         <View style={{ alignItems: 'center', paddingHorizontal: space.xl }}>
           <Avatar name={p.name} color={p.color} size={92} photo={photoOf(s, id)} />
@@ -69,7 +50,7 @@ export default function PersonProfile() {
             <Text style={type.caption}>{isMe ? s.profile.university : p.university}</Text>
             {(isMe ? s.account?.verified : p.verified) ? <Ionicons name="checkmark-circle" size={15} color={colors.blue} accessibilityLabel="Verified student" /> : null}
           </Row>
-          {!isMe && p.online && (
+          {!isMe && !blocked && p.online && (
             <Row gap={6} style={{ marginTop: space.xs }}>
               <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.success }} />
               <Text style={[type.caption, { color: colors.success, fontWeight: '600' }]}>Online now</Text>
@@ -86,6 +67,12 @@ export default function PersonProfile() {
         <View style={{ paddingHorizontal: space.xl, marginTop: space.xl }}>
           {isMe ? (
             <Button label="Edit profile" icon="create-outline" variant="secondary" onPress={() => router.push('/profile')} />
+          ) : blocked ? (
+            <Card tone="lavender" style={{ padding: space.lg }}>
+              <Text style={[type.bodyStrong, { textAlign: 'center' }]}>You blocked {first}</Text>
+              <Text style={[type.caption, { textAlign: 'center', marginTop: 4 }]}>You can’t find or message each other.</Text>
+              <Button label="Unblock" variant="secondary" small style={{ marginTop: space.md, alignSelf: 'center' }} onPress={() => unblockPerson(id, p.name)} />
+            </Card>
           ) : rel === 'incoming' ? (
             <Card tone="lavender" style={{ padding: space.lg }}>
               <Text style={[type.bodyStrong, { textAlign: 'center' }]}>{first} wants to be friends</Text>
@@ -100,8 +87,8 @@ export default function PersonProfile() {
               {canMessage(s, id) && <Button label="Message" icon="chatbubble-outline" variant={rel === 'friends' ? 'primary' : 'ghost'} style={{ flex: 1 }} onPress={message} />}
             </Row>
           )}
-          {rel === 'sent' && <Text style={[type.caption, { textAlign: 'center', marginTop: space.sm }]}>You’ll be friends once {first} accepts.</Text>}
-          {rel === 'none' && !canMessage(s, id) && <Text style={[type.caption, { textAlign: 'center', marginTop: space.sm }]}>Once you’re friends, you can message each other.</Text>}
+          {!blocked && rel === 'sent' && <Text style={[type.caption, { textAlign: 'center', marginTop: space.sm }]}>You’ll be friends once {first} accepts.</Text>}
+          {!blocked && rel === 'none' && !canMessage(s, id) && <Text style={[type.caption, { textAlign: 'center', marginTop: space.sm }]}>Once you’re friends, you can message each other.</Text>}
         </View>
 
         {/* Flatmates, built into the profile */}
@@ -156,37 +143,7 @@ export default function PersonProfile() {
           Friendships on UniCircle are mutual. No followers, no counts.
         </Text>
 
-        {!isMe && (
-          <View style={{ paddingHorizontal: space.xl, marginTop: space.xl, alignItems: 'center' }}>
-            {reported ? (
-              <Row gap={6}>
-                <Ionicons name="flag" size={13} color={colors.textFaint} />
-                <Text style={type.caption}>You reported this profile. Their photo is hidden for you.</Text>
-              </Row>
-            ) : reporting ? (
-              <Card style={{ width: '100%', padding: space.lg }}>
-                <Text style={type.bodyStrong}>What’s wrong?</Text>
-                <Text style={[type.caption, { marginTop: 2, marginBottom: space.sm }]}>Reports are private. {first} won’t know it was you.</Text>
-                {REPORT_REASONS.map((r, i) => (
-                  <PressableScale
-                    key={r.id}
-                    onPress={() => report(r.id)}
-                    style={{ paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border, flexDirection: 'row', alignItems: 'center' }}
-                  >
-                    <Text style={[type.body, { flex: 1 }]}>{r.label}</Text>
-                    <Ionicons name="chevron-forward" size={14} color={colors.textFaint} />
-                  </PressableScale>
-                ))}
-                <Button label="Cancel" small variant="ghost" style={{ marginTop: space.sm }} onPress={() => setReporting(false)} />
-              </Card>
-            ) : (
-              <PressableScale onPress={() => setReporting(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8 }}>
-                <Ionicons name="flag-outline" size={13} color={colors.textFaint} />
-                <Text style={type.caption}>Report profile</Text>
-              </PressableScale>
-            )}
-          </View>
-        )}
+        {!isMe && <SafetyActions id={id} name={p.name} openReport={report === '1'} />}
       </ScrollView>
     </View>
   );

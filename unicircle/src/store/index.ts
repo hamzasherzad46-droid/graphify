@@ -451,7 +451,8 @@ export const photoPausedUntil = (s: AppState): number | undefined => {
  * and you can always reply to someone who messaged you first. The server applies the same rule.
  */
 export const canMessage = (s: AppState, id: string): boolean =>
-  s.friends.includes(id) || s.flatmates.some((l) => l.personId === id) || !!s.threads.find((t) => t.id === `dm_${id}`)?.messages.some((m) => m.fromId === id);
+  !s.blocked?.includes(id) &&
+  (s.friends.includes(id) || s.flatmates.some((l) => l.personId === id) || !!s.threads.find((t) => t.id === `dm_${id}`)?.messages.some((m) => m.fromId === id));
 
 export type Relationship = 'me' | 'friends' | 'incoming' | 'sent' | 'none';
 export const relationship = (s: AppState, id: string): Relationship =>

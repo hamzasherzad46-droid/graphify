@@ -2,7 +2,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar, Button, Card, ModuleDot, Row, Segmented, SheetHeader, Tag } from '@/components/ui';
+import { Avatar, Button, Card, Group, IconTile, ListItem, ModuleDot, Row, Segmented, SheetHeader, Tag } from '@/components/ui';
 import { openPerson } from '@/components/people';
 import { confirm } from '@/lib/confirm';
 import { deleteAccount } from '@/lib/social';
@@ -26,8 +26,9 @@ export default function Profile() {
     { label: 'Day streak', value: s.studyStreak },
   ];
 
+  const blockedCount = s.blocked?.length ?? 0;
   const reset = () =>
-    confirm('Start over?', 'This deletes your UniCircle account, friends and messages, and clears everything on this device.', 'Delete and start over', async () => {
+    confirm('Delete your account?', 'This deletes your UniCircle account, friends, messages and flatmate listing from our server, and clears everything on this phone. It can’t be undone.', 'Delete account', async () => {
       try {
         await deleteAccount();
       } catch {
@@ -39,7 +40,7 @@ export default function Profile() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <SheetHeader title="Profile" onClose={() => router.back()} closeIcon="chevron-back" />
+      <SheetHeader title="Profile" onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))} closeIcon="chevron-back" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center', marginTop: space.md }}>
           <EditableAvatar flow={flow} size={92} />
@@ -149,7 +150,23 @@ export default function Profile() {
           </Row>
         </Card>
 
-        <Button label="Reset app" icon="refresh" variant="danger" style={{ marginTop: space.xxl }} onPress={reset} />
+        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.lg }]}>Privacy and safety</Text>
+        <Group style={{ marginHorizontal: 0 }}>
+          <ListItem
+            title="Blocked people"
+            subtitle={blockedCount ? `${blockedCount} blocked` : 'Nobody blocked'}
+            left={<IconTile icon="hand-left-outline" />}
+            onPress={() => router.push('/blocked')}
+          />
+          <ListItem title="Community rules" subtitle="How we keep UniCircle safe" left={<IconTile icon="people-outline" />} onPress={() => router.push('/terms')} />
+          <ListItem title="Privacy policy" subtitle="What’s kept, where, and for how long" left={<IconTile icon="lock-closed-outline" />} onPress={() => router.push('/privacy')} />
+          <ListItem title="Contact us" subtitle="Questions, problems or feedback" left={<IconTile icon="mail-outline" />} onPress={() => router.push('/support')} />
+        </Group>
+
+        <Button label="Delete account" icon="trash-outline" variant="danger" style={{ marginTop: space.xxl }} onPress={reset} />
+        <Text style={[type.caption, { textAlign: 'center', marginTop: space.sm, lineHeight: 20 }]}>
+          Deletes your account, friends and messages from our server, and clears UniCircle on this phone.
+        </Text>
         <Text style={[type.caption, { textAlign: 'center', marginTop: space.lg }]}>UniCircle 1.0 · Made for UK students</Text>
       </ScrollView>
     </View>

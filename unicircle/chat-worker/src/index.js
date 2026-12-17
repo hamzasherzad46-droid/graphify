@@ -18,6 +18,20 @@
  *   PUT    /api/flatmate          { profile }   (null to take your listing down)
  *   POST   /api/verify/start      { email }   emails a 6-digit code to a university address
  *   POST   /api/verify/check      { code }    -> snapshot, now verified
+ *   POST   /api/block             { id, blocked }   block or unblock someone
+ *   POST   /api/report            { id, reason, note?, block? }   report someone to the app owner
+ *   POST   /api/contact           { message, email? }   a message to the app owner (no account needed)
+ *   POST   /api/admin/suspend     { id, suspended }   admin only
+ *   GET    /api/admin/reports     admin only: the latest reports
+ *
+ * Safety (what Apple asks of apps where people chat): names, courses and flatmate listings can't
+ * contain swearing, sexual words or slurs, and slurs are starred out of messages (moderation.js).
+ * Anyone can be blocked, which hides each from the other. Reports are emailed to the app owner; three
+ * different people reporting someone within a week suspends them until the owner looks. A suspended
+ * account can't be found or message anyone, and its university email can't be used again.
+ *
+ * App Review: REVIEW_EMAIL and REVIEW_CODE (secrets) let Apple's reviewers in without a university
+ * email. That code puts them in a sandbox with two demo students, apart from every real student.
  *
  * Students only ever meet students at their own university. Once email codes are switched on (an
  * email key is set, see sendCode), that means a university proved by a code sent to the student's
@@ -39,7 +53,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { UNI_DOMAINS, universityOfEmail } from './universities.js';
-import { CODE_MINUTES, sendCode } from './email.js';
+import { CODE_MINUTES, sendCode, sendMail } from './email.js';
+import { anyNotAllowed, notAllowed, withoutSlurs } from './moderation.js';
 
 const COLORS = ['#3D5BFF', '#7B6CF6', '#1FA38A', '#E07A5F', '#D4A72C', '#C2569B', '#2B8FD6', '#5E6A8F'];
 const KEEP = 1000; // messages kept per conversation
@@ -60,6 +75,35 @@ const uniKey = (s) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 const CODE_TRIES = 5;
+const APP_URL = 'https://unicircle-fpnq.onrender.com';
+const NOT_ALLOWED = 'That has a word that isn’t allowed on UniCircle. Keep it friendly.';
+const REASONS = {
+  hate: 'Racism or hate',
+  harassment: 'Bullying or harassment',
+  sexual: 'Sexual content',
+  violence: 'Violence, threats or extremism',
+  photo: 'Inappropriate photo',
+  fake: 'Fake profile',
+  spam: 'Spam or scam',
+  other: 'Something else',
+};
+const AUTO_SUSPEND = 3; // different people reporting someone within a week
+/** Not a university name, so no real student can ever share this circle. */
+const SANDBOX = '#sandbox';
+const DEMO = [
+  { key: 'demo_sam', name: 'Sam Taylor (demo)', course: 'BSc Computer Science', year: 'Year 2', asks: true },
+  {
+    key: 'demo_priya',
+    name: 'Priya Shah (demo)',
+    course: 'BA English Literature',
+    year: 'Year 1',
+    flatmate: {
+      kind: 'room', budgetMin: 140, budgetMax: 140, billsIncluded: true, rooms: 1, housemates: 3, areas: ['Near campus'], tenancyMonths: 12,
+      lifestyle: { sleep: 'Flexible', vibe: 'Balanced', tidiness: 2, guests: 'Sometimes', smoker: false, pets: false },
+      tags: ['Cooks a lot'], bio: 'A demo listing for App Review: one room in a friendly 4-person house near campus.', visible: true,
+    },
+  },
+];
 
 /** Trim, drop control characters (new lines and tabs stay), cap the length without splitting an emoji. */
 function clean(v, max) {
@@ -103,7 +147,7 @@ export default {
 // ---------------------------------------------------------------------------------------------
 // Stored form of a user: sets become arrays.
 
-const SETS = ['friends', 'incoming', 'outgoing', 'convWith', 'heardFrom'];
+const SETS = ['friends', 'incoming', 'outgoing', 'convWith', 'heardFrom', 'blocked'];
 function toStored(u) {
   const out = { ...u };
   for (const k of SETS) out[k] = [...u[k]];
@@ -116,7 +160,7 @@ function fromStored(u) {
 }
 
 function me(u, admin = false) {
-  return { id: u.id, name: u.name, university: u.university, course: u.course, year: u.year, color: u.color, verified: !!u.verified, admin };
+  return { id: u.id, name: u.name, university: u.university, course: u.course, year: u.year, color: u.color, verified: !!u.verified, admin, suspended: !!u.suspended };
 }
 
 function listingOf(u) {
@@ -139,6 +183,9 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, times TEXT NOT NULL, until INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS emails (h TEXT PRIMARY KEY, uid TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS banned (h TEXT PRIMARY KEY, at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, at TEXT NOT NULL, by TEXT NOT NULL, about TEXT NOT NULL, data TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS reports_about ON reports (about);
     `);
     // A secret of this server's own, so stored email fingerprints and codes can't be reversed.
     let pepper = this.sql.exec("SELECT value FROM meta WHERE key = 'pepper'").toArray()[0]?.value;
@@ -328,6 +375,7 @@ export class Hub extends DurableObject {
       verified: !!u.verified,
       friendIds: viewer ? [...u.friends].filter((f) => viewer.friends.has(f)) : [],
       online: this.online(u.id),
+      ...(viewer && this.isAdmin(viewer) ? { suspended: !!u.suspended } : {}),
     };
   }
 
@@ -344,8 +392,15 @@ export class Hub extends DurableObject {
    * university email once codes are on; before that, the one they said they're at.
    */
   circleOf(u) {
+    if (u.suspended) return '';
+    if (u.verified?.sandbox) return SANDBOX;
     if (u.verified) return uniKey(u.verified.university);
     return this.codesOn ? '' : uniKey(u.university);
+  }
+
+  /** Either has blocked the other. */
+  blocks(a, b) {
+    return a.blocked.has(b.id) || b.blocked.has(a.id);
   }
 
   sameCircle(a, b) {
@@ -354,7 +409,9 @@ export class Hub extends DurableObject {
   }
 
   /** Why two students can't connect, in words for the app. */
-  notSameCircle(u) {
+  notSameCircle(u, o) {
+    if (u.suspended) return 'Your account is suspended.';
+    if (o && this.blocks(u, o)) return 'You can’t connect with this person.';
     return this.circleOf(u) ? 'You can only connect with students at your university.' : 'Confirm your university email first.';
   }
 
@@ -381,11 +438,14 @@ export class Hub extends DurableObject {
 
   /** Who shows up for the viewer in search and flatmates: their own university, or everyone for the admin. */
   canSee(viewer, o) {
-    return this.isAdmin(viewer) || this.sameCircle(viewer, o);
+    if (this.blocks(viewer, o)) return false;
+    if (this.isAdmin(viewer)) return true;
+    return !o.suspended && this.sameCircle(viewer, o);
   }
 
   /** Whether two people may add or message each other: same university, or one of them is the admin. */
   canMeet(a, b) {
+    if (a.suspended || b.suspended || this.blocks(a, b)) return false;
     return this.isAdmin(a) || this.isAdmin(b) || this.sameCircle(a, b);
   }
 
@@ -406,12 +466,13 @@ export class Hub extends DurableObject {
 
   /** Everyone the user has a connection with, for the people cache on their phone. */
   socialFor(u) {
-    const ids = new Set([...u.friends, ...u.incoming, ...u.outgoing, ...u.convWith]);
+    const ids = new Set([...u.friends, ...u.incoming, ...u.outgoing, ...u.convWith, ...u.blocked]);
     return {
       people: [...ids].map((id) => this.user(id)).filter(Boolean).map((x) => this.pub(x, u)),
       friends: [...u.friends],
       incoming: [...u.incoming],
       outgoing: [...u.outgoing],
+      blocked: [...u.blocked],
     };
   }
 
@@ -494,6 +555,7 @@ export class Hub extends DurableObject {
   register(body) {
     const name = clean(body.name, 60);
     if (!name) throw new HttpError(400, 'Name is required');
+    if (notAllowed(name) || notAllowed(clean(body.course, 100))) throw new HttpError(400, NOT_ALLOWED);
     const token = randomBytes(32).toString('base64url');
     const u = this.remember({
       id: newId('u'),
@@ -509,6 +571,7 @@ export class Hub extends DurableObject {
       outgoing: new Set(),
       convWith: new Set(),
       heardFrom: new Set(),
+      blocked: new Set(),
       lastRead: {},
       flatmate: null,
     });
@@ -517,6 +580,7 @@ export class Hub extends DurableObject {
   }
 
   updateMe(u, body) {
+    if (notAllowed(clean(body.name, 60)) || notAllowed(clean(body.course, 100))) throw new HttpError(400, NOT_ALLOWED);
     for (const [k, max] of [['name', 60], ['university', 100], ['course', 100], ['year', 40]]) {
       if (typeof body[k] === 'string') {
         const v = clean(body[k], max);
@@ -527,7 +591,7 @@ export class Hub extends DurableObject {
     // The admin can be at any university without a new code.
     let moved = false;
     if (u.verified && uniKey(u.university) !== uniKey(u.verified.university)) {
-      if (this.isAdmin(u)) u.verified = { ...u.verified, university: u.university };
+      if (this.isAdmin(u) || u.verified.sandbox) u.verified = { ...u.verified, university: u.university };
       else {
         this.sql.exec('DELETE FROM emails WHERE uid = ?', u.id);
         this.adminIds = null;
@@ -567,6 +631,7 @@ export class Hub extends DurableObject {
     }
     this.sql.exec('DELETE FROM users WHERE id = ?', u.id);
     this.sql.exec('DELETE FROM emails WHERE uid = ?', u.id);
+    this.sql.exec('DELETE FROM reports WHERE by = ? OR about = ?', u.id, u.id);
     this.adminIds = null;
     this.users.delete(u.id);
     this.byToken.delete(u.tokenHash);
@@ -586,10 +651,11 @@ export class Hub extends DurableObject {
     const o = this.user(id);
     if (!o || o.id === u.id) throw new HttpError(404, 'No such student');
     if (!this.allow(`fr:${u.id}`, 60, 3_600_000, true)) throw new HttpError(429, 'Too many requests. Try again later.');
-    if ((action === 'request' || action === 'accept') && !this.canMeet(u, o)) throw new HttpError(403, this.notSameCircle(u));
+    if ((action === 'request' || action === 'accept') && !this.canMeet(u, o)) throw new HttpError(403, this.notSameCircle(u, o));
     if (action === 'request') {
       if (u.friends.has(id)) return { ok: true };
       if (u.incoming.has(id)) return this.friends(u, 'accept', id); // they already asked you
+      if (o.demo) return this.friends(o, 'request', u.id) && this.friends(u, 'accept', id); // demo students say yes at once
       u.outgoing.add(id);
       o.incoming.add(u.id);
     } else if (action === 'accept') {
@@ -633,6 +699,7 @@ export class Hub extends DurableObject {
   setFlatmate(u, body) {
     const p = body.profile;
     if (p !== null && (typeof p !== 'object' || Array.isArray(p) || JSON.stringify(p).length > 8000)) throw new HttpError(400, 'Invalid profile');
+    if (p && anyNotAllowed(p)) throw new HttpError(400, NOT_ALLOWED);
     u.flatmate = p ? { ...p, bio: clean(p.bio, 1200), updatedAt: now() } : null;
     this.saveUser(u);
     this.pushFlatmates();
@@ -645,6 +712,206 @@ export class Hub extends DurableObject {
    */
   canMessage(u, to) {
     return u.friends.has(to.id) || !!to.flatmate?.visible || u.heardFrom.has(to.id);
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Safety: blocking, reports, suspension, contact
+
+  /** Blocking hides two people from each other: no search, no listings, no requests, no messages. */
+  setBlocked(u, o, on) {
+    if (on) {
+      u.blocked.add(o.id);
+      for (const [a, b] of [[u, o], [o, u]]) {
+        a.friends.delete(b.id);
+        a.incoming.delete(b.id);
+        a.outgoing.delete(b.id);
+      }
+    } else u.blocked.delete(o.id);
+    this.saveUser(u);
+    this.saveUser(o);
+    this.pushSocial(u.id, o.id);
+    if (u.flatmate?.visible || o.flatmate?.visible) this.pushFlatmates();
+  }
+
+  block(u, body) {
+    const o = this.user(String(body.id || ''));
+    if (!o || o.id === u.id) throw new HttpError(404, 'No such student');
+    if (!this.allow(`bl:${u.id}`, 60, 3_600_000, true)) throw new HttpError(429, 'Too many requests. Try again later.');
+    this.setBlocked(u, o, body.blocked !== false);
+    return { ok: true };
+  }
+
+  /** Reports are kept and emailed to the app owner. Enough different reporters suspends at once. */
+  async report(u, body) {
+    const o = this.user(String(body.id || ''));
+    if (!o || o.id === u.id) throw new HttpError(404, 'No such student');
+    if (!this.allow(`rp:${u.id}`, 20, 86_400_000, true)) throw new HttpError(429, 'You’ve sent a lot of reports today. Try again tomorrow.');
+    const reason = REASONS[body.reason] ? body.reason : 'other';
+    const note = clean(body.note, 1000);
+    // What they sent you lately, so the report can be checked.
+    const said = u.convWith.has(o.id)
+      ? this.conv(convId(u.id, o.id))
+          .msgs.filter((m) => m.from === o.id)
+          .slice(-10)
+          .map((m) => ({ at: m.at, text: m.text }))
+      : [];
+    const listing = o.flatmate?.visible ? o.flatmate.bio || '' : '';
+    this.sql.exec('INSERT INTO reports (id, at, by, about, data) VALUES (?, ?, ?, ?, ?)', newId('r'), now(), u.id, o.id, JSON.stringify({ reason, note, said, listing }));
+    if (body.block) this.setBlocked(u, o, true);
+    const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+    const reporters = this.sql.exec('SELECT COUNT(DISTINCT by) AS n FROM reports WHERE about = ? AND at > ?', o.id, weekAgo).toArray()[0]?.n || 0;
+    const auto = reporters >= AUTO_SUSPEND && !o.suspended && !o.demo && !this.isAdmin(o);
+    if (auto) this.suspend(o, 'reports');
+    const text = [
+      `${o.name} was reported: ${REASONS[reason]}.`,
+      '',
+      `Reported: ${o.name} · ${o.course || 'no course'} · ${o.university || 'no university'}${o.verified ? ' (verified)' : ''}`,
+      `By: ${u.name} · ${u.university || 'no university'}`,
+      note ? `Their note: ${note}` : '',
+      said.length ? `\nWhat ${o.name} sent them lately:\n${said.map((m) => `  ${m.at.slice(0, 16).replace('T', ' ')}  ${m.text}`).join('\n')}` : '',
+      listing ? `\nTheir flatmate listing: ${listing}` : '',
+      '',
+      auto
+        ? `${reporters} different people have reported them this week, so they’re suspended until you look.`
+        : `Different people reporting them this week: ${reporters}. At ${AUTO_SUSPEND} they’re suspended automatically.`,
+      '',
+      `To act: open UniCircle, go to Circle, search “${o.name}”, open their profile and tap Suspend.`,
+      `Account ids: reported ${o.id}, reporter ${u.id}.`,
+    ]
+      .filter((l, i, a) => l || a[i - 1])
+      .join('\n');
+    await sendMail(this.env, [...this.ownerEmails], `UniCircle report: ${o.name} (${REASONS[reason]})`, text);
+    return { ok: true };
+  }
+
+  /** A suspended account can't be found or contact anyone, and its university email can't come back. */
+  suspend(o, by) {
+    o.suspended = { at: now(), by };
+    const h = this.sql.exec('SELECT h FROM emails WHERE uid = ?', o.id).toArray()[0]?.h;
+    if (h) this.sql.exec('INSERT OR REPLACE INTO banned (h, at) VALUES (?, ?)', h, now());
+    this.saveUser(o);
+    this.push(o.id, this.snapshot(o));
+    this.pushSocial(...o.friends, ...o.incoming, ...o.outgoing, ...o.convWith);
+    this.pushFlatmates();
+  }
+
+  unsuspend(o) {
+    o.suspended = null;
+    const h = this.sql.exec('SELECT h FROM emails WHERE uid = ?', o.id).toArray()[0]?.h;
+    if (h) this.sql.exec('DELETE FROM banned WHERE h = ?', h);
+    this.saveUser(o);
+    this.push(o.id, this.snapshot(o));
+    this.pushSocial(...o.friends, ...o.incoming, ...o.outgoing, ...o.convWith);
+    this.pushFlatmates();
+  }
+
+  adminSuspend(u, body) {
+    if (!this.isAdmin(u)) throw new HttpError(403, 'Only the admin can do that.');
+    const o = this.user(String(body.id || ''));
+    if (!o || o.id === u.id) throw new HttpError(404, 'No such student');
+    if (this.isAdmin(o)) throw new HttpError(400, 'The admin can’t be suspended.');
+    if (body.suspended === false) {
+      if (o.suspended) this.unsuspend(o);
+    } else if (!o.suspended) this.suspend(o, 'admin');
+    return { ok: true, suspended: !!o.suspended };
+  }
+
+  adminReports(u) {
+    if (!this.isAdmin(u)) throw new HttpError(403, 'Only the admin can do that.');
+    const rows = this.sql.exec('SELECT id, at, by, about, data FROM reports ORDER BY at DESC LIMIT 100').toArray();
+    return {
+      reports: rows.map((r) => {
+        const by = this.user(r.by);
+        const about = this.user(r.about);
+        return { id: r.id, at: r.at, ...JSON.parse(r.data), by: by ? this.pub(by, u) : null, about: about ? this.pub(about, u) : null };
+      }),
+    };
+  }
+
+  /** A message to the app owner, from the app or the support page. No account needed. */
+  async contact(u, body, ip) {
+    const message = clean(body.message, 4000);
+    if (message.length < 5) throw new HttpError(400, 'Write a little more so we can help.');
+    const email = clean(body.email, 254).toLowerCase();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'That doesn’t look like an email address.');
+    const owners = [...this.ownerEmails];
+    if (!owners.length || !this.codesOn) throw new HttpError(503, 'Messages aren’t switched on yet.');
+    if (!this.allow(`ct:${ip}`, 5, 3_600_000, true) || !this.allow('ct:all', 100, 86_400_000, true)) throw new HttpError(429, 'Too many messages. Try again later.');
+    const who = u ? `${u.name} · ${u.university || 'no university'}${u.verified ? ' (verified)' : ''} · account ${u.id}` : 'not signed in';
+    const text = `${message}\n\n—\nReply to: ${email || 'no email given'}\nUniCircle account: ${who}`;
+    const sent = await sendMail(this.env, owners, `UniCircle message from ${u?.name || email || 'a visitor'}`, text, { replyTo: email || undefined });
+    if (!sent) throw new HttpError(502, 'Couldn’t send that. Try again in a minute.');
+    return { ok: true };
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // App Review sandbox
+
+  /** The App Review login, when REVIEW_EMAIL and a 6-digit REVIEW_CODE are set. */
+  get review() {
+    const email = String(this.env.REVIEW_EMAIL || '').trim().toLowerCase();
+    const code = String(this.env.REVIEW_CODE || '').trim();
+    return email && /^\d{6}$/.test(code) ? { email, code } : null;
+  }
+
+  /** Two demo students only reviewers can meet: one asks to be friends, one has a room to fill. */
+  ensureDemo(reviewer) {
+    const next = new Date();
+    next.setMonth(next.getMonth() + 1, 1);
+    for (const d of DEMO) {
+      const id = this.sql.exec('SELECT value FROM meta WHERE key = ?', d.key).toArray()[0]?.value;
+      let o = id && this.user(id);
+      if (!o) {
+        o = this.remember({
+          id: newId('u'),
+          name: d.name,
+          university: reviewer.university,
+          course: d.course,
+          year: d.year,
+          color: COLORS[randomBytes(1)[0] % COLORS.length],
+          tokenHash: hash(randomBytes(32).toString('base64url')),
+          createdAt: now(),
+          friends: new Set(),
+          incoming: new Set(),
+          outgoing: new Set(),
+          convWith: new Set(),
+          heardFrom: new Set(),
+          blocked: new Set(),
+          lastRead: {},
+          flatmate: d.flatmate ? { ...d.flatmate, moveIn: next.toISOString(), updatedAt: now() } : null,
+          demo: true,
+          verified: { university: reviewer.university, domain: 'demo', at: now(), sandbox: true },
+        });
+        this.saveUser(o);
+        this.sql.exec('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', d.key, o.id);
+      }
+      if (d.asks && !o.friends.has(reviewer.id) && !this.blocks(o, reviewer)) {
+        o.outgoing.add(reviewer.id);
+        reviewer.incoming.add(o.id);
+        this.saveUser(o);
+      }
+    }
+  }
+
+  /** Demo students answer straight away, so a reviewer sees a conversation work. */
+  demoReply(d, to) {
+    if (!this.allow(`demo:${to.id}`, 10, 60_000)) return;
+    const cid = convId(d.id, to.id);
+    const m = {
+      id: newId('m'),
+      from: d.id,
+      to: to.id,
+      text: 'Thanks for your message! I’m a demo student for App Review, so this is an automatic reply.',
+      at: now(),
+      clientId: '',
+    };
+    this.saveMessage(cid, this.conv(cid), m);
+    d.lastRead[cid] = m.at;
+    to.convWith.add(d.id);
+    to.heardFrom.add(d.id);
+    this.saveUser(d);
+    this.saveUser(to);
+    this.push(to.id, { type: 'message', message: m, from: this.pub(d, to) });
   }
 
   // -------------------------------------------------------------------------------------------
@@ -678,9 +945,14 @@ export class Hub extends DurableObject {
     // An owner email is allowed in, as admin, at whatever university the account chose at sign-up;
     // everyone else must use their real university email.
     const admin = this.ownerEmails.has(email);
+    // Apple's reviewers: a fixed code, no email, and a sandbox apart from every real student.
+    const review = !admin && !!this.review && email === this.review.email;
+    const theirs = UNI_DOMAINS[u.university] ? u.university : Object.keys(UNI_DOMAINS).find((k) => uniKey(k) === uniKey(u.university)) || u.university;
     const found = admin
-      ? { university: UNI_DOMAINS[u.university] ? u.university : Object.keys(UNI_DOMAINS).find((k) => uniKey(k) === uniKey(u.university)) || u.university, domain: email.split('@')[1] || 'owner' }
-      : universityOfEmail(email);
+      ? { university: theirs, domain: email.split('@')[1] || 'owner' }
+      : review
+        ? { university: theirs, domain: 'app-review' }
+        : universityOfEmail(email);
     if (found.problem) {
       throw new HttpError(
         400,
@@ -693,17 +965,19 @@ export class Hub extends DurableObject {
       );
     }
     const owner = this.emailOwner(email);
+    if (this.sql.exec('SELECT 1 FROM banned WHERE h = ?', owner).toArray().length) throw new HttpError(403, 'This email can’t be used on UniCircle.');
     if (!this.allow(`vs:${u.id}`, 5, 3_600_000, true) || !this.allow(`vsd:${u.id}`, 12, 86_400_000, true))
       throw new HttpError(429, 'Too many codes asked for. Try again in an hour.');
     if (!this.allow(`vip:${ip}`, 30, 3_600_000, true)) throw new HttpError(429, 'Too many codes asked for from here. Try again later.');
-    if (!this.allow(`vem:${owner}`, 3, 3_600_000, true)) throw new HttpError(429, 'We’ve already sent a few codes to that email. Check your inbox and junk folder, or try again in an hour.');
+    if (!review && !this.allow(`vem:${owner}`, 3, 3_600_000, true)) throw new HttpError(429, 'We’ve already sent a few codes to that email. Check your inbox and junk folder, or try again in an hour.');
     let n;
     do n = randomBytes(4).readUInt32BE(0);
     while (n >= 4_294_000_000); // no number more likely than another
-    const code = String(n % 1_000_000).padStart(6, '0');
+    const code = review ? this.review.code : String(n % 1_000_000).padStart(6, '0');
     const ticket = newId('v');
-    u.pending = { ticket, code: this.mac('code', `${u.id}:${code}`), owner, university: found.university, domain: found.domain, until: Date.now() + CODE_MINUTES * 60_000, tries: 0 };
+    u.pending = { ticket, code: this.mac('code', `${u.id}:${code}`), owner, university: found.university, domain: found.domain, until: Date.now() + CODE_MINUTES * 60_000, tries: 0, sandbox: review };
     this.saveUser(u);
+    if (review) return { ok: true, university: found.university };
     if (devCodes) return { ok: true, university: found.university, devCode: code };
     const sent = await sendCode(this.env, email, code, found.university, admin);
     if (!sent) {
@@ -730,22 +1004,26 @@ export class Hub extends DurableObject {
       throw new HttpError(400, u.pending ? 'That code isn’t right. Check the email and try again.' : 'Too many wrong codes. Ask for a new one.');
     }
     // The email now belongs to this account. If another account had it, that one stops being verified.
-    const before = this.sql.exec('SELECT uid FROM emails WHERE h = ?', p.owner).toArray()[0]?.uid;
-    if (before && before !== u.id) {
-      const old = this.user(before);
-      if (old) {
-        old.verified = null;
-        this.saveUser(old);
-        this.push(old.id, this.snapshot(old));
+    // (The App Review login is shared by reviewers' devices, so it isn't tied to one account.)
+    if (!p.sandbox) {
+      const before = this.sql.exec('SELECT uid FROM emails WHERE h = ?', p.owner).toArray()[0]?.uid;
+      if (before && before !== u.id) {
+        const old = this.user(before);
+        if (old) {
+          old.verified = null;
+          this.saveUser(old);
+          this.push(old.id, this.snapshot(old));
+        }
       }
+      this.sql.exec('DELETE FROM emails WHERE uid = ?', u.id);
+      this.sql.exec('INSERT OR REPLACE INTO emails (h, uid) VALUES (?, ?)', p.owner, u.id);
     }
-    this.sql.exec('DELETE FROM emails WHERE uid = ?', u.id);
-    this.sql.exec('INSERT OR REPLACE INTO emails (h, uid) VALUES (?, ?)', p.owner, u.id);
     this.adminIds = null;
     const moved = uniKey(u.university) !== uniKey(p.university);
-    u.verified = { university: p.university, domain: p.domain, at: now() };
+    u.verified = { university: p.university, domain: p.domain, at: now(), ...(p.sandbox ? { sandbox: true } : {}) };
     u.university = p.university;
     u.pending = null;
+    if (p.sandbox) this.ensureDemo(u);
     // Friend requests from another university fall away.
     for (const id of [...u.incoming, ...u.outgoing]) {
       const o = this.user(id);
@@ -770,9 +1048,11 @@ export class Hub extends DurableObject {
     const to = this.user(msg.to);
     const clientId = clean(msg.clientId, 64);
     if (!to || to.id === u.id) return { type: 'error', clientId, reason: 'no-such-user' };
+    if (u.suspended) return { type: 'error', clientId, reason: 'suspended' };
+    if (this.blocks(u, to) || to.suspended) return { type: 'error', clientId, reason: 'blocked' };
     if (!this.canMeet(u, to)) return { type: 'error', clientId, reason: this.circleOf(u) ? 'other-uni' : 'verify' };
     if (!this.canMessage(u, to)) return { type: 'error', clientId, reason: 'not-friends' };
-    const text = clean(typeof msg.text === 'string' ? msg.text.replace(/\n{3,}/g, '\n\n') : '', 2000);
+    const text = withoutSlurs(clean(typeof msg.text === 'string' ? msg.text.replace(/\n{3,}/g, '\n\n') : '', 2000));
     if (!text) return { type: 'error', clientId, reason: 'empty' };
     if (!this.allow(`msg:${u.id}`, 30, 10_000)) return { type: 'error', clientId, reason: 'slow-down' };
     const cid = convId(u.id, to.id);
@@ -791,6 +1071,7 @@ export class Hub extends DurableObject {
     this.push(u.id, { type: 'message', message: m, from: this.pub(to, u) }); // your other devices
     this.saveUser(u);
     if (first) this.saveUser(to);
+    if (to.demo) this.demoReply(to, u);
     return { type: 'ack', clientId, message: m };
   }
 
@@ -839,6 +1120,10 @@ export class Hub extends DurableObject {
         if (!this.allow(`reg:${ip}`, 20, 3_600_000, true)) throw new HttpError(429, 'Too many new accounts from here. Try again later.');
         return reply(200, this.register(body));
       }
+      if (path === '/api/contact' && method === 'POST') {
+        const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '');
+        return reply(200, await this.contact((bearer && this.userByToken(bearer[1])) || null, body, request.headers.get('CF-Connecting-IP') || ''));
+      }
       const m = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '');
       const u = m && this.userByToken(m[1]);
       if (!u) throw new HttpError(401, 'Not signed in');
@@ -855,6 +1140,10 @@ export class Hub extends DurableObject {
         return reply(200, await this.verifyStart(u, body, request.headers.get('CF-Connecting-IP') || '', local));
       }
       if (path === '/api/verify/check' && method === 'POST') return reply(200, this.verifyCheck(u, body));
+      if (path === '/api/block' && method === 'POST') return reply(200, this.block(u, body));
+      if (path === '/api/report' && method === 'POST') return reply(200, await this.report(u, body));
+      if (path === '/api/admin/suspend' && method === 'POST') return reply(200, this.adminSuspend(u, body));
+      if (path === '/api/admin/reports' && method === 'GET') return reply(200, this.adminReports(u));
       throw new HttpError(404, 'Not found');
     } catch (e) {
       if (e instanceof HttpError) return reply(e.status, { error: e.message });

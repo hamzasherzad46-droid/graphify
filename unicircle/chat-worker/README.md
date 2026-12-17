@@ -46,3 +46,14 @@ Set these in the Cloudflare dashboard (the worker's Settings, Variables and Secr
   university, sees every flatmate listing, and gets a "Welcome admin" email. Students at other
   universities still don't find the admin in search, but can reply to them. Take an address out to
   end its admin access.
+- `REVIEW_EMAIL` and `REVIEW_CODE` (optional): a login for Apple's App Review team. Typing that
+  email in the app and then that 6-digit code (no email is sent) puts the reviewer in a sandbox
+  with two demo students who answer automatically, apart from every real student. Change the code
+  after a review if you like.
+
+Safety (what Apple asks of apps where people chat): names, courses and flatmate listings can't
+contain swearing, sexual words or slurs, and slurs are starred out of messages (`src/moderation.js`,
+word sorting shared with the app in `../src/lib/moderation-words.json`). Anyone can be blocked.
+Reports are saved and emailed to `OWNER_EMAILS`; three different people reporting someone within a
+week suspends them until the admin looks. The admin can suspend or lift a suspension from any
+profile in the app.

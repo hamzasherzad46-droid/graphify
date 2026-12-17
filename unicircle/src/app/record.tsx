@@ -112,7 +112,8 @@ export default function Record() {
         Alert.alert('Microphone needed', 'Allow microphone access in Settings to record lectures. You can still paste notes instead.');
         return;
       }
-      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+      // Keeps recording when the screen locks or you switch apps, like Voice Memos.
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true, allowsBackgroundRecording: true });
       await recorder.prepareToRecordAsync();
       recorder.record();
       speech.start();

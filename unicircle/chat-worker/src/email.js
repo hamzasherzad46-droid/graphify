@@ -25,12 +25,24 @@ export function codeEmail(code, university, admin = false) {
 /** Sends the code by email. Returns false if it couldn't be sent. */
 export async function sendCode(env, to, code, university, admin = false) {
   const { subject, text, html } = codeEmail(code, university, admin);
+  return sendMail(env, [to], subject, text, { html });
+}
+
+const escape = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/**
+ * Sends an email through Resend or Brevo. `replyTo` is where answers go (someone who wrote in).
+ * Plain text is also sent as simple HTML when no HTML is given. Returns false if it couldn't be sent.
+ */
+export async function sendMail(env, to, subject, text, { html, replyTo } = {}) {
+  if (!to.length) return false;
+  const body = html || `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.5;color:#141B34;white-space:pre-wrap">${escape(text)}</div>`;
   try {
     if (env.RESEND_KEY) {
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${env.RESEND_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: env.EMAIL_FROM || 'UniCircle <onboarding@resend.dev>', to: [to], subject, text, html }),
+        body: JSON.stringify({ from: env.EMAIL_FROM || 'UniCircle <onboarding@resend.dev>', to, subject, text, html: body, ...(replyTo ? { reply_to: replyTo } : {}) }),
       });
       if (!r.ok) console.error('resend', r.status, (await r.text()).slice(0, 300));
       return r.ok;
@@ -50,7 +62,7 @@ export async function sendCode(env, to, code, university, admin = false) {
       const r = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ sender, to: [{ email: to }], subject, textContent: text, htmlContent: html }),
+        body: JSON.stringify({ sender, to: to.map((email) => ({ email })), subject, textContent: text, htmlContent: body, ...(replyTo ? { replyTo: { email: replyTo } } : {}) }),
       });
       if (!r.ok) console.error('brevo', r.status, (await r.text()).slice(0, 300));
       return r.ok;

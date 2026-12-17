@@ -55,6 +55,18 @@ const OUTER_KEYS = [
 ] as const;
 
 /** Pressable with a soft spring scale — the core tactile feel of the app. */
+/**
+ * Apple's smallest tap area is 44×44 points. Anything drawn smaller reaches it invisibly: by its
+ * known width and height, or a little all round when the size comes from its content.
+ */
+const MIN_TAP = 44;
+function tapSlop(flat: ViewStyle) {
+  const side = (v: unknown) => (typeof v === 'number' ? Math.max(0, Math.ceil((MIN_TAP - v) / 2)) : 4);
+  const v = side(flat.height ?? flat.minHeight);
+  const h = side(flat.width ?? flat.minWidth);
+  return { top: v, bottom: v, left: h, right: h };
+}
+
 export function PressableScale({
   style,
   children,
@@ -96,6 +108,7 @@ export function PressableScale({
     inner.flexGrow = 1;
   return (
     <Pressable
+      hitSlop={tapSlop(flat)}
       {...rest}
       style={outer}
       onPressIn={() => to(scaleTo)}
@@ -460,7 +473,7 @@ export function Section({
       <View style={S().sectionHead}>
         <Text style={type.heading} accessibilityRole="header">{title}</Text>
         {right ? right : action ? (
-          <Pressable onPress={onAction} hitSlop={10}>
+          <Pressable onPress={onAction} hitSlop={12} accessibilityRole="button">
             <Text
               style={[type.caption, { color: colors.blue, fontWeight: "700" }]}
             >
@@ -1007,14 +1020,14 @@ export function SheetHeader({
     <View
       style={[S().sheetHeader, { paddingTop: Math.max(insets.top, space.md) }]}
     >
-      <IconButton icon={closeIcon} onPress={onClose} label="Close" size={40} />
+      <IconButton icon={closeIcon} onPress={onClose} label={closeIcon === "chevron-back" ? "Back" : "Close"} size={44} />
       <Text
         style={[type.subheading, { flex: 1, textAlign: "center" }]}
         numberOfLines={1}
       >
         {title}
       </Text>
-      <View style={{ minWidth: 40, alignItems: "flex-end" }}>{right}</View>
+      <View style={{ minWidth: 44, alignItems: "flex-end" }}>{right}</View>
     </View>
   );
 }

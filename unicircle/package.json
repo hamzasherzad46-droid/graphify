@@ -18,6 +18,7 @@
     "expo-router": "~58.1.0",
     "expo-status-bar": "~58.0.6",
     "maplibre-gl": "5.22.0",
+    "obscenity": "^0.4.6",
     "pbf": "5.2.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",

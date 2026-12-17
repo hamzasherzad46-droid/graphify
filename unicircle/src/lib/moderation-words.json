@@ -1,0 +1,6 @@
+{
+  "_about": "Sorting of the obscenity package's English words for UniCircle. Words listed here are swearing or sexual: kept out of names, courses and flatmate listings, allowed in private messages. Every other word in the package counts as a slur and is starred out everywhere. 'allowed' are real places and names that would otherwise be caught.",
+  "swearing": ["arse", "ass", "bastard", "bitch", "bollocks", "boob", "cock", "cuck", "cunt", "dick", "fuck", "piss", "prick", "shit", "tit", "turd", "twat", "wank"],
+  "sexual": ["anal", "anus", "bestiality", "blowjob", "buttplug", "cum", "deepthroat", "dildo", "doggystyle", "double penetration", "ejaculate", "felch", "fellatio", "finger bang", "fisting", "gangbang", "handjob", "hentai", "hooker", "incest", "jerk off", "jizz", "lubejob", "masturbate", "orgasm", "orgy", "penis", "porn", "pussy", "rape", "scat", "semen", "sex", "slut", "vagina", "whore"],
+  "allowed": ["penistone", "dick turpin", "dickens", "twatt", "scunthorpe", "cockermouth", "sussex", "essex", "middlesex"]
+}

@@ -59,11 +59,14 @@ interface ServerPerson {
   friendIds: string[];
   online: boolean;
   verified?: boolean;
+  suspended?: boolean;
 }
 interface ServerMe {
   id: string;
   university: string;
   verified?: boolean;
+  admin?: boolean;
+  suspended?: boolean;
 }
 interface ServerMessage {
   id: string;
@@ -78,6 +81,7 @@ interface Social {
   friends: string[];
   incoming: string[];
   outgoing: string[];
+  blocked?: string[];
 }
 interface Flatmates {
   listings: FlatmateListing[];
@@ -94,6 +98,7 @@ const toPerson = (p: ServerPerson): Person => ({
   friendIds: p.friendIds,
   online: p.online,
   verified: !!p.verified,
+  ...(p.suspended !== undefined ? { suspended: p.suspended } : {}),
 });
 
 function mergePeople(list: Person[], incoming: ServerPerson[]): Person[] {
@@ -111,6 +116,8 @@ const ERRORS: Record<string, string> = {
   verify: 'Not sent. Confirm your university email first (Circle tab).',
   'other-uni': 'Not sent. You can only message students at your university.',
   'no-such-user': 'Not sent. This account no longer exists.',
+  blocked: 'Not sent. You can’t message this person.',
+  suspended: 'Not sent. Your account is suspended.',
   'slow-down': 'Not sent. You’re sending messages very quickly, try again in a moment.',
   empty: 'Not sent.',
 };
@@ -160,7 +167,8 @@ function applySnapshot(d: Snapshot) {
     }
     return {
       ...s,
-      account: { ...s.account, verified, codesOn: !!d.codesOn },
+      account: { ...s.account, verified, codesOn: !!d.codesOn, admin: !!d.me?.admin, suspended: !!d.me?.suspended },
+      blocked: d.blocked ?? s.blocked,
       profile: university === s.profile.university ? s.profile : { ...s.profile, university },
       people: mergePeople(s.people, [...d.people, ...d.flatmates.people]),
       friends: d.friends,
@@ -195,7 +203,7 @@ async function call<T = unknown>(path: string, method = 'GET', body?: unknown): 
 
 /** The server doesn't know this account any more: start a fresh one and reload everything. */
 function signedOut() {
-  setState((s) => ({ ...s, account: undefined, people: [], friends: [], friendRequests: [], sentRequests: [], threads: [], flatmates: [] }));
+  setState((s) => ({ ...s, account: undefined, people: [], friends: [], friendRequests: [], sentRequests: [], blocked: [], threads: [], flatmates: [] }));
   ws?.close();
 }
 
@@ -310,7 +318,7 @@ function handle(e: { type: string } & Record<string, any>) {
     }));
   } else if (e.type === 'social') {
     const d = e as unknown as Social;
-    setState((s) => ({ ...s, people: mergePeople(s.people, d.people), friends: d.friends, friendRequests: d.incoming, sentRequests: d.outgoing }));
+    setState((s) => ({ ...s, people: mergePeople(s.people, d.people), friends: d.friends, friendRequests: d.incoming, sentRequests: d.outgoing, blocked: d.blocked ?? s.blocked }));
   } else if (e.type === 'flatmates') {
     const d = e as unknown as Flatmates;
     setState((s) => ({ ...s, people: mergePeople(s.people, d.people), flatmates: d.listings }));
@@ -402,6 +410,50 @@ export async function searchPeople(q: string): Promise<Person[]> {
 export async function startVerify(email: string): Promise<{ university: string; devCode?: string }> {
   if (!BASE || !(await ensureAccount())) throw new Error('You’re offline. Try again when you’re connected.');
   return call('/api/verify/start', 'POST', { email });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Safety
+
+/**
+ * Block or unblock someone. Blocking ends a friendship and any requests, and hides you from each
+ * other. They aren't told. Shows at once; put right from the server if it didn't go through.
+ */
+export async function setBlocked(id: string, blocked: boolean) {
+  setState((s) => ({
+    ...s,
+    blocked: blocked ? [...new Set([...(s.blocked || []), id])] : (s.blocked || []).filter((x) => x !== id),
+    ...(blocked
+      ? { friends: s.friends.filter((x) => x !== id), friendRequests: s.friendRequests.filter((x) => x !== id), sentRequests: s.sentRequests.filter((x) => x !== id) }
+      : {}),
+  }));
+  if (!BASE || !(await ensureAccount())) return;
+  try {
+    await call('/api/block', 'POST', { id, blocked });
+  } catch (e) {
+    refresh();
+    throw e;
+  }
+}
+
+/** Report someone to UniCircle. `block` blocks them at the same time. */
+export async function reportPerson(id: string, reason: string, opts: { note?: string; block?: boolean } = {}) {
+  if (!BASE || !(await ensureAccount())) throw new Error('You’re offline. Try again when you’re connected.');
+  await call('/api/report', 'POST', { id, reason, note: opts.note, block: !!opts.block });
+  if (opts.block) setState((s) => ({ ...s, blocked: [...new Set([...(s.blocked || []), id])], friends: s.friends.filter((x) => x !== id) }));
+}
+
+/** Admin only: suspend someone from UniCircle, or lift it. */
+export async function suspendPerson(id: string, suspended: boolean) {
+  const r = await call<{ suspended: boolean }>('/api/admin/suspend', 'POST', { id, suspended });
+  setState((s) => ({ ...s, people: s.people.map((p) => (p.id === id ? { ...p, suspended: r.suspended } : p)) }));
+  return r.suspended;
+}
+
+/** A message to the people who run UniCircle. Works without an account. */
+export async function sendContact(message: string, email: string) {
+  if (!BASE) throw new Error('You’re offline. Try again when you’re connected.');
+  await call('/api/contact', 'POST', { message, email });
 }
 
 /** Check the code from the email. On success you're verified and everything reloads. */

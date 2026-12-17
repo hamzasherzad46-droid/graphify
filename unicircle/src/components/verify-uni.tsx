@@ -5,6 +5,7 @@
  */
 import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Input, Row } from './ui';
 import { useApp } from '@/store';
@@ -12,10 +13,10 @@ import { checkVerify, socialAvailable, startVerify } from '@/lib/social';
 import { showToast } from '@/lib/toast';
 import { colors, radius, space, type } from '@/lib/theme';
 
-/** Circle needs a confirmed university email (once the server sends codes). */
+/** Circle needs a confirmed university email (once the server sends codes), and an account in good standing. */
 export function useNeedsVerify() {
   const s = useApp();
-  return socialAvailable && !!s.account?.codesOn && !s.account.verified;
+  return socialAvailable && (!!s.account?.suspended || (!!s.account?.codesOn && !s.account.verified));
 }
 
 /** Shows `children` once the student's university is confirmed, and the email step until then. */
@@ -26,6 +27,28 @@ export function CircleGate({ children }: { children: React.ReactNode }) {
 const message = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Something went wrong. Try again.');
 
 export function VerifyUni() {
+  const s = useApp();
+  if (s.account?.suspended) return <Suspended />;
+  return <VerifyEmail />;
+}
+
+/** After reports, an account is paused until someone at UniCircle looks. */
+function Suspended() {
+  return (
+    <View style={{ marginHorizontal: space.xl, marginTop: space.lg, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.xl }}>
+      <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: colors.dangerSoft, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name="pause-circle-outline" size={24} color={colors.danger} />
+      </View>
+      <Text style={[type.subheading, { marginTop: space.lg }]}>Your account is suspended</Text>
+      <Text style={[type.caption, { marginTop: 6, lineHeight: 21 }]}>
+        After reports about your account, you can’t find or message other students for now. The rest of UniCircle still works. If you think this is a mistake, tell us.
+      </Text>
+      <Button label="Contact us" icon="mail-outline" variant="secondary" style={{ marginTop: space.lg }} onPress={() => router.push('/support')} />
+    </View>
+  );
+}
+
+function VerifyEmail() {
   const s = useApp();
   const uni = s.profile.university;
   const [step, setStep] = useState<'email' | 'code'>('email');
@@ -108,6 +131,17 @@ export function VerifyUni() {
             <Ionicons name="lock-closed-outline" size={13} color={colors.textFaint} style={{ marginTop: 3 }} />
             <Text style={[type.caption, { flex: 1, fontSize: 13, lineHeight: 19 }]}>Your email is only used to send the code. Nobody else sees it.</Text>
           </Row>
+          <Text style={[type.caption, { fontSize: 13, lineHeight: 19, marginTop: space.md }]}>
+            By sending the code you agree to the{' '}
+            <Text style={{ color: colors.blue, fontWeight: '600' }} onPress={() => router.push('/terms')} accessibilityRole="link">
+              Community rules
+            </Text>{' '}
+            and{' '}
+            <Text style={{ color: colors.blue, fontWeight: '600' }} onPress={() => router.push('/privacy')} accessibilityRole="link">
+              Privacy policy
+            </Text>
+            . There’s no place on UniCircle for abuse, hate or sexual content, and anyone can be reported or blocked.
+          </Text>
         </>
       ) : (
         <>

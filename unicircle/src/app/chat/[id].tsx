@@ -3,8 +3,9 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput,
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar, FadeIn, PressableScale, Row, SheetHeader } from '@/components/ui';
+import { Avatar, Button, FadeIn, IconButton, PressableScale, Row, SheetHeader } from '@/components/ui';
 import { FriendButton, openPerson } from '@/components/people';
+import { ChatMenu, openChatMenu, unblockPerson } from '@/components/safety';
 import { ConnectionHint } from '@/components/connection';
 import { actions, canMessage, personById, useApp, photoOf } from '@/store';
 import { setActiveThread } from '@/lib/social';
@@ -33,6 +34,7 @@ export default function Chat() {
   const thread = s.threads.find((t) => t.id === id);
   const [text, setText] = useState('');
   const [wasCut, setWasCut] = useState(false);
+  const [menu, setMenu] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
   const box = useRef<TextInputInstance>(null);
 
@@ -67,6 +69,7 @@ export default function Chat() {
   if (!thread) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   const other = personById(s, thread.participantIds[0]);
   const first = other.name.split(' ')[0];
+  const blocked = !!s.blocked?.includes(other.id);
   const allowed = canMessage(s, other.id);
 
   const send = () => {
@@ -91,14 +94,18 @@ export default function Chat() {
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
       <SheetHeader
         title={other.name}
-        onClose={() => router.back()}
+        onClose={() => (router.canGoBack() ? router.back() : router.replace('/circle'))}
         closeIcon="chevron-back"
         right={
-          <PressableScale onPress={() => openPerson(other.id)} accessibilityLabel={`${other.name}'s profile`}>
-            <Avatar name={other.name} color={other.color} size={34} photo={photoOf(s, other.id)} />
-          </PressableScale>
+          <Row gap={2}>
+            <IconButton icon="ellipsis-horizontal" tone="clear" label="More: report or block" onPress={() => openChatMenu(other.id, other.name, blocked) || setMenu(!menu)} />
+            <PressableScale onPress={() => openPerson(other.id)} accessibilityLabel={`${other.name}'s profile`} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+              <Avatar name={other.name} color={other.color} size={34} photo={photoOf(s, other.id)} />
+            </PressableScale>
+          </Row>
         }
       />
+      {menu ? <ChatMenu id={other.id} name={other.name} blocked={blocked} onClose={() => setMenu(false)} /> : null}
       <Row gap={6} style={{ justifyContent: 'center', marginBottom: space.sm }}>
         {other.online && <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.success }} />}
         <Text style={type.caption} numberOfLines={1}>
@@ -155,7 +162,12 @@ export default function Chat() {
           );
         })}
       </ScrollView>
-      {allowed ? (
+      {blocked ? (
+        <View style={{ paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: Math.max(insets.bottom, space.lg) + 4, borderTopWidth: 1, borderTopColor: colors.border, gap: space.md, alignItems: 'center' }}>
+          <Text style={[type.caption, { textAlign: 'center' }]}>You blocked {first}. You can’t message each other.</Text>
+          <Button label="Unblock" small variant="secondary" onPress={() => unblockPerson(other.id, other.name)} />
+        </View>
+      ) : allowed ? (
         <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: Math.max(insets.bottom, space.lg), borderTopWidth: 1, borderTopColor: colors.border }}>
           {(near || wasCut) && (
             <Text

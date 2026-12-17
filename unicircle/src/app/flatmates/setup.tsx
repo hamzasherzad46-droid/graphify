@@ -8,6 +8,7 @@ import { showToast } from '@/lib/toast';
 import { colors, space, type } from '@/lib/theme';
 import { AREAS, FLATMATE_TAGS, TIDINESS } from '@/lib/flatmates';
 import type { Guests, Lifestyle, Sleep, Vibe } from '@/data/types';
+import { NOT_ALLOWED, notAllowed } from '@/lib/moderation';
 
 const KINDS = ['I need a room', 'I have a room'] as const;
 
@@ -46,7 +47,8 @@ export default function FlatmateSetup() {
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const lo = parseInt(min, 10);
   const hi = kind === 'room' ? lo : parseInt(max, 10);
-  const valid = lo > 0 && hi >= lo && areas.length > 0;
+  const rude = notAllowed(bio);
+  const valid = lo > 0 && hi >= lo && areas.length > 0 && !rude;
 
   // Opened from a link with no screen behind it, go to the flatmates list instead of nowhere.
   const close = () => (router.canGoBack() ? router.back() : router.replace('/flatmates'));
@@ -193,7 +195,7 @@ export default function FlatmateSetup() {
         <Text style={[type.caption, { marginTop: space.sm }]}>Only students signed in to UniCircle can see your profile, and they can message you about it. Your exact address is never shown.</Text>
 
         <Button label={existing ? 'Save changes' : 'Find my matches'} disabled={!valid} style={{ marginTop: space.xxl }} onPress={save} />
-        {!valid && <Text style={[type.caption, { textAlign: 'center', marginTop: space.sm, color: colors.danger }]}>Add a budget and at least one area.</Text>}
+        {!valid && <Text style={[type.caption, { textAlign: 'center', marginTop: space.sm, color: colors.danger }]}>{rude ? NOT_ALLOWED : 'Add a budget and at least one area.'}</Text>}
         {existing && <Button label="Delete flatmate profile" variant="danger" style={{ marginTop: space.md }} onPress={remove} />}
       </ScrollView>
     </KeyboardAvoidingView>

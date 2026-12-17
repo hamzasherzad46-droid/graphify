@@ -161,7 +161,7 @@ export function PhotoCard({ flow }: { flow: ReturnType<typeof usePhotoFlow> }) {
           {visibility === 'friends' ? 'Only your friends see your photo. Everyone else sees your initials.' : 'Students on UniCircle can see your photo.'}
         </Text>
 
-        <PressableScale onPress={() => setShowRules(!showRules)} style={{ marginTop: space.lg }}>
+        <PressableScale onPress={() => setShowRules(!showRules)} hitSlop={12} accessibilityRole="button" style={{ marginTop: space.lg }}>
           <Row gap={6}>
             <Ionicons name="shield-outline" size={14} color={colors.blue} />
             <Text style={[type.caption, { color: colors.blue, fontWeight: '700', flex: 1 }]}>Photo rules</Text>

@@ -8,6 +8,7 @@ import { actions } from '@/store';
 import { colors, radius, space, type } from '@/lib/theme';
 import { ALSO_KNOWN_AS, UK_UNIVERSITIES } from '@/data/universities';
 import type { StudyLevel } from '@/data/types';
+import { NOT_ALLOWED, notAllowed } from '@/lib/moderation';
 
 const LEVELS: StudyLevel[] = ['Foundation', 'Undergraduate', 'Postgraduate taught', 'Postgraduate research'];
 const YEARS = ['Year 1', 'Year 2', 'Year 3', 'Year 4', 'Final year', 'Placement year'];
@@ -90,7 +91,8 @@ export default function Onboarding() {
     );
   }
 
-  const canNext = step === 1 ? name.trim().length > 1 : step === 2 ? !!(uni || query.trim()) : step === 3 ? course.trim().length > 1 : true;
+  const canNext =
+    step === 1 ? name.trim().length > 1 && !notAllowed(name) : step === 2 ? !!(uni || query.trim()) : step === 3 ? course.trim().length > 1 && !notAllowed(course) : true;
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -121,6 +123,7 @@ export default function Onboarding() {
                 returnKeyType="next"
                 onSubmitEditing={() => canNext && setStep(2)}
               />
+              {notAllowed(name) ? <NotAllowed /> : null}
             </>
           )}
           {step === 2 && (
@@ -169,6 +172,7 @@ export default function Onboarding() {
               <Text style={type.title}>Your course</Text>
               <Text style={[type.body, { color: colors.textMuted, marginTop: 6, marginBottom: space.xl }]}>Helps classmates on your course find you.</Text>
               <Input label="Course" placeholder="e.g. BSc Psychology, MA History, PhD Chemistry" value={course} onChangeText={setCourse} autoFocus />
+              {notAllowed(course) ? <NotAllowed /> : null}
               <Text style={[type.micro, { marginBottom: 8, marginTop: space.sm }]}>Level</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: space.xl }}>
                 {LEVELS.map((l) => (
@@ -229,7 +233,28 @@ export default function Onboarding() {
           onPress={() => (step === 4 ? finish() : setStep(step + 1))}
           style={{ marginTop: space.xl }}
         />
+        {step === 4 ? (
+          <Text style={[type.caption, { textAlign: 'center', marginTop: space.md, fontSize: 13, lineHeight: 19 }]}>
+            By continuing you agree to the{' '}
+            <Text style={{ color: colors.blue, fontWeight: '600' }} onPress={() => router.push('/terms')} accessibilityRole="link">
+              Community rules
+            </Text>{' '}
+            and{' '}
+            <Text style={{ color: colors.blue, fontWeight: '600' }} onPress={() => router.push('/privacy')} accessibilityRole="link">
+              Privacy policy
+            </Text>
+            .
+          </Text>
+        ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+function NotAllowed() {
+  return (
+    <Text style={[type.caption, { color: colors.danger, marginTop: -space.md, marginBottom: space.md }]} accessibilityRole="alert">
+      {NOT_ALLOWED}
+    </Text>
   );
 }

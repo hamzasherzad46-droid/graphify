@@ -21,7 +21,7 @@ export interface ProfilePhoto {
   at: number;
 }
 
-export type ReportReason = 'photo' | 'hate' | 'sexual' | 'violence' | 'harassment' | 'fake' | 'other';
+export type ReportReason = 'photo' | 'hate' | 'sexual' | 'violence' | 'harassment' | 'fake' | 'spam' | 'other';
 export interface Report {
   personId: ID;
   reason: ReportReason;
@@ -178,6 +178,8 @@ export interface Person {
   online?: boolean;
   /** Confirmed their university with their university email. */
   verified?: boolean;
+  /** Suspended from UniCircle. Only the admin is told. */
+  suspended?: boolean;
 }
 
 export interface DirectMessage {
@@ -319,6 +321,10 @@ export interface Account {
   verified?: boolean;
   /** The server sends codes by email, so Circle needs a confirmed university email. */
   codesOn?: boolean;
+  /** The app owner's account: can find students at every university and suspend accounts. */
+  admin?: boolean;
+  /** Suspended after reports: can't find or message anyone until it's lifted. */
+  suspended?: boolean;
 }
 
 export interface AppState {
@@ -338,6 +344,8 @@ export interface AppState {
   friends: ID[];
   friendRequests: ID[]; // requests sent to you
   sentRequests: ID[]; // requests you sent, waiting for them to accept
+  /** People you blocked. You and they can't find or message each other. */
+  blocked?: ID[];
   threads: Thread[];
   campus?: SavedCampus;
   flatmates: FlatmateListing[];

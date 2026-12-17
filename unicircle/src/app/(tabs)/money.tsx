@@ -194,7 +194,7 @@ function TipCard({ m, w, now }: { m: Money; w: WeekStats; now: Date }) {
     <Section
       title="Money tip"
       right={
-        <Pressable onPress={() => setOffset((o) => o + 1)} hitSlop={10} accessibilityRole="button">
+        <Pressable onPress={() => setOffset((o) => o + 1)} hitSlop={12} accessibilityRole="button">
           <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>Another tip</Text>
         </Pressable>
       }
@@ -349,7 +349,7 @@ function Savings({ m, now }: { m: Money; now: Date }) {
             <SaveButton label="Other" onPress={() => router.push({ pathname: '/money/save', params: { mode: 'add' } })} />
           </Row>
           {saved > 0 ? (
-            <Pressable onPress={() => router.push({ pathname: '/money/save', params: { mode: 'out' } })} hitSlop={8} style={{ alignSelf: 'center', marginTop: space.md }}>
+            <Pressable onPress={() => router.push({ pathname: '/money/save', params: { mode: 'out' } })} hitSlop={12} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: space.md }}>
               <Row gap={4}>
                 <Ionicons name="arrow-undo-outline" size={14} color={colors.textMuted} />
                 <Text style={[type.caption, { fontWeight: '600' }]}>Take money out</Text>

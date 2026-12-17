@@ -1,0 +1,88 @@
+import { B, Bullets, DocPage, H, L, P, UPDATED } from '@/components/doc';
+
+/** The privacy policy, in the app and at /privacy on the web (the App Store's privacy policy link). */
+export default function Privacy() {
+  return (
+    <DocPage
+      title="Privacy policy"
+      updated={UPDATED}
+      intro="UniCircle keeps as much as it can on your phone. This page explains what leaves it, who handles it, how long it’s kept and how to delete it. We don’t show ads, we don’t track you across other apps or websites, and we never sell your data."
+    >
+      <H>What stays on your phone</H>
+      <P>These are saved only on your device and never sent to us:</P>
+      <Bullets
+        items={[
+          'Your timetable, deadlines, reminders and exam plans.',
+          'Lecture recordings, transcripts, summaries, flashcards and quizzes. Study tools run on your phone.',
+          'Everything in Money: your budget, spending and savings.',
+          'Your profile photo.',
+          'Your location. It’s used on your phone to show you on the campus map and to work out walking directions, and it’s never sent to UniCircle.',
+        ]}
+      />
+      <P>
+        On the web version, live captions while recording use your browser’s own speech recognition, which your browser’s maker may process (for example Apple for Safari). In the iPhone app,
+        recordings stay on your phone.
+      </P>
+
+      <H>What we keep on our server</H>
+      <P>Circle (friends, messages and flatmates) needs a server so people can reach each other. For that we keep:</P>
+      <Bullets
+        items={[
+          <><B>Your profile:</B> name, university, course and year. Other students at your university can see these.</>,
+          <><B>Friends and requests,</B> and people you’ve blocked.</>,
+          <><B>Messages:</B> the latest 1,000 in each conversation. Only you and the person you’re talking to can read them in the app.</>,
+          <><B>Your flatmate listing,</B> if you add one, shown to students at your university while it’s visible.</>,
+          <><B>Your university email:</B> used once to send your 6-digit code. We don’t store the address itself, only a one-way fingerprint of it, so one email can only confirm one account.</>,
+          <><B>Reports</B> you make or that are made about you, including recent messages from the person reported, so we can check them.</>,
+          <><B>Your IP address,</B> briefly, to stop abuse such as too many sign-ups or codes. These records are deleted within a day.</>,
+        ]}
+      />
+
+      <H>Who handles it for us</H>
+      <Bullets
+        items={[
+          <><B>Cloudflare</B> runs our server and stores the data above.</>,
+          <><B>Brevo</B> sends the 6-digit code emails, and emails reports and messages you send us to our team.</>,
+          <><B>Render</B> hosts the web version of UniCircle.</>,
+          <><B>OpenFreeMap</B> supplies map pieces for the area you look at, and <B>OpenStreetMap</B> answers place searches you type. They see your IP address and what area or place was asked for, not who you are.</>,
+        ]}
+      />
+      <P>Links in Money (railcards, discounts, Student Finance) open other websites, which have their own privacy policies.</P>
+
+      <H>Why we use it</H>
+      <P>
+        We use your data only to run UniCircle for you: to let students at your university find and message each other, to keep Circle to real students, and to keep people safe. Under UK
+        data protection law, that’s providing the service you asked for (contract) and keeping it safe (legitimate interests).
+      </P>
+
+      <H>How long we keep it</H>
+      <P>
+        We keep your account until you delete it. Messages beyond the latest 1,000 in a conversation are deleted automatically. If an account is suspended for breaking the{' '}
+        <L to="/terms">Community rules</L>, we keep the fingerprint of its university email so it can’t simply sign up again.
+      </P>
+
+      <H>Deleting your account</H>
+      <P>
+        Go to <L to="/profile">Profile</L> and tap <B>Delete account</B>. This deletes your account, friends, requests, flatmate listing, reports and every conversation you’re in from our server
+        straight away, and clears UniCircle on your phone.
+      </P>
+
+      <H>Your rights</H>
+      <P>
+        You can ask for a copy of your data, ask us to correct or delete it, or object to how we use it. Use <L to="/support">Contact us</L>. If you’re not happy with our answer, you can complain
+        to the Information Commissioner’s Office (ico.org.uk).
+      </P>
+
+      <H>Age</H>
+      <P>UniCircle is for university students aged 16 and over.</P>
+
+      <H>Changes</H>
+      <P>If we change this policy, we’ll update this page and the date at the top. If a change affects how your data is used, we’ll tell you in the app first.</P>
+
+      <H>Contact</H>
+      <P>
+        Questions about privacy? <L to="/support">Contact us</L>.
+      </P>
+    </DocPage>
+  );
+}

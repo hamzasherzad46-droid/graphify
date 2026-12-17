@@ -24,6 +24,11 @@
  * university email: until then they can't search, add friends, message or see flatmate listings.
  * Before email codes are switched on, students are kept to the university they said they're at.
  *
+ * The app owner is the one exception: an account that confirms an email listed in OWNER_EMAILS (by
+ * the same 6-digit code) is the admin. The admin can find students at every university, add them
+ * and message them under the usual rules, and sees every flatmate listing. Students elsewhere still
+ * only find students at their own university, but can answer the admin.
+ *
  * WebSocket /ws. Client sends { type: 'auth', token } first, then:
  *   { type: 'send', to, text, clientId }  -> { type: 'ack', clientId, message } (or 'error')
  *   { type: 'read', with }                 marks a conversation read
@@ -34,6 +39,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { UNI_DOMAINS, universityOfEmail } from './universities.js';
+import { CODE_MINUTES, sendCode } from './email.js';
 
 const COLORS = ['#3D5BFF', '#7B6CF6', '#1FA38A', '#E07A5F', '#D4A72C', '#C2569B', '#2B8FD6', '#5E6A8F'];
 const KEEP = 1000; // messages kept per conversation
@@ -53,7 +59,6 @@ const uniKey = (s) =>
     .replace(/^the\s+/, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
-const CODE_MINUTES = 15;
 const CODE_TRIES = 5;
 
 /** Trim, drop control characters (new lines and tabs stay), cap the length without splitting an emoji. */
@@ -110,60 +115,14 @@ function fromStored(u) {
   return out;
 }
 
-function me(u) {
-  return { id: u.id, name: u.name, university: u.university, course: u.course, year: u.year, color: u.color, verified: !!u.verified };
+function me(u, admin = false) {
+  return { id: u.id, name: u.name, university: u.university, course: u.course, year: u.year, color: u.color, verified: !!u.verified, admin };
 }
 
 function listingOf(u) {
   const f = u.flatmate;
   if (!f || !f.visible) return null;
   return { ...f, id: `fm_${u.id}`, personId: u.id, verified: !!u.verified, postedAt: f.updatedAt || u.createdAt };
-}
-
-/** Sends the code by email. Returns false if it couldn't be sent. */
-async function sendCode(env, to, code, university) {
-  const subject = `Your UniCircle code: ${code}`;
-  const text = `Your UniCircle code is ${code}\n\nEnter it in the app to confirm you study at ${university}. It works for ${CODE_MINUTES} minutes.\n\nIf you didn't ask for this, you can ignore this email.`;
-  const html =
-    `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#141B34">` +
-    `<p style="font-size:15px;margin:0 0 16px">Your UniCircle code is</p>` +
-    `<p style="font-size:34px;font-weight:700;letter-spacing:6px;margin:0 0 16px">${code}</p>` +
-    `<p style="font-size:15px;line-height:1.5;margin:0 0 16px">Enter it in the app to confirm you study at ${university}. It works for ${CODE_MINUTES} minutes.</p>` +
-    `<p style="font-size:13px;color:#6B7089;margin:0">If you didn't ask for this, you can ignore this email.</p></div>`;
-  try {
-    if (env.RESEND_KEY) {
-      const r = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${env.RESEND_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: env.EMAIL_FROM || 'UniCircle <onboarding@resend.dev>', to: [to], subject, text, html }),
-      });
-      if (!r.ok) console.error('resend', r.status, (await r.text()).slice(0, 300));
-      return r.ok;
-    }
-    if (env.BREVO_KEY) {
-      const headers = { 'api-key': env.BREVO_KEY, 'Content-Type': 'application/json', Accept: 'application/json' };
-      let from = env.EMAIL_FROM || '';
-      if (!from) {
-        // The sender address confirmed when the Brevo account was made.
-        const r = await fetch('https://api.brevo.com/v3/senders', { headers });
-        const list = r.ok ? (await r.json()).senders || [] : [];
-        from = (list.find((x) => x.active) || list[0] || {}).email || '';
-      }
-      const m = /^(.*?)\s*<([^>]+)>$/.exec(from);
-      const sender = m ? { name: m[1] || 'UniCircle', email: m[2] } : { name: 'UniCircle', email: from };
-      if (!sender.email) return false;
-      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ sender, to: [{ email: to }], subject, textContent: text, htmlContent: html }),
-      });
-      if (!r.ok) console.error('brevo', r.status, (await r.text()).slice(0, 300));
-      return r.ok;
-    }
-  } catch (e) {
-    console.error('email', e);
-  }
-  return false;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -399,11 +358,42 @@ export class Hub extends DurableObject {
     return this.circleOf(u) ? 'You can only connect with students at your university.' : 'Confirm your university email first.';
   }
 
+  /**
+   * Accounts that proved an email in OWNER_EMAILS with a code. Worked out from the emails table, so
+   * it follows the email: another account confirming it takes admin over, and taking the email out
+   * of OWNER_EMAILS ends it. Cleared whenever the emails table changes.
+   */
+  get admins() {
+    if (!this.adminIds) {
+      this.adminIds = new Set();
+      for (const email of this.ownerEmails) {
+        const h = this.emailOwner(email);
+        const uid = h && this.sql.exec('SELECT uid FROM emails WHERE h = ?', h).toArray()[0]?.uid;
+        if (uid) this.adminIds.add(uid);
+      }
+    }
+    return this.adminIds;
+  }
+
+  isAdmin(u) {
+    return !!u?.verified && this.admins.has(u.id);
+  }
+
+  /** Who shows up for the viewer in search and flatmates: their own university, or everyone for the admin. */
+  canSee(viewer, o) {
+    return this.isAdmin(viewer) || this.sameCircle(viewer, o);
+  }
+
+  /** Whether two people may add or message each other: same university, or one of them is the admin. */
+  canMeet(a, b) {
+    return this.isAdmin(a) || this.isAdmin(b) || this.sameCircle(a, b);
+  }
+
   flatmatesFor(viewer, owners = this.listers()) {
     const list = [];
     const people = [];
     for (const u of owners) {
-      if (u.id === viewer.id || !this.sameCircle(viewer, u)) continue;
+      if (u.id === viewer.id || !this.canSee(viewer, u)) continue;
       const l = listingOf(u);
       if (l) {
         list.push(l);
@@ -439,7 +429,7 @@ export class Hub extends DurableObject {
   }
 
   snapshot(u) {
-    return { type: 'snapshot', me: me(u), codesOn: this.codesOn, ...this.socialFor(u), threads: this.threadsFor(u), flatmates: this.flatmatesFor(u) };
+    return { type: 'snapshot', me: me(u, this.isAdmin(u)), codesOn: this.codesOn, ...this.socialFor(u), threads: this.threadsFor(u), flatmates: this.flatmatesFor(u) };
   }
 
   // -------------------------------------------------------------------------------------------
@@ -534,17 +524,22 @@ export class Hub extends DurableObject {
       }
     }
     // Moving to another university needs a code from that university's email.
+    // The admin can be at any university without a new code.
     let moved = false;
     if (u.verified && uniKey(u.university) !== uniKey(u.verified.university)) {
-      this.sql.exec('DELETE FROM emails WHERE uid = ?', u.id);
-      u.verified = null;
+      if (this.isAdmin(u)) u.verified = { ...u.verified, university: u.university };
+      else {
+        this.sql.exec('DELETE FROM emails WHERE uid = ?', u.id);
+        this.adminIds = null;
+        u.verified = null;
+      }
       moved = true;
     }
     this.saveUser(u);
     if (moved) this.push(u.id, this.snapshot(u));
     this.pushSocial(...u.friends, ...u.incoming, ...u.outgoing, ...u.convWith);
-    if (u.flatmate?.visible) this.pushFlatmates();
-    return { me: me(u) };
+    if (u.flatmate?.visible || moved) this.pushFlatmates();
+    return { me: me(u, this.isAdmin(u)) };
   }
 
   deleteMe(u) {
@@ -572,6 +567,7 @@ export class Hub extends DurableObject {
     }
     this.sql.exec('DELETE FROM users WHERE id = ?', u.id);
     this.sql.exec('DELETE FROM emails WHERE uid = ?', u.id);
+    this.adminIds = null;
     this.users.delete(u.id);
     this.byToken.delete(u.tokenHash);
     for (const ws of this.sockets.get(u.id) || []) {
@@ -590,7 +586,7 @@ export class Hub extends DurableObject {
     const o = this.user(id);
     if (!o || o.id === u.id) throw new HttpError(404, 'No such student');
     if (!this.allow(`fr:${u.id}`, 60, 3_600_000, true)) throw new HttpError(429, 'Too many requests. Try again later.');
-    if ((action === 'request' || action === 'accept') && !this.sameCircle(u, o)) throw new HttpError(403, this.notSameCircle(u));
+    if ((action === 'request' || action === 'accept') && !this.canMeet(u, o)) throw new HttpError(403, this.notSameCircle(u));
     if (action === 'request') {
       if (u.friends.has(id)) return { ok: true };
       if (u.incoming.has(id)) return this.friends(u, 'accept', id); // they already asked you
@@ -618,15 +614,16 @@ export class Hub extends DurableObject {
     return { ok: true };
   }
 
-  /** Students at your own university only. */
+  /** Students at your own university only. The admin finds everyone, by university too. */
   people(u, q) {
-    if (!this.circleOf(u)) return { people: [], locked: true };
+    const admin = this.isAdmin(u);
+    if (!admin && !this.circleOf(u)) return { people: [], locked: true };
     const query = clean(q || '', 60).toLowerCase();
     const course = (u.course || '').toLowerCase();
     const mutual = (o) => [...o.friends].filter((f) => u.friends.has(f)).length;
     const list = this.allUsers()
-      .filter((o) => o.id !== u.id && this.sameCircle(u, o))
-      .filter((o) => !query || `${o.name} ${o.course}`.toLowerCase().includes(query))
+      .filter((o) => o.id !== u.id && this.canSee(u, o))
+      .filter((o) => !query || `${o.name} ${o.course}${admin ? ` ${o.university}` : ''}`.toLowerCase().includes(query))
       .map((o) => ({ o, score: mutual(o) * 4 + (course && o.course.toLowerCase() === course ? 1 : 0) }))
       .sort((a, b) => b.score - a.score || b.o.createdAt.localeCompare(a.o.createdAt))
       .slice(0, 40);
@@ -658,7 +655,13 @@ export class Hub extends DurableObject {
     return createHmac('sha256', this.pepper).update(`${kind}:${v}`).digest('base64url');
   }
 
-  /** The app owner's own allowlisted emails (OWNER_EMAILS). They get in without a university email. */
+  /** One person, one account: jane+2@ is still jane@. The fingerprint stored for an email. */
+  emailOwner(email) {
+    const [local, domain] = String(email).split('@');
+    return local && domain ? this.mac('email', `${local.split('+')[0]}@${domain}`) : '';
+  }
+
+  /** The app owner's own allowlisted emails (OWNER_EMAILS). They get in without a university email, as admin. */
   get ownerEmails() {
     return new Set(
       (this.env.OWNER_EMAILS || '')
@@ -672,9 +675,10 @@ export class Hub extends DurableObject {
   async verifyStart(u, body, ip, devCodes) {
     if (!this.codesOn) throw new HttpError(503, 'Email codes aren’t switched on yet.');
     const email = clean(body.email, 254).toLowerCase();
-    // An owner email is allowed in as whatever university the account chose at sign-up; everyone
-    // else must use their real university email.
-    const found = this.ownerEmails.has(email)
+    // An owner email is allowed in, as admin, at whatever university the account chose at sign-up;
+    // everyone else must use their real university email.
+    const admin = this.ownerEmails.has(email);
+    const found = admin
       ? { university: UNI_DOMAINS[u.university] ? u.university : Object.keys(UNI_DOMAINS).find((k) => uniKey(k) === uniKey(u.university)) || u.university, domain: email.split('@')[1] || 'owner' }
       : universityOfEmail(email);
     if (found.problem) {
@@ -688,9 +692,7 @@ export class Hub extends DurableObject {
         }[found.problem],
       );
     }
-    // One person, one account: jane+2@ is still jane@.
-    const [local, domain] = email.split('@');
-    const owner = this.mac('email', `${local.split('+')[0]}@${domain}`);
+    const owner = this.emailOwner(email);
     if (!this.allow(`vs:${u.id}`, 5, 3_600_000, true) || !this.allow(`vsd:${u.id}`, 12, 86_400_000, true))
       throw new HttpError(429, 'Too many codes asked for. Try again in an hour.');
     if (!this.allow(`vip:${ip}`, 30, 3_600_000, true)) throw new HttpError(429, 'Too many codes asked for from here. Try again later.');
@@ -703,7 +705,7 @@ export class Hub extends DurableObject {
     u.pending = { ticket, code: this.mac('code', `${u.id}:${code}`), owner, university: found.university, domain: found.domain, until: Date.now() + CODE_MINUTES * 60_000, tries: 0 };
     this.saveUser(u);
     if (devCodes) return { ok: true, university: found.university, devCode: code };
-    const sent = await sendCode(this.env, email, code, found.university);
+    const sent = await sendCode(this.env, email, code, found.university, admin);
     if (!sent) {
       const cur = this.user(u.id);
       if (cur?.pending?.ticket === ticket) {
@@ -739,6 +741,7 @@ export class Hub extends DurableObject {
     }
     this.sql.exec('DELETE FROM emails WHERE uid = ?', u.id);
     this.sql.exec('INSERT OR REPLACE INTO emails (h, uid) VALUES (?, ?)', p.owner, u.id);
+    this.adminIds = null;
     const moved = uniKey(u.university) !== uniKey(p.university);
     u.verified = { university: p.university, domain: p.domain, at: now() };
     u.university = p.university;
@@ -746,7 +749,7 @@ export class Hub extends DurableObject {
     // Friend requests from another university fall away.
     for (const id of [...u.incoming, ...u.outgoing]) {
       const o = this.user(id);
-      if (o && this.sameCircle(u, o)) continue;
+      if (o && this.canMeet(u, o)) continue;
       u.incoming.delete(id);
       u.outgoing.delete(id);
       if (o) {
@@ -767,7 +770,7 @@ export class Hub extends DurableObject {
     const to = this.user(msg.to);
     const clientId = clean(msg.clientId, 64);
     if (!to || to.id === u.id) return { type: 'error', clientId, reason: 'no-such-user' };
-    if (!this.sameCircle(u, to)) return { type: 'error', clientId, reason: this.circleOf(u) ? 'other-uni' : 'verify' };
+    if (!this.canMeet(u, to)) return { type: 'error', clientId, reason: this.circleOf(u) ? 'other-uni' : 'verify' };
     if (!this.canMessage(u, to)) return { type: 'error', clientId, reason: 'not-friends' };
     const text = clean(typeof msg.text === 'string' ? msg.text.replace(/\n{3,}/g, '\n\n') : '', 2000);
     if (!text) return { type: 'error', clientId, reason: 'empty' };

@@ -12,6 +12,21 @@ const API_URL = process.env.EXPO_PUBLIC_UNICIRCLE_API_URL?.replace(/\/$/, '');
 
 export const aiMode: 'cloud' | 'device' = API_URL ? 'cloud' : 'device';
 
+/**
+ * Words for the study tools that stay honest about what's running. Only the cloud server is AI;
+ * the on-device engine picks sentences from the student's own notes, so it isn't called AI.
+ */
+const cloud = aiMode === 'cloud';
+export const AI_WORDS = {
+  assistant: cloud ? 'UniCircle AI' : 'Ask your notes',
+  ask: cloud ? 'Ask AI' : 'Ask your notes',
+  askLecture: cloud ? 'Ask AI about this lecture' : 'Ask about this lecture',
+  examPractice: cloud ? 'Practise an exam question with AI' : 'Practise an exam question',
+  guidance: cloud ? 'AI guidance' : 'Suggested plan',
+  footer: cloud ? 'AI by UniCircle Cloud' : 'Study tools run on your phone · works offline',
+  summaryTag: (by?: string) => (by === 'cloud' ? 'Summarised by UniCircle AI' : 'Key points picked from your notes'),
+};
+
 async function post<T>(path: string, body: unknown, timeoutMs = 90_000): Promise<T> {
   if (!API_URL) throw new Error('no-server');
   const ctrl = new AbortController();

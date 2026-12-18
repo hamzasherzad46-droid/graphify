@@ -1,13 +1,37 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, Platform, useColorScheme, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator, Platform, Text, useColorScheme, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { hydrate, useApp, useHydrated } from '@/store';
-import { applyTheme, colors } from '@/lib/theme';
+import { applyTheme, colors, space, type } from '@/lib/theme';
 import { ToastHost } from '@/components/toast';
-import { startSocial } from '@/lib/social';
+import { reportError, startSocial } from '@/lib/social';
+import { Button } from '@/components/ui';
 import { ScreenEnter } from '@/components/screen-enter';
+
+/** Errors already sent this session, so one fault repeating doesn't flood the server. */
+const reported = new Set<string>();
+function report(err: unknown, where: string) {
+  const key = `${where}:${err instanceof Error ? err.message : String(err)}`;
+  if (reported.has(key) || reported.size > 50) return;
+  reported.add(key);
+  reportError(err, where);
+}
+
+/** A screen that crashed: say so plainly, report it, and offer to try again. */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  useEffect(() => report(error, 'screen'), [error]);
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: space.xl }}>
+      <Ionicons name="alert-circle-outline" size={40} color={colors.textMuted} />
+      <Text style={[type.heading, { marginTop: space.md, textAlign: 'center' }]}>Something went wrong</Text>
+      <Text style={[type.caption, { marginTop: 6, textAlign: 'center' }]}>We’ve been told about it. Your data is safe on this phone.</Text>
+      <Button label="Try again" icon="refresh" onPress={() => retry()} style={{ marginTop: space.xl, alignSelf: 'stretch' }} />
+    </View>
+  );
+}
 
 export default function RootLayout() {
   const ready = useHydrated();
@@ -19,6 +43,26 @@ export default function RootLayout() {
 
   useEffect(() => {
     hydrate();
+  }, []);
+  // Crashes and unhandled errors are reported (message and where only) so they can be fixed.
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const onError = (e: ErrorEvent) => report(e.error || e.message, 'window');
+      const onRejection = (e: PromiseRejectionEvent) => report(e.reason, 'promise');
+      window.addEventListener('error', onError);
+      window.addEventListener('unhandledrejection', onRejection);
+      return () => {
+        window.removeEventListener('error', onError);
+        window.removeEventListener('unhandledrejection', onRejection);
+      };
+    }
+    const g = (globalThis as { ErrorUtils?: { getGlobalHandler(): (e: unknown, fatal?: boolean) => void; setGlobalHandler(h: (e: unknown, fatal?: boolean) => void): void } }).ErrorUtils;
+    if (!g) return;
+    const previous = g.getGlobalHandler();
+    g.setGlobalHandler((e, fatal) => {
+      report(e, fatal ? 'fatal' : 'error');
+      previous(e, fatal);
+    });
   }, []);
   // Friends and messages: connect once the saved data is loaded and there's an account to use.
   useEffect(() => {

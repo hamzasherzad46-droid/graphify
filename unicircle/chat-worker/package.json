@@ -5,7 +5,8 @@
   "description": "UniCircle accounts, friends, real-time messages and flatmate listings, on Cloudflare Workers.",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "test": "node test/run.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261214.1",

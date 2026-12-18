@@ -11,7 +11,7 @@
 import { useSyncExternalStore } from 'react';
 import { AppState as RNAppState, Platform } from 'react-native';
 import { router } from 'expo-router';
-import { actions, getState, personById, registerNet, setState } from '@/store';
+import { actions, getState, personById, registerNet, saveNow, setState } from '@/store';
 import { showToast } from '@/lib/toast';
 import type { AppState, DirectMessage, FlatmateListing, Person, Thread } from '@/data/types';
 
@@ -63,6 +63,9 @@ interface ServerPerson {
 }
 interface ServerMe {
   id: string;
+  name?: string;
+  course?: string;
+  year?: string;
   university: string;
   verified?: boolean;
   admin?: boolean;
@@ -194,7 +197,9 @@ async function call<T = unknown>(path: string, method = 'GET', body?: unknown): 
   });
   const json = await res.json().catch(() => ({}));
   if (res.status === 401 && token) {
-    signedOut();
+    // Only the key this phone still uses counts: a request sent just before signing in to another
+    // account (checkVerify) comes back 401 for the old key, and must not sign the new one out.
+    if (!switching && getState().account?.token === token) signedOut();
     throw new SignedOut();
   }
   if (!res.ok) throw new Error(json.error || `Request failed (${res.status})`);
@@ -221,6 +226,7 @@ function ensureAccount(): Promise<boolean> {
       year: profile.year,
     });
     setState((x) => ({ ...x, account: { id: r.me.id, token: r.token } }));
+    saveNow();
     // Put a flatmate profile made before the account existed on the server too.
     const fm = getState().myFlatmate;
     if (fm) call('/api/flatmate', 'PUT', { profile: fm }).catch(() => {});
@@ -242,6 +248,8 @@ let pinger: ReturnType<typeof setInterval> | null = null;
 let started = false;
 /** Set while an account is being deleted, so nothing quietly signs up again before the app resets. */
 let stopped = false;
+/** Set while a code is being checked: it may move this phone to an existing account. */
+let switching = false;
 
 function schedule(ms?: number) {
   if (timer) clearTimeout(timer);
@@ -278,6 +286,8 @@ async function connect() {
     ws = null;
     ready = false;
     if (pinger) clearInterval(pinger);
+    // Mid sign-in, or signed in to another account (4002): checkVerify reconnects with the new account.
+    if (switching || e.code === 4002) return;
     if (e.code === 4001) signedOut();
     if (!getState().profile.onboarded) return setStatus('off');
     setStatus('connecting');
@@ -456,10 +466,57 @@ export async function sendContact(message: string, email: string) {
   await call('/api/contact', 'POST', { message, email });
 }
 
-/** Check the code from the email. On success you're verified and everything reloads. */
-export async function checkVerify(code: string) {
-  const snap = await call<Snapshot>('/api/verify/check', 'POST', { code });
-  applySnapshot(snap);
+/**
+ * Check the code from the email. On success you're verified and everything reloads. If the email
+ * already has an account (they've used UniCircle on another phone), this phone signs in to it, and
+ * their friends and messages come back. Returns true when that happened.
+ */
+export async function checkVerify(code: string): Promise<boolean> {
+  switching = true;
+  try {
+    const snap = await call<Snapshot & { signedIn?: { id: string; token: string } }>('/api/verify/check', 'POST', { code });
+    if (!snap.signedIn) {
+      applySnapshot(snap);
+      return false;
+    }
+    const { id, token } = snap.signedIn;
+    const sock = ws;
+    ws = null;
+    ready = false;
+    if (pinger) clearInterval(pinger);
+    sock?.close();
+    const me = snap.me;
+    setState((s) => ({
+      ...s,
+      account: { id, token },
+      threads: [],
+      profile: { ...s.profile, name: me?.name || s.profile.name, course: me?.course || s.profile.course, year: me?.year || s.profile.year },
+    }));
+    applySnapshot(snap);
+    await saveNow();
+    return true;
+  } finally {
+    switching = false;
+    if (!ws && !stopped) schedule(0);
+  }
+}
+
+/** Everything the server holds about you, for Download my data. */
+export async function exportServerData(): Promise<unknown> {
+  if (!BASE || !getState().account) return null;
+  return call('/api/me/export');
+}
+
+/** Tells the server about a crash or error: what went wrong and where, never what was typed. */
+export function reportError(err: unknown, where: string) {
+  if (!BASE) return;
+  const e = err instanceof Error ? err : new Error(String(err));
+  const token = getState().account?.token;
+  fetch(BASE + '/api/client-error', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ message: e.message.slice(0, 500), stack: (e.stack || '').slice(0, 2000), where, platform: Platform.OS, version: '1.0' }),
+  }).catch(() => {});
 }
 
 /**

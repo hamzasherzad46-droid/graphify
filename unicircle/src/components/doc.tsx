@@ -10,7 +10,7 @@ import { SheetHeader } from './ui';
 import { colors, space, type } from '@/lib/theme';
 
 /** When the privacy policy and community rules last changed. */
-export const UPDATED = '17 December 2026';
+export const UPDATED = '18 December 2026';
 
 export const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 

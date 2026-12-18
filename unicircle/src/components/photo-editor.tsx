@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Avatar, Button, Card, PressableScale, Row, Segmented } from './ui';
+import { Avatar, Button, Card, PressableScale, Row } from './ui';
 import { actions, getState, photoPausedUntil, useApp } from '@/store';
 import { checkPhoto, photoChecksOnline, pickPhoto, REJECT_TITLE } from '@/lib/photo';
 import { showToast } from '@/lib/toast';
@@ -97,7 +97,6 @@ export function PhotoCard({ flow }: { flow: ReturnType<typeof usePhotoFlow> }) {
   const photo = s.profile.photo;
   const paused = photoPausedUntil(s);
   const [showRules, setShowRules] = useState(!photo);
-  const visibility = s.profile.photoVisibility || 'friends';
 
   return (
     <>
@@ -151,15 +150,9 @@ export function PhotoCard({ flow }: { flow: ReturnType<typeof usePhotoFlow> }) {
         )}
         {flow.error ? <Text style={[type.caption, { marginTop: space.sm, color: colors.danger }]}>{flow.error}</Text> : null}
 
-        <Text style={[type.micro, { marginTop: space.lg, marginBottom: 8 }]}>Who can see it</Text>
-        <Segmented
-          options={['Friends', 'Everyone']}
-          value={visibility === 'everyone' ? 'Everyone' : 'Friends'}
-          onChange={(v) => actions.setPhotoVisibility(v === 'Everyone' ? 'everyone' : 'friends')}
-        />
-        <Text style={[type.caption, { marginTop: 6 }]}>
-          {visibility === 'friends' ? 'Only your friends see your photo. Everyone else sees your initials.' : 'Students on UniCircle can see your photo.'}
-        </Text>
+        {/* Photos aren't sent to other students yet, so there's no "who can see it" choice to make.
+            It comes back once photos are stored and checked on the server (see docs/AUDIT.md). */}
+        <Text style={[type.caption, { marginTop: space.lg }]}>For now your photo shows only on this phone. Other students see your initials.</Text>
 
         <PressableScale onPress={() => setShowRules(!showRules)} hitSlop={12} accessibilityRole="button" style={{ marginTop: space.lg }}>
           <Row gap={6}>

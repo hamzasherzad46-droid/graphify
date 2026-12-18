@@ -12,6 +12,7 @@ import { colors, radius, space, type } from '@/lib/theme';
 import { addDays, DAY_NAMES, DAY_SHORT, startOfDay, weekday } from '@/lib/date';
 import { uid } from '@/lib/id';
 import { markAdded, showToast } from '@/lib/toast';
+import { clashesFor } from '@/lib/clashes';
 import type { AssignmentKind, SessionKind } from '@/data/types';
 
 type Kind = 'class' | 'assignment' | 'calendar' | 'module' | 'exam' | 'lecture';
@@ -166,6 +167,9 @@ export default function Add() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
 
+  const classEnd = `${String(Math.min(23, Number(start.split(':')[0]) + hours)).padStart(2, '0')}:00`;
+  const clash = kind === 'class' ? clashesFor(s, day, start, classEnd) : [];
+
   const save = async () => {
     setMsg('');
     if (kind === 'module') {
@@ -192,8 +196,8 @@ export default function Add() {
       });
       markAdded(id);
       showToast({
-        title: 'Class added',
-        body: `${name}\n${DAY_NAMES[day]}s at ${start}`,
+        title: clash.length ? 'Class added, with a clash' : 'Class added',
+        body: clash.length ? `${name} overlaps ${clash[0].title} on ${DAY_NAMES[day]}s.` : `${name}\n${DAY_NAMES[day]}s at ${start}`,
         action: { label: 'Add another', onPress: () => router.push({ pathname: '/add', params: { type: 'class' } }) },
       });
       return router.canGoBack() ? router.back() : router.replace('/plan');
@@ -350,6 +354,15 @@ export default function Add() {
             <Input label="Room (optional)" placeholder="e.g. Lecture Theatre 2" value={room} onChangeText={setRoom} />
 
             <ModuleList label="Module (optional)" optional value={classModule} onChange={setClassModule} />
+
+            {clash.length ? (
+              <Row gap={space.sm} style={{ alignItems: 'flex-start', marginTop: space.md }}>
+                <Ionicons name="warning-outline" size={18} color={colors.warning} style={{ marginTop: 1 }} />
+                <Text style={[type.caption, { flex: 1, color: colors.text }]}>
+                  This overlaps {clash.map((c) => `${c.title} (${c.start}–${c.end})`).join(' and ')} on {DAY_NAMES[day]}s. You can still save it.
+                </Text>
+              </Row>
+            ) : null}
           </>
         )}
 

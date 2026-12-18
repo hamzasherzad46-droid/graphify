@@ -17,7 +17,13 @@
  *   POST   /api/friends/:action   { id }   action: request | accept | decline | cancel | remove
  *   PUT    /api/flatmate          { profile }   (null to take your listing down)
  *   POST   /api/verify/start      { email }   emails a 6-digit code to a university address
- *   POST   /api/verify/check      { code }    -> snapshot, now verified
+ *   POST   /api/verify/check      { code }    -> snapshot, now verified. If the email already belongs
+ *                                 to another account and this one is new and empty, it signs in to that
+ *                                 account instead: the snapshot is that account's, plus signedIn { id, token }
+ *                                 for this phone (other phones stay signed in)
+ *   GET    /api/me/export         everything the server holds about you, as JSON (UK GDPR access)
+ *   POST   /api/client-error      { message, stack, where, platform, version } from the app (no sign-in needed)
+ *   GET    /api/admin/errors      the newest app errors (admin only)
  *   POST   /api/block             { id, blocked }   block or unblock someone
  *   POST   /api/report            { id, reason, note?, block? }   report someone to the app owner
  *   POST   /api/contact           { message, email? }   a message to the app owner (no account needed)
@@ -186,6 +192,9 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS banned (h TEXT PRIMARY KEY, at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, at TEXT NOT NULL, by TEXT NOT NULL, about TEXT NOT NULL, data TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS reports_about ON reports (about);
+      CREATE TABLE IF NOT EXISTS devices (h TEXT PRIMARY KEY, uid TEXT NOT NULL, at TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS devices_uid ON devices (uid);
+      CREATE TABLE IF NOT EXISTS errors (id TEXT PRIMARY KEY, at TEXT NOT NULL, data TEXT NOT NULL);
     `);
     // A secret of this server's own, so stored email fingerprints and codes can't be reversed.
     let pepper = this.sql.exec("SELECT value FROM meta WHERE key = 'pepper'").toArray()[0]?.value;
@@ -257,7 +266,12 @@ export class Hub extends DurableObject {
     const id = this.byToken.get(h);
     if (id) return this.user(id);
     const row = this.sql.exec('SELECT data FROM users WHERE token = ?', h).toArray()[0];
-    return row ? this.remember(fromStored(JSON.parse(row.data))) : null;
+    if (row) return this.remember(fromStored(JSON.parse(row.data)));
+    // A phone that signed in to an existing account has a token of its own.
+    const dev = this.sql.exec('SELECT uid FROM devices WHERE h = ?', h).toArray()[0];
+    const u = dev && this.user(dev.uid);
+    if (u) this.byToken.set(h, u.id);
+    return u || null;
   }
 
   allUsers() {
@@ -606,7 +620,8 @@ export class Hub extends DurableObject {
     return { me: me(u, this.isAdmin(u)) };
   }
 
-  deleteMe(u) {
+  /** `code` is what this account's open connections are closed with (4002: they signed in to another account). */
+  deleteMe(u, code = 4001) {
     const touched = new Set([...u.friends, ...u.incoming, ...u.outgoing]);
     for (const id of touched) {
       const o = this.user(id);
@@ -631,6 +646,8 @@ export class Hub extends DurableObject {
     }
     this.sql.exec('DELETE FROM users WHERE id = ?', u.id);
     this.sql.exec('DELETE FROM emails WHERE uid = ?', u.id);
+    for (const d of this.sql.exec('SELECT h FROM devices WHERE uid = ?', u.id).toArray()) this.byToken.delete(d.h);
+    this.sql.exec('DELETE FROM devices WHERE uid = ?', u.id);
     this.sql.exec('DELETE FROM reports WHERE by = ? OR about = ?', u.id, u.id);
     this.adminIds = null;
     this.users.delete(u.id);
@@ -638,7 +655,7 @@ export class Hub extends DurableObject {
     for (const ws of this.sockets.get(u.id) || []) {
       this.seen.delete(ws);
       try {
-        ws.close(4001, 'deleted');
+        ws.close(code, code === 4001 ? 'deleted' : 'signed-in');
       } catch {}
     }
     this.sockets.delete(u.id);
@@ -823,6 +840,31 @@ export class Hub extends DurableObject {
       if (o.suspended) this.unsuspend(o);
     } else if (!o.suspended) this.suspend(o, 'admin');
     return { ok: true, suspended: !!o.suspended };
+  }
+
+  /**
+   * A crash or error from the app: what went wrong and where, never what the student typed. The
+   * newest 500 are kept for the admin to read.
+   */
+  clientError(u, body, ip) {
+    if (!this.allow(`er:${ip}`, 30, 3_600_000, true) || !this.allow('er:all', 2000, 86_400_000, true)) return { ok: true };
+    const data = {
+      message: clean(body.message, 500),
+      stack: clean(body.stack, 2000),
+      where: clean(body.where, 120),
+      platform: clean(body.platform, 20),
+      version: clean(body.version, 20),
+      account: u?.id || null,
+    };
+    if (!data.message) throw new HttpError(400, 'No error given');
+    this.sql.exec('INSERT INTO errors (id, at, data) VALUES (?, ?, ?)', newId('e'), now(), JSON.stringify(data));
+    this.sql.exec('DELETE FROM errors WHERE id NOT IN (SELECT id FROM errors ORDER BY at DESC LIMIT 500)');
+    return { ok: true };
+  }
+
+  adminErrors(u) {
+    if (!this.isAdmin(u)) throw new HttpError(403, 'Only the admin can do that.');
+    return { errors: this.sql.exec('SELECT at, data FROM errors ORDER BY at DESC LIMIT 200').toArray().map((r) => ({ at: r.at, ...JSON.parse(r.data) })) };
   }
 
   adminReports(u) {
@@ -1018,6 +1060,9 @@ export class Hub extends DurableObject {
       const before = this.sql.exec('SELECT uid FROM emails WHERE h = ?', p.owner).toArray()[0]?.uid;
       if (before && before !== u.id) {
         const old = this.user(before);
+        // Signing in on another phone: this account was only just made, so take them to the account
+        // that already owns the email, friends and messages included, rather than starting over.
+        if (old && this.isEmpty(u)) return this.signInAs(u, old, p);
         if (old) {
           old.verified = null;
           this.saveUser(old);
@@ -1051,6 +1096,56 @@ export class Hub extends DurableObject {
     this.pushSocial(...u.friends, ...u.convWith);
     if (u.flatmate?.visible || moved) this.pushFlatmates();
     return snap;
+  }
+
+  /** Made on this phone moments ago, with nothing in it yet. */
+  isEmpty(u) {
+    return !u.friends.size && !u.convWith.size && !u.incoming.size && !u.outgoing.size && !u.blocked.size && !u.flatmate?.visible;
+  }
+
+  /**
+   * The code proved they own the email, so this phone joins the account that already has it. The
+   * empty account made during sign-up is deleted; the account's other phones stay signed in.
+   */
+  signInAs(fresh, old, p) {
+    const token = randomBytes(32).toString('base64url');
+    this.sql.exec('INSERT INTO devices (h, uid, at) VALUES (?, ?, ?)', hash(token), old.id, now());
+    old.verified = { university: p.university, domain: p.domain, at: now() };
+    old.university = p.university;
+    old.pending = null;
+    this.saveUser(old);
+    fresh.pending = null;
+    this.deleteMe(fresh, 4002);
+    this.adminIds = null;
+    const snap = this.snapshot(old);
+    this.push(old.id, snap);
+    return { ...snap, signedIn: { id: old.id, token } };
+  }
+
+  /** Everything the server holds about you (UK GDPR right of access). Messages are yours and theirs. */
+  exportFor(u) {
+    const names = (ids) => [...ids].map((id) => ({ id, name: this.user(id)?.name || 'Deleted account' }));
+    const conversations = [...u.convWith].map((other) => ({
+      with: { id: other, name: this.user(other)?.name || 'Deleted account' },
+      messages: this.conv(convId(u.id, other)).msgs.map((m) => ({ at: m.at, from: m.from === u.id ? 'you' : 'them', text: m.text })),
+    }));
+    const reportsMade = this.sql
+      .exec('SELECT at, about, data FROM reports WHERE by = ?', u.id)
+      .toArray()
+      .map((r) => ({ at: r.at, about: this.user(r.about)?.name || 'Deleted account', reason: JSON.parse(r.data).reason, note: JSON.parse(r.data).note || '' }));
+    return {
+      exported: now(),
+      note: 'Your university email is not stored, only a keyed fingerprint of it, so it is not included.',
+      account: { id: u.id, name: u.name, university: u.university, course: u.course, year: u.year, created: u.createdAt || null, verified: u.verified || null, suspended: u.suspended || null },
+      friends: names(u.friends),
+      friendRequestsReceived: names(u.incoming),
+      friendRequestsSent: names(u.outgoing),
+      blocked: names(u.blocked),
+      flatmateListing: u.flatmate || null,
+      conversations,
+      reportsMade,
+      signedInPhones: this.sql.exec('SELECT at FROM devices WHERE uid = ?', u.id).toArray().length + 1,
+    };
   }
 
   send(u, msg) {
@@ -1133,12 +1228,17 @@ export class Hub extends DurableObject {
         const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '');
         return reply(200, await this.contact((bearer && this.userByToken(bearer[1])) || null, body, request.headers.get('CF-Connecting-IP') || ''));
       }
+      if (path === '/api/client-error' && method === 'POST') {
+        const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '');
+        return reply(200, this.clientError((bearer && this.userByToken(bearer[1])) || null, body, request.headers.get('CF-Connecting-IP') || ''));
+      }
       const m = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '');
       const u = m && this.userByToken(m[1]);
       if (!u) throw new HttpError(401, 'Not signed in');
       if (path === '/api/me' && method === 'GET') return reply(200, this.snapshot(u));
       if (path === '/api/me' && method === 'PUT') return reply(200, this.updateMe(u, body));
       if (path === '/api/me' && method === 'DELETE') return reply(200, this.deleteMe(u));
+      if (path === '/api/me/export' && method === 'GET') return reply(200, this.exportFor(u));
       if (path === '/api/people' && method === 'GET') return reply(200, this.people(u, url.searchParams.get('q')));
       const fr = /^\/api\/friends\/(request|accept|decline|cancel|remove)$/.exec(path);
       if (fr && method === 'POST') return reply(200, this.friends(u, fr[1], String(body.id || '')));
@@ -1153,6 +1253,7 @@ export class Hub extends DurableObject {
       if (path === '/api/report' && method === 'POST') return reply(200, await this.report(u, body));
       if (path === '/api/admin/suspend' && method === 'POST') return reply(200, this.adminSuspend(u, body));
       if (path === '/api/admin/reports' && method === 'GET') return reply(200, this.adminReports(u));
+      if (path === '/api/admin/errors' && method === 'GET') return reply(200, this.adminErrors(u));
       throw new HttpError(404, 'Not found');
     } catch (e) {
       if (e instanceof HttpError) return reply(e.status, { error: e.message });

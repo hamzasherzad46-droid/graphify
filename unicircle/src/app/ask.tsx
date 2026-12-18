@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chip, FadeIn, PressableScale, Pulse, Row, SheetHeader } from '@/components/ui';
 import { actions, moduleById, useApp } from '@/store';
-import { ai, aiMode } from '@/ai';
+import { ai, aiMode, AI_WORDS } from '@/ai';
 import { colors, radius, space, type } from '@/lib/theme';
 
 const STARTERS = ['Summarise my latest lecture', 'Explain the phonological loop simply', 'What’s the difference between Type I and Type II errors?', 'Quiz me'];
@@ -89,7 +89,7 @@ export default function Ask() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
       <SheetHeader
-        title="UniCircle AI"
+        title={AI_WORDS.assistant}
         onClose={() => router.back()}
         right={s.assistant.length ? <Ionicons name="refresh" size={20} color={colors.textMuted} onPress={() => actions.clearAssistant()} accessibilityLabel="New chat" /> : null}
       />

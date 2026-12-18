@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Empty, FadeIn, IconButton, PressableScale, Ring, Row, SheetHeader, Tag } from '@/components/ui';
 import { dueTone } from '@/components/items';
 import { actions, assignmentProgress, moduleById, useApp } from '@/store';
-import { ai } from '@/ai';
+import { ai, AI_WORDS } from '@/ai';
 import { colors, radius, space, type } from '@/lib/theme';
 import { daysUntil, fmtDate, fmtTime, relativeDay } from '@/lib/date';
 import { uid } from '@/lib/id';
@@ -137,7 +137,7 @@ export default function AssignmentScreen() {
         </Card>
 
         <View style={{ marginTop: space.xxl }}>
-          <Text style={type.heading}>AI guidance</Text>
+          <Text style={type.heading}>{AI_WORDS.guidance}</Text>
           <View style={{ alignItems: 'flex-start', marginTop: space.sm }}>
             <Tag label="Guidance, not ghost-writing" color={colors.textMuted} bg={colors.surfaceAlt} />
           </View>

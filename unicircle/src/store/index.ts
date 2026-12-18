@@ -24,9 +24,15 @@ function emit() {
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 function persist() {
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    AsyncStorage.setItem(KEY, JSON.stringify(state)).catch((e) => console.warn('[store] save failed', e));
-  }, 250);
+  saveTimer = setTimeout(saveNow, 250);
+}
+
+/** Saves at once rather than a moment later: for changes that must survive the app closing
+ *  straight away, such as which account this phone is signed in to. */
+export function saveNow() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  return AsyncStorage.setItem(KEY, JSON.stringify(state)).catch((e) => console.warn('[store] save failed', e));
 }
 
 export function setState(fn: (s: AppState) => AppState) {
@@ -119,6 +125,19 @@ function touchStudy() {
   });
 }
 
+/** Ids used by the made-up semester (they're fixed, so they can be found and taken out again). */
+function sampleIds(): Set<string> {
+  const x = buildSeed(true);
+  const all = [...x.modules, ...x.sessions, ...x.assignments, ...x.lectures, ...x.decks, ...x.quizzes, ...x.exams, ...x.reminders, ...x.money.lines, ...x.money.spends, ...(x.money.saves ?? [])];
+  return new Set(all.map((i) => i.id));
+}
+
+/** True while any of the made-up semester is still in the app. */
+export function hasSample(s: AppState): boolean {
+  const ids = sampleIds();
+  return [...s.modules, ...s.sessions, ...s.lectures, ...s.exams, ...s.assignments, ...s.money.spends].some((i) => ids.has(i.id));
+}
+
 export const actions = {
   completeOnboarding(profile: Omit<Profile, 'onboarded'>, sample: boolean) {
     const seed = buildSeed(sample);
@@ -145,6 +164,40 @@ export const actions = {
   },
   reset() {
     setState((s) => ({ ...buildSeed(true), dataVersion: DATA_VERSION, appearance: s.appearance }));
+  },
+  /** Takes out the made-up semester, keeping everything the student added themselves. */
+  clearSample() {
+    const x = buildSeed(true);
+    const ids = sampleIds();
+    const keep = <T extends { id: string }>(list: T[] = []) => list.filter((i) => !ids.has(i.id));
+    setState((s) => {
+      const sessions = keep(s.sessions);
+      const lectures = keep(s.lectures);
+      const assignments = keep(s.assignments);
+      const decks = keep(s.decks);
+      const quizzes = keep(s.quizzes);
+      const exams = keep(s.exams);
+      // A sample module stays if the student has put something of their own in it.
+      const used = new Set([...sessions, ...lectures, ...assignments, ...decks, ...quizzes, ...exams].map((i) => i.moduleId));
+      const modules = s.modules.filter((m) => !ids.has(m.id) || used.has(m.id));
+      const g = s.money.goal;
+      const sampleGoal = !!g && !!x.money.goal && g.name === x.money.goal.name && g.amount === x.money.goal.amount;
+      return {
+        ...s,
+        modules,
+        sessions,
+        lectures,
+        assignments,
+        decks,
+        quizzes,
+        exams,
+        reminders: keep(s.reminders),
+        money: { ...s.money, lines: keep(s.money.lines), spends: keep(s.money.spends), saves: keep(s.money.saves), goal: sampleGoal ? undefined : g },
+        studyStreak: 0,
+        lastStudyDay: undefined,
+        ticks: undefined,
+      };
+    });
   },
 
   // Modules & timetable

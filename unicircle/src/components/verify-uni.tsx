@@ -82,8 +82,12 @@ function VerifyEmail() {
     setBusy(true);
     setError('');
     try {
-      await checkVerify(value);
-      showToast({ title: 'You’re verified', body: `Welcome to ${emailUni || uni} on UniCircle.`, icon: 'checkmark-circle' });
+      const back = await checkVerify(value);
+      showToast(
+        back
+          ? { title: 'Welcome back', body: 'You’re signed in. Your friends and messages are here.', icon: 'checkmark-circle' }
+          : { title: 'You’re verified', body: `Welcome to ${emailUni || uni} on UniCircle.`, icon: 'checkmark-circle' },
+      );
     } catch (err) {
       setError(message(err));
       setCode('');
@@ -129,7 +133,9 @@ function VerifyEmail() {
           <Button label={busy ? 'Sending…' : 'Send code'} icon="paper-plane-outline" onPress={send} disabled={busy || !email.trim()} style={{ marginTop: error ? space.md : 0 }} />
           <Row gap={6} style={{ marginTop: space.lg, alignItems: 'flex-start' }}>
             <Ionicons name="lock-closed-outline" size={13} color={colors.textFaint} style={{ marginTop: 3 }} />
-            <Text style={[type.caption, { flex: 1, fontSize: 13, lineHeight: 19 }]}>Your email is only used to send the code. Nobody else sees it.</Text>
+            <Text style={[type.caption, { flex: 1, fontSize: 13, lineHeight: 19 }]}>
+              Your email is only used to send the code. Nobody else sees it. Used UniCircle on another phone? Use the same email and your friends and messages come back.
+            </Text>
           </Row>
           <Text style={[type.caption, { fontSize: 13, lineHeight: 19, marginTop: space.md }]}>
             By sending the code you agree to the{' '}

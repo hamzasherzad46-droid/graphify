@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Empty, FadeIn, PressableScale, Ring, Row, SheetHeader } from '@/components/ui';
 import { actions, examReadiness, moduleById, useApp } from '@/store';
-import { ai } from '@/ai';
+import { ai, AI_WORDS } from '@/ai';
 import { colors, radius, space, type } from '@/lib/theme';
 import { daysUntil, fmtDate, fmtTime, isSameDay, relativeDay } from '@/lib/date';
 import { uid } from '@/lib/id';
@@ -173,7 +173,7 @@ export default function ExamScreen() {
           >
             <Row gap={space.md}>
               <Ionicons name="sparkles" size={20} color={colors.lavenderInk} />
-              <Text style={[type.bodyStrong, { flex: 1 }]}>Practise an exam question with AI</Text>
+              <Text style={[type.bodyStrong, { flex: 1 }]}>{AI_WORDS.examPractice}</Text>
               <Ionicons name="chevron-forward" size={16} color={colors.lavenderInk} />
             </Row>
           </Card>

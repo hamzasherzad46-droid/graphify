@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Empty, FadeIn, IconButton, Row, Segmented, SheetHeader, Tag } from '@/components/ui';
 import { Stepper } from '@/components/study-path';
 import { actions, moduleById, useApp } from '@/store';
-import { ai } from '@/ai';
+import { ai, AI_WORDS } from '@/ai';
 import { splitSentences } from '@/ai/local';
 import { buildStudySet, journey, nextAction, type StepKey } from '@/lib/study';
 import { confirm } from '@/lib/confirm';
@@ -124,7 +124,7 @@ export default function LectureScreen() {
               accessibilityRole="button"
             >
               <Ionicons name="sparkles-outline" size={15} color={colors.blue} />
-              <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>Ask AI about this lecture</Text>
+              <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>{AI_WORDS.askLecture}</Text>
             </Pressable>
           </Card>
         </FadeIn>
@@ -203,7 +203,7 @@ export default function LectureScreen() {
                   </Card>
                 )}
                 <Row style={{ justifyContent: 'center' }}>
-                  <Tag label={sum.generatedBy === 'cloud' ? 'Summarised by UniCircle AI' : 'Summarised on-device'} />
+                  <Tag label={AI_WORDS.summaryTag(sum.generatedBy)} />
                 </Row>
                 {/* Read to the end, and the next step is right here rather than back at the top. */}
                 {!allDone && next.kind !== 'summary' ? (

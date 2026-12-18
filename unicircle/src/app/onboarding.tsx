@@ -28,7 +28,7 @@ export default function Onboarding() {
   const [course, setCourse] = useState('');
   const [level, setLevel] = useState<StudyLevel>('Undergraduate');
   const [year, setYear] = useState('Year 1');
-  const [sample, setSample] = useState(true);
+  const [sample, setSample] = useState(false);
 
   const matches = useMemo(() => {
     // "kings", "king's" and "King’s" all find King’s College London.
@@ -192,13 +192,13 @@ export default function Onboarding() {
               <Text style={type.title}>How would you like to start?</Text>
               <Text style={[type.body, { color: colors.textMuted, marginTop: 6, marginBottom: space.xl }]}>You can sync your real timetable from Plan at any time.</Text>
               {[
+                { v: false, icon: 'leaf-outline' as const, title: 'Start fresh', body: 'An empty timetable. Add modules, sync your calendar and record your first lecture.' },
                 {
                   v: true,
                   icon: 'albums-outline' as const,
-                  title: 'Explore with a sample semester',
-                  body: 'Pre-filled modules, lectures, deadlines and an exam so you can try everything straight away.',
+                  title: 'Look around with a made-up semester',
+                  body: 'Example modules, lectures and deadlines that aren’t real, so you can try everything first. Clear them any time in Profile.',
                 },
-                { v: false, icon: 'leaf-outline' as const, title: 'Start fresh', body: 'An empty timetable. Add modules, sync your calendar and record your first lecture.' },
               ].map((o) => (
                 <PressableScale
                   key={o.title}

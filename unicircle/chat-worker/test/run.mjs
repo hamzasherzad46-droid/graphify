@@ -1,0 +1,68 @@
+// Runs every server test against its own fresh local copy of the server (wrangler dev), so rate
+// limits and accounts from one suite never leak into the next. Usage: npm test [suite ...]
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..');
+const OWNER = ['OWNER_EMAILS:owner@gmail.com'];
+const SUITES = [
+  { name: 'safety', file: 'safety.test.mjs', vars: ['DEV_CODES:1', ...OWNER, 'REVIEW_EMAIL:review@example.com', 'REVIEW_CODE:246810'] },
+  { name: 'admin', file: 'admin.test.mjs', vars: ['DEV_CODES:1', ...OWNER] },
+  { name: 'owner', file: 'owner.test.mjs', vars: ['DEV_CODES:1', ...OWNER] },
+  { name: 'verify', file: 'verify.test.mjs', vars: ['DEV_CODES:1'], env: { PHASE: 'codes' } },
+  { name: 'verify-off', file: 'verify.test.mjs', vars: [], env: { PHASE: 'nocodes' } },
+  { name: 'account', file: 'account.test.mjs', vars: ['DEV_CODES:1', ...OWNER] },
+];
+
+const only = process.argv.slice(2);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitFor(url, ms = 60_000) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    try {
+      if ((await fetch(url)).ok) return true;
+    } catch {}
+    await sleep(500);
+  }
+  return false;
+}
+
+function run(cmd, args, opts) {
+  return new Promise((res) => {
+    const p = spawn(cmd, args, { stdio: 'inherit', ...opts });
+    p.on('exit', (code) => res(code ?? 1));
+  });
+}
+
+let failed = 0;
+let port = 8790;
+for (const s of SUITES) {
+  if (only.length && !only.includes(s.name)) continue;
+  port += 1;
+  const dir = mkdtempSync(join(tmpdir(), `uc-${s.name}-`));
+  const args = ['wrangler', 'dev', '--port', String(port), '--persist-to', dir, ...s.vars.flatMap((v) => ['--var', v])];
+  const server = spawn('npx', args, { cwd: root, detached: true, stdio: 'ignore', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
+  console.log(`\n== ${s.name} (port ${port})`);
+  try {
+    if (!(await waitFor(`http://localhost:${port}/health`))) {
+      console.log(`FAIL  the server didn't start for ${s.name}`);
+      failed++;
+      continue;
+    }
+    const code = await run(process.execPath, [join(here, s.file)], { env: { ...process.env, BASE: `http://localhost:${port}`, ...(s.env || {}) } });
+    if (code !== 0) failed++;
+  } finally {
+    try {
+      process.kill(-server.pid, 'SIGTERM');
+    } catch {}
+    await sleep(800);
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+console.log(failed ? `\n${failed} suite(s) failed` : '\nAll suites passed');
+process.exit(failed ? 1 : 0);

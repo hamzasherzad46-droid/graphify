@@ -35,6 +35,8 @@ export default function Privacy() {
           <><B>Your university email:</B> used once to send your 6-digit code. We don’t store the address itself, only a one-way fingerprint of it, so one email can only confirm one account.</>,
           <><B>Reports</B> you make or that are made about you, including recent messages from the person reported, so we can check them.</>,
           <><B>Your IP address,</B> briefly, to stop abuse such as too many sign-ups or codes. These records are deleted within a day.</>,
+          <><B>Which phones are signed in</B> to your account, as a random sign-in key for each, so you can use UniCircle on a new phone without losing your friends and messages.</>,
+          <><B>Crash reports:</B> if the app goes wrong, the error message and the screen it happened on (never what you typed). We keep the latest 500 to fix bugs.</>,
         ]}
       />
 
@@ -69,7 +71,7 @@ export default function Privacy() {
 
       <H>Your rights</H>
       <P>
-        You can ask for a copy of your data, ask us to correct or delete it, or object to how we use it. Use <L to="/support">Contact us</L>. If you’re not happy with our answer, you can complain
+        You can get a copy of your data at any time: go to <L to="/profile">Profile</L> and tap <B>Download my data</B>. You can also ask us to correct or delete it, or object to how we use it. Use <L to="/support">Contact us</L>. If you’re not happy with our answer, you can complain
         to the Information Commissioner’s Office (ico.org.uk).
       </P>
 

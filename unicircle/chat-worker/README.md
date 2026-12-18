@@ -22,6 +22,20 @@ npx wrangler dev --port 8790
 
 Then build the app with `EXPO_PUBLIC_UNICIRCLE_CHAT_URL=http://localhost:8790`.
 
+## Tests
+
+```sh
+npm test            # every suite
+npm test account    # one suite: safety, admin, owner, verify, verify-off or account
+```
+
+Each suite starts its own local server (`wrangler dev`, ports 8791 to 8796) with a fresh, empty
+database, runs against it, and stops it. Email codes come back in the response (`DEV_CODES`), so
+nothing is emailed. The suites cover sign-up and university email codes, same-university rules,
+friends and messages, blocking, reports and automatic suspension, the admin and owner logins, the
+App Review demo login, signing in on a new phone, Download my data, crash reports and deleting an
+account.
+
 ## Deploy
 
 ```sh

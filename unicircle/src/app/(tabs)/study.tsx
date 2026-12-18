@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, Chip, Empty, Group, IconButton, IconTile, ListItem, Ring, Row, Screen, Section } from '@/components/ui';
 import { PathBars, Stepper } from '@/components/study-path';
 import { dueCards, examReadiness, moduleById, useApp } from '@/store';
-import { aiMode } from '@/ai';
+import { AI_WORDS } from '@/ai';
 import { continueLecture, journey, nextAction, useStudyStep, type Step } from '@/lib/study';
 import { colors, space, type } from '@/lib/theme';
 import { daysUntil, fmtDate, relativeDay } from '@/lib/date';
@@ -90,7 +90,7 @@ export default function Study() {
         {/* Two quiet shortcuts rather than two more cards. */}
         <Row gap={space.sm} style={{ marginTop: space.md, flexWrap: 'wrap' }}>
           {carryOn || s.lectures.length ? <Chip icon="mic-outline" label="Record lecture" onPress={() => router.push('/record')} /> : null}
-          <Chip icon="sparkles-outline" label="Ask AI" onPress={() => router.push('/ask')} />
+          <Chip icon="sparkles-outline" label={AI_WORDS.ask} onPress={() => router.push('/ask')} />
         </Row>
       </View>
 
@@ -184,7 +184,7 @@ export default function Study() {
         ) : (
           <Empty icon="school-outline" title="No exams added" body="Add an exam and its topics to get a revision plan." action="Add an exam" onAction={() => router.push({ pathname: '/add', params: { type: 'exam' } })} />
         )}
-        <Text style={[type.caption, { textAlign: 'center', marginTop: space.xl }]}>{aiMode === 'cloud' ? 'AI by UniCircle Cloud' : 'On-device AI · works offline'}</Text>
+        <Text style={[type.caption, { textAlign: 'center', marginTop: space.xl }]}>{AI_WORDS.footer}</Text>
       </Section>
     </Screen>
   );

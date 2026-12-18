@@ -7,6 +7,7 @@ import { AssignmentCard } from '@/components/items';
 import { Timetable, TimetableRow, weekHours } from '@/components/timetable';
 import { moduleById, sessionsOn, useApp } from '@/store';
 import { useNow } from '@/lib/useNow';
+import { weekClashes } from '@/lib/clashes';
 import { useJustAdded } from '@/lib/toast';
 import { colors, space, type } from '@/lib/theme';
 import { addDays, DAY_NAMES, DAY_SHORT, daysUntil, fmtTime, isSameDay, minutesOf, startOfWeek, weekday } from '@/lib/date';
@@ -74,6 +75,8 @@ function Week() {
   const flashed = flash ? s.sessions.find((x) => x.id === flash) : undefined;
   const focus = flashed ? minutesOf(flashed.start) : next ? minutesOf(next.c.start) : nowMin;
 
+  const clashes = weekClashes(s, monday);
+
   // Exams and deadlines still to come this week.
   const weekEnd = addDays(monday, 7);
   const inWeek = (iso: string) => new Date(iso) >= now && new Date(iso) < weekEnd;
@@ -120,6 +123,23 @@ function Week() {
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={17} color={colors.textFaint} style={{ alignSelf: 'center' }} />
+        </PressableScale>
+      )}
+
+      {clashes.length > 0 && (
+        <PressableScale
+          onPress={() => router.push(`/class/${clashes[0].b.id}`)}
+          haptic={false}
+          scaleTo={0.99}
+          accessibilityRole="button"
+          accessibilityLabel={`Timetable clash: ${clashes[0].a.title} and ${clashes[0].b.title}. Open to change one`}
+          style={{ marginHorizontal: space.xl, marginTop: space.lg, flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }}
+        >
+          <Ionicons name="warning-outline" size={18} color={colors.warning} style={{ marginTop: 1 }} />
+          <Text style={[type.caption, { flex: 1, color: colors.text }]}>
+            <Text style={{ fontWeight: '700' }}>{clashes.length === 1 ? 'Clash' : `${clashes.length} clashes`}: </Text>
+            {clashes[0].a.title} and {clashes[0].b.title} overlap on {DAY_NAMES[weekday(clashes[0].date)]} ({clashes[0].b.start}–{clashes[0].a.end < clashes[0].b.end ? clashes[0].a.end : clashes[0].b.end}). Tap to change one.
+          </Text>
         </PressableScale>
       )}
 

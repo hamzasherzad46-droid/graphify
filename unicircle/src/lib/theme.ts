@@ -71,15 +71,23 @@ export const space = { xs: 4, sm: 10, md: 16, lg: 22, xl: 24, xxl: 52, xxxl: 64 
 
 const family = Platform.select({ ios: 'System', android: 'sans-serif', default: 'Inter, -apple-system, "SF Pro Display", "Segoe UI", Roboto, sans-serif' });
 
+/**
+ * UniCircle's voice: an editorial serif (Instrument Serif) for screen titles, hero lines and big
+ * numbers, with the system font for everything you read and tap. Loaded in the root layout; until
+ * it arrives, or if it can't load, the system serif stands in.
+ */
+export const SERIF = 'InstrumentSerif_400Regular';
+export const serif = Platform.select({ web: `${SERIF}, Georgia, serif`, default: SERIF }) as string;
+
 export const type: Record<string, TextStyle> = {
-  display: { fontFamily: family, fontSize: 30, fontWeight: '700', letterSpacing: -0.8, color: colors.text },
-  title: { fontFamily: family, fontSize: 24, fontWeight: '700', letterSpacing: -0.5, color: colors.text },
-  heading: { fontFamily: family, fontSize: 19, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
+  display: { fontFamily: serif, fontSize: 40, lineHeight: 44, fontWeight: '400', letterSpacing: -0.4, color: colors.text },
+  title: { fontFamily: serif, fontSize: 32, lineHeight: 36, fontWeight: '400', letterSpacing: -0.3, color: colors.text },
+  heading: { fontFamily: family, fontSize: 20, fontWeight: '700', letterSpacing: -0.3, color: colors.text },
   subheading: { fontFamily: family, fontSize: 17, fontWeight: '600', letterSpacing: -0.2, color: colors.text },
   body: { fontFamily: family, fontSize: 16, fontWeight: '400', lineHeight: 24, color: colors.text },
   bodyStrong: { fontFamily: family, fontSize: 16, fontWeight: '600', lineHeight: 23, color: colors.text },
-  caption: { fontFamily: family, fontSize: 14, fontWeight: '400', lineHeight: 20, color: colors.textMuted },
-  micro: { fontFamily: family, fontSize: 12, fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', color: colors.textFaint },
+  caption: { fontFamily: family, fontSize: 15, fontWeight: '400', lineHeight: 21, color: colors.textMuted },
+  micro: { fontFamily: family, fontSize: 13, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase', color: colors.textFaint },
 };
 
 export function applyTheme(next: ThemeMode) {

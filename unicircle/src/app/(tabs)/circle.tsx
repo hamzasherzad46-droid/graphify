@@ -114,7 +114,7 @@ function Messages({ onFindFriends }: { onFindFriends: () => void }) {
                     <Text style={type.caption}>{last.pending ? 'Sending…' : timeAgo(last.at)}</Text>
                     {t.unread > 0 ? (
                       <View style={{ minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ color: colors.white, fontSize: 12, fontWeight: '700' }}>{t.unread}</Text>
+                        <Text style={{ color: colors.white, fontSize: 13, fontWeight: '700' }}>{t.unread}</Text>
                       </View>
                     ) : null}
                   </View>

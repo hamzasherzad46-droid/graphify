@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, Chip, Empty, FadeIn, Group, HeroEyebrow, HeroText, HeroTitle, IconButton, IconTile, ListItem, Ring, Row, Screen, Section, Tile } from '@/components/ui';
+import { Button, Chip, Empty, Group, IconButton, IconTile, ListItem, Ring, Row, Screen, Section } from '@/components/ui';
 import { PathBars, Stepper } from '@/components/study-path';
 import { dueCards, examReadiness, moduleById, useApp } from '@/store';
 import { aiMode } from '@/ai';
@@ -30,67 +30,69 @@ export default function Study() {
 
   return (
     <Screen title="Study" right={<IconButton icon="add" label="Add lecture notes" onPress={() => router.push({ pathname: '/add', params: { type: 'lecture' } })} />}>
-      {/* One place to carry on from: the lecture you're part-way through, and its next step. */}
+      {/* One place to carry on from: the lecture you're part-way through, and its next step.
+          Laid open on the page rather than in a panel, so Study doesn't look like Today or Money. */}
       <View style={{ paddingHorizontal: space.xl }}>
         {carryOn ? (
-          <Card tone="navy" style={{ padding: space.xl }}>
+          <>
             <Row style={{ justifyContent: 'space-between' }}>
-              <HeroEyebrow style={{ flexShrink: 1 }}>Carry on studying</HeroEyebrow>
+              <Text style={[type.micro, { color: colors.lavenderInk, flexShrink: 1 }]} numberOfLines={1}>
+                Carry on studying
+              </Text>
               <Pressable onPress={() => router.push(`/lecture/${carryOn.lecture.id}`)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Open lecture">
                 <Row gap={2}>
-                  <Text style={{ color: colors.white, fontSize: 14, fontWeight: '700' }}>Open</Text>
-                  <Ionicons name="chevron-forward" size={15} color={colors.white} />
+                  <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>Open</Text>
+                  <Ionicons name="chevron-forward" size={15} color={colors.blue} />
                 </Row>
               </Pressable>
             </Row>
-            <HeroTitle>{carryOn.lecture.title}</HeroTitle>
-            <HeroText lines={1}>
+            <Text style={[type.title, { marginTop: space.sm }]} numberOfLines={3}>
+              {carryOn.lecture.title}
+            </Text>
+            <Text style={[type.caption, { marginTop: 6 }]} numberOfLines={1}>
               {moduleById(s, carryOn.lecture.moduleId).name} · {relativeDay(carryOn.lecture.date)}
-            </HeroText>
+            </Text>
             <View style={{ marginTop: space.xl }}>
-              <Stepper steps={carryOn.j.steps} dark details={false} />
+              <Stepper steps={carryOn.j.steps} details={false} />
             </View>
             <Button
               label={step.busy === carryOn.lecture.id ? 'Getting it ready…' : nextAction(carryOn.j).label}
               icon={nextAction(carryOn.j).icon as never}
               variant="accent"
-              small
               loading={step.busy === carryOn.lecture.id}
               onPress={() => step.run(carryOn.lecture.id)}
-              style={{ alignSelf: 'flex-start', marginTop: space.xl }}
+              style={{ marginTop: space.xl }}
             />
-          </Card>
+          </>
         ) : s.lectures.length ? (
-          <Card tone="navy" style={{ padding: space.xl }}>
-            <HeroEyebrow>{totalDue ? `${totalDue} ${totalDue === 1 ? 'card' : 'cards'} due` : 'All caught up'}</HeroEyebrow>
-            <HeroTitle>{totalDue ? 'A few minutes of flashcards keeps it all fresh' : 'Every lecture’s study path is done'}</HeroTitle>
-            <HeroText>{totalDue ? 'Cards come back just before you’d forget them.' : 'Record your next lecture and it’ll be ready to study straight away.'}</HeroText>
+          <>
+            <Text style={[type.micro, { color: colors.lavenderInk }]}>{totalDue ? `${totalDue} ${totalDue === 1 ? 'card' : 'cards'} due` : 'All caught up'}</Text>
+            <Text style={[type.title, { marginTop: space.sm }]}>{totalDue ? 'A few minutes of flashcards keeps it all fresh' : 'Every lecture’s study path is done'}</Text>
+            <Text style={[type.caption, { marginTop: 6 }]}>{totalDue ? 'Cards come back just before you’d forget them.' : 'Record your next lecture and it’ll be ready to study straight away.'}</Text>
             <Button
               label={totalDue && mostDue ? 'Review flashcards' : 'Record a lecture'}
               icon={totalDue ? 'layers' : 'mic'}
               variant="accent"
-              small
               onPress={() => (totalDue && mostDue ? router.push(`/deck/${mostDue.id}`) : router.push('/record'))}
-              style={{ alignSelf: 'flex-start', marginTop: space.xl }}
+              style={{ marginTop: space.xl }}
             />
-          </Card>
+          </>
         ) : (
-          <Card tone="navy" style={{ padding: space.xl }}>
-            <HeroEyebrow>From lecture to revision in one go</HeroEyebrow>
-            <HeroTitle>Record a lecture. Get a summary, flashcards and a quiz.</HeroTitle>
+          <>
+            <Text style={[type.micro, { color: colors.lavenderInk }]}>From lecture to revision in one go</Text>
+            <Text style={[type.title, { marginTop: space.sm }]}>Record a lecture. Get a summary, flashcards and a quiz.</Text>
             <View style={{ marginTop: space.xl }}>
-              <Stepper steps={EMPTY_PATH} dark details={false} />
+              <Stepper steps={EMPTY_PATH} details={false} />
             </View>
-            <Button label="Record a lecture" icon="mic" variant="accent" small onPress={() => router.push('/record')} style={{ alignSelf: 'flex-start', marginTop: space.xl }} />
-          </Card>
+            <Button label="Record a lecture" icon="mic" variant="accent" onPress={() => router.push('/record')} style={{ marginTop: space.xl }} />
+          </>
         )}
+        {/* Two quiet shortcuts rather than two more cards. */}
+        <Row gap={space.sm} style={{ marginTop: space.md, flexWrap: 'wrap' }}>
+          {carryOn || s.lectures.length ? <Chip icon="mic-outline" label="Record lecture" onPress={() => router.push('/record')} /> : null}
+          <Chip icon="sparkles-outline" label="Ask AI" onPress={() => router.push('/ask')} />
+        </Row>
       </View>
-
-      {/* Side by side, or one above the other on the narrowest phones. */}
-      <Row gap={space.md} style={{ paddingHorizontal: space.xl, marginTop: space.md, flexWrap: 'wrap' }}>
-        <Tile icon="mic-outline" title="Record lecture" body="Live transcript" onPress={() => router.push('/record')} />
-        <Tile icon="sparkles-outline" title="Ask AI" body="Your study tutor" tone="lavender" onPress={() => router.push('/ask')} />
-      </Row>
 
       <Section title="Lectures" action="Add notes" onAction={() => router.push({ pathname: '/add', params: { type: 'lecture' } })}>
         {s.modules.length > 1 && s.lectures.length > 0 && (
@@ -138,10 +140,11 @@ export default function Study() {
               return (
                 <ListItem
                   key={d.id}
+                  eyebrow={due > 0 ? `${due} ${due === 1 ? 'card' : 'cards'} due` : undefined}
+                  eyebrowColor={colors.blue}
                   title={d.title}
                   subtitle={`Flashcards · ${d.cards.length} cards`}
                   left={<IconTile icon="layers-outline" color={m.color} bg={m.color + '1A'} />}
-                  right={due > 0 ? <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>{due} due</Text> : null}
                   onPress={() => router.push(`/deck/${d.id}`)}
                 />
               );

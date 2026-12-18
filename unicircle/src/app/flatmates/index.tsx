@@ -57,16 +57,16 @@ export default function Flatmates() {
               </Row>
             </Card>
           ) : (
-            <Card tone="navy" style={{ padding: space.xl }}>
-              <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="home" size={22} color={colors.lavender} />
+            <View>
+              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.lavenderSoft, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="home" size={22} color={colors.lavenderInk} />
               </View>
-              <Text style={{ color: colors.white, fontSize: 22, fontWeight: '700', letterSpacing: -0.4, marginTop: space.lg }}>Find people you’d actually live with</Text>
-              <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 15, lineHeight: 22, marginTop: space.sm }}>
+              <Text style={[type.title, { marginTop: space.lg }]}>Find people you’d actually live with</Text>
+              <Text style={[type.caption, { marginTop: space.sm }]}>
                 Tell us your budget, area and how you like to live. We’ll match you with other students and show you why.
               </Text>
-              <Button label="Create your profile" icon="arrow-forward" variant="accent" style={{ alignSelf: 'flex-start', marginTop: space.xl }} onPress={() => router.push('/flatmates/setup')} />
-            </Card>
+              <Button label="Create your profile" icon="arrow-forward" variant="accent" style={{ marginTop: space.xl }} onPress={() => router.push('/flatmates/setup')} />
+            </View>
           )}
         </View>
 
@@ -133,7 +133,7 @@ function ListingCard({ listing: l, match: m, saved }: { listing: FlatmateListing
             color={l.kind === 'room' ? colors.success : colors.lavenderInk}
             bg={l.kind === 'room' ? colors.successSoft : colors.lavenderSoft}
           />
-          <Text style={[type.title, { fontSize: 20, marginTop: space.md }]}>
+          <Text style={[type.title, { fontSize: 26, lineHeight: 30, marginTop: space.md }]}>
             {priceLabel(l)}
             {l.kind === 'room' && <Text style={[type.caption, { fontSize: 14 }]}>{l.billsIncluded ? '  bills incl.' : '  + bills'}</Text>}
           </Text>

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Empty, FadeIn, PressableScale, Ring, Row, SheetHeader } from '@/components/ui';
 import { actions, examReadiness, moduleById, useApp } from '@/store';
 import { ai } from '@/ai';
-import { colors, radius, space, type } from '@/lib/theme';
+import { colors, radius, serif, space, type } from '@/lib/theme';
 import { daysUntil, fmtDate, fmtTime, isSameDay, relativeDay } from '@/lib/date';
 import { uid } from '@/lib/id';
 
@@ -47,8 +47,8 @@ export default function ExamScreen() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + 40 }}>
         <FadeIn>
           <Card tone="navy" style={{ padding: space.xl }}>
-            <Text style={{ color: colors.lavender, fontWeight: '700', fontSize: 14 }}>{m.name}</Text>
-            <Text style={{ color: colors.white, fontSize: 24, lineHeight: 30, fontWeight: '800', marginTop: 6, letterSpacing: -0.5 }}>{exam.title}</Text>
+            <Text style={{ color: colors.lavender, fontWeight: '700', fontSize: 15 }}>{m.name}</Text>
+            <Text style={{ color: colors.white, fontFamily: serif, fontSize: 32, lineHeight: 36, marginTop: 6, letterSpacing: -0.3 }}>{exam.title}</Text>
             {/* One fact per line, each with its own icon, instead of one long wrapped sentence. */}
             <View style={{ marginTop: space.lg, gap: 10 }}>
               {[

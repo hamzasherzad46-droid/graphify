@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, Chip, CountUp, Group, HeroEyebrow, HeroText, IconButton, IconTile, ListItem, PressableScale, ProgressBar, Row, Screen, Section } from '@/components/ui';
+import { Button, Card, Chip, CountUp, Group, IconButton, IconTile, ListItem, PressableScale, ProgressBar, Row, Screen, Section } from '@/components/ui';
 import { actions, useApp } from '@/store';
 import { useNow } from '@/lib/useNow';
 import { showToast } from '@/lib/toast';
-import { colors, radius, space, type } from '@/lib/theme';
+import { colors, radius, serif, space, type } from '@/lib/theme';
 import { relativeDay } from '@/lib/date';
 import { budget, budgetShort, catOf, gbp, gbpp, leftoverOffer, nextInstalment, paysMonthly, repeats, savedThisMonth, savedTotal, weekStats, type WeekStats } from '@/lib/money';
 import { generalTip, smartTip, type MoneyTip } from '@/lib/money-tips';
@@ -88,18 +88,6 @@ export default function MoneyTab() {
         </Group>
       </Section>
 
-      {(w.limit !== undefined || m.lines.length > 0) && (
-        <Section title="Weekly budget">
-          <Group>
-            <ListItem
-              title={`${gbp(w.limit ?? 0)} a week`}
-              subtitle={m.weekly ? 'For food, travel and fun. You picked this.' : 'For food, travel and fun, after rent and bills.'}
-              left={<IconTile icon="wallet-outline" color={colors.blue} bg={colors.blueSoft} />}
-              onPress={openSetup}
-            />
-          </Group>
-        </Section>
-      )}
     </Screen>
   );
 }
@@ -150,32 +138,32 @@ function Hero({ m, w }: { m: Money; w: WeekStats }) {
         : `of ${gbp(w.limit!)} · about ${gbp(w.perDay ?? 0)} a day until Sunday`;
   }
 
+  const alert = over || short;
+  // The number on the page itself, big and in the serif: Money's own look, not another panel.
   return (
     <View style={{ paddingHorizontal: space.xl }}>
-      <Card tone="navy" style={{ padding: space.xl }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <HeroEyebrow color={over || short ? '#FFB4BF' : colors.lavender} style={{ flexShrink: 1 }}>
-            {eyebrow}
-          </HeroEyebrow>
-          <Pressable onPress={openSetup} hitSlop={12} accessibilityRole="button" accessibilityLabel={has || short ? 'Change weekly budget' : 'Set a weekly budget'}>
-            <Text style={{ color: colors.lavender, fontWeight: '700', fontSize: 14 }}>{has || short ? 'Budget ›' : 'Set budget ›'}</Text>
-          </Pressable>
-        </Row>
-        {!short && (
-          <CountUp
-            value={Math.floor(value)}
-            format={gbp}
-            style={{ color: over ? '#FFB4BF' : colors.white, fontSize: 44, fontWeight: '700', letterSpacing: -1.4, marginTop: space.sm }}
-          />
-        )}
-        <HeroText style={short ? { marginTop: space.md } : undefined}>{line}</HeroText>
-        {has && (
-          <View style={{ marginTop: space.lg }}>
-            <ProgressBar value={w.limit ? Math.min(1, w.spent / w.limit) : 1} color={over ? colors.danger : colors.blue} track="rgba(255,255,255,0.12)" height={8} />
-          </View>
-        )}
-        <Button label="Add spending" icon="add" variant="accent" small style={{ marginTop: space.xl }} onPress={() => openSpend()} />
-      </Card>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Text style={[type.micro, { color: alert ? colors.danger : colors.success, flexShrink: 1 }]} numberOfLines={1}>
+          {eyebrow}
+        </Text>
+        <Pressable onPress={openSetup} hitSlop={12} accessibilityRole="button" accessibilityLabel={has || short ? 'Change weekly budget' : 'Set a weekly budget'}>
+          <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>{has || short ? 'Budget ›' : 'Set budget ›'}</Text>
+        </Pressable>
+      </Row>
+      {!short && (
+        <CountUp
+          value={Math.floor(value)}
+          format={gbp}
+          style={{ fontFamily: serif, fontSize: 84, lineHeight: 92, letterSpacing: -1, color: over ? colors.danger : colors.text, marginTop: space.xs }}
+        />
+      )}
+      <Text style={[type.caption, short ? { marginTop: space.sm, color: colors.text } : null]}>{line}</Text>
+      {has && (
+        <View style={{ marginTop: space.lg }}>
+          <ProgressBar value={w.limit ? Math.min(1, w.spent / w.limit) : 1} color={over ? colors.danger : colors.blue} track={colors.surfaceAlt} height={6} />
+        </View>
+      )}
+      <Button label="Add spending" icon="add" variant="accent" style={{ marginTop: space.xl }} onPress={() => openSpend()} />
     </View>
   );
 }
@@ -199,10 +187,9 @@ function TipCard({ m, w, now }: { m: Money; w: WeekStats; now: Date }) {
         </Pressable>
       }
     >
-      <View style={{ paddingHorizontal: space.xl }}>
-        <Card tone="lavender" style={{ minHeight: 128 }}>
+      <View style={{ marginHorizontal: space.xl, paddingLeft: space.md, borderLeftWidth: 3, borderLeftColor: tint, minHeight: 96 }}>
           <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
-            <IconTile icon={tip.icon as never} color={tint} bg={colors.surface} />
+            <Ionicons name={tip.icon as never} size={22} color={tint} style={{ marginTop: 1 }} />
             <View style={{ flex: 1 }}>
               <Text style={type.bodyStrong}>{tip.title}</Text>
               <Text style={[type.caption, { marginTop: 3, color: colors.text }]}>{tip.body}</Text>
@@ -213,7 +200,6 @@ function TipCard({ m, w, now }: { m: Money; w: WeekStats; now: Date }) {
               ) : null}
             </View>
           </Row>
-        </Card>
       </View>
     </Section>
   );
@@ -221,7 +207,7 @@ function TipCard({ m, w, now }: { m: Money; w: WeekStats; now: Date }) {
 
 function ThisWeek({ w }: { w: WeekStats }) {
   const [all, setAll] = useState(false);
-  const shown = all ? w.list : w.list.slice(0, 5);
+  const shown = all ? w.list : w.list.slice(0, 3);
   return (
     <Section title="This week" right={w.spent ? <Text style={type.caption}>{gbpp(w.spent)} spent</Text> : undefined}>
       {w.list.length ? (
@@ -259,7 +245,7 @@ function ThisWeek({ w }: { w: WeekStats }) {
                 />
               );
             })}
-            {w.list.length > 5 && !all ? <ListItem title={`Show ${w.list.length - 5} more`} onPress={() => setAll(true)} /> : null}
+            {w.list.length > 3 && !all ? <ListItem title={`Show ${w.list.length - 3} more`} onPress={() => setAll(true)} /> : null}
           </Group>
         </>
       ) : (

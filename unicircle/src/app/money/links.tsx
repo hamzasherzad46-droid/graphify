@@ -2,7 +2,7 @@ import { Linking, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Card, Group, IconTile, ListItem, Row, Segmented, SheetHeader } from '@/components/ui';
+import { Group, IconTile, ListItem, Row, Segmented, SheetHeader } from '@/components/ui';
 import { actions, useApp } from '@/store';
 import { colors, space, type } from '@/lib/theme';
 import { daysUntil, fmtDate } from '@/lib/date';
@@ -31,27 +31,27 @@ export default function MoneyLinks() {
           <View style={{ paddingHorizontal: space.xl, marginBottom: space.lg }}>
             <Text style={[type.micro, { marginBottom: space.sm }]}>Where do you normally live?</Text>
             <Segmented options={NATIONS.map((n) => NATION_SHORT[n])} value={NATION_SHORT[home]} onChange={(v) => actions.setHome(SHORT_TO_NATION[v])} />
-            <Card tone="navy" style={{ marginTop: space.lg, padding: space.xl }}>
-              <Text style={{ color: colors.lavender, fontWeight: '600', fontSize: 14 }}>{paysMonthly(home) ? 'How you’re paid' : 'Next payment'}</Text>
-              <Text style={{ color: colors.white, fontSize: 24, fontWeight: '700', letterSpacing: -0.5, marginTop: space.sm }}>
+            <View style={{ marginTop: space.xl }}>
+              <Text style={[type.micro, { color: colors.success }]}>{paysMonthly(home) ? 'How you’re paid' : 'Next payment'}</Text>
+              <Text style={[type.title, { marginTop: space.xs }]}>
                 {paysMonthly(home) ? 'Every month' : `Around ${fmtDate(pay)}`}
               </Text>
-              <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 14, lineHeight: 20, marginTop: 6 }}>
+              <Text style={[type.caption, { marginTop: 6 }]}>
                 {paysMonthly(home)
                   ? 'SAAS pays your living-cost loan in monthly instalments. Your account has the dates.'
                   : `In about ${daysUntil(pay.toISOString())} days. Loans are paid at the start of each term; your account has the exact date.`}
               </Text>
-            </Card>
+            </View>
           </View>
         ) : null}
 
         <View style={{ paddingHorizontal: space.xl, marginBottom: space.lg }}>
-          <Card tone="lavender">
+          <View style={{ paddingLeft: space.md, borderLeftWidth: 3, borderLeftColor: colors.lavenderInk }}>
             <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
               <Ionicons name="bulb-outline" size={20} color={colors.lavenderInk} style={{ marginTop: 1 }} />
               <Text style={[type.caption, { flex: 1, color: colors.text }]}>{topic.tip}</Text>
             </Row>
-          </Card>
+          </View>
         </View>
 
         <Group>

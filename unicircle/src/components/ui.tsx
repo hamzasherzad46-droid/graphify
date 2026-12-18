@@ -21,7 +21,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { colors, radius, shadow, space, type } from "@/lib/theme";
+import { colors, radius, serif, shadow, space, type } from "@/lib/theme";
 
 export type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -358,6 +358,20 @@ export function Logo({ size = 22 }: { size?: number }) {
   );
 }
 
+/**
+ * A screen title in the serif, finished with a full stop in electric blue: a small circle, the
+ * mark UniCircle signs every screen with.
+ */
+export function Title({ children, style }: { children: string; style?: StyleProp<TextStyle> }) {
+  const text = children.replace(/[.!?]$/, "");
+  return (
+    <Text style={[type.display, style]} accessibilityRole="header" accessibilityLabel={text}>
+      {text}
+      <Text style={{ color: colors.blue }}>.</Text>
+    </Text>
+  );
+}
+
 export function Screen({
   title,
   subtitle,
@@ -384,9 +398,7 @@ export function Screen({
           {subtitle ? (
             <Text style={[type.caption, { marginBottom: 4 }]}>{subtitle}</Text>
           ) : null}
-          <Text style={type.display} accessibilityRole="header">
-            {title}
-          </Text>
+          <Title>{title}</Title>
         </View>
         {right}
       </View>
@@ -822,7 +834,7 @@ export function Ring({
       ))}
       <Text
         style={{
-          fontSize: size * 0.24,
+          fontSize: Math.max(12, size * 0.26),
           fontWeight: "800",
           color: dark ? colors.white : colors.ink,
         }}
@@ -1269,7 +1281,7 @@ export function HeroEyebrow({
   style?: StyleProp<TextStyle>;
 }) {
   return (
-    <Text style={[{ color, fontWeight: "600", fontSize: 14, lineHeight: 20 }, style]} numberOfLines={1}>
+    <Text style={[{ color, fontWeight: "600", fontSize: 15, lineHeight: 21 }, style]} numberOfLines={1}>
       {children}
     </Text>
   );
@@ -1287,7 +1299,7 @@ export function HeroTitle({
   return (
     <Text
       style={[
-        { color: colors.white, fontSize: 24, lineHeight: 30, fontWeight: "700", letterSpacing: -0.5, marginTop: space.md },
+        { color: colors.white, fontFamily: serif, fontSize: 32, lineHeight: 36, fontWeight: "400", letterSpacing: -0.3, marginTop: space.md },
         style,
       ]}
       numberOfLines={lines}
@@ -1308,7 +1320,7 @@ export function HeroText({
 }) {
   return (
     <Text
-      style={[{ color: "rgba(255,255,255,0.72)", fontSize: 14, lineHeight: 20, marginTop: 6 }, style]}
+      style={[{ color: "rgba(255,255,255,0.76)", fontSize: 15, lineHeight: 21, marginTop: 6 }, style]}
       numberOfLines={lines}
     >
       {children}
@@ -1332,8 +1344,8 @@ export function DateTile({ date, color = colors.lavenderInk }: { date: string | 
         justifyContent: "center",
       }}
     >
-      <Text style={{ fontSize: 11, fontWeight: "800", letterSpacing: 0.6, color }}>{MONTHS_SHORT[d.getMonth()].toUpperCase()}</Text>
-      <Text style={{ fontSize: 19, fontWeight: "700", color: colors.ink, marginTop: -1 }}>{d.getDate()}</Text>
+      <Text style={{ fontSize: 12.5, fontWeight: "800", letterSpacing: 0.4, color }}>{MONTHS_SHORT[d.getMonth()].toUpperCase()}</Text>
+      <Text style={{ fontFamily: serif, fontSize: 24, lineHeight: 26, color: colors.ink }}>{d.getDate()}</Text>
     </View>
   );
 }

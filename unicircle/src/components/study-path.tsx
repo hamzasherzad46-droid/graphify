@@ -35,16 +35,16 @@ export function Stepper({ steps, onStep, dark, details = true }: { steps: Step[]
                 {st.done ? (
                   <Ionicons name="checkmark" size={17} color={dark ? colors.navy : colors.white} />
                 ) : (
-                  <Text style={{ color: num, fontWeight: '800', fontSize: 13 }}>{i + 1}</Text>
+                  <Text style={{ color: num, fontWeight: '800', fontSize: 14 }}>{i + 1}</Text>
                 )}
               </View>
               <View style={{ flex: 1, height: 2, backgroundColor: i === steps.length - 1 ? 'transparent' : line(st.done) }} />
             </View>
-            <Text style={{ color: label, fontSize: small ? 12 : 13, fontWeight: '700', marginTop: 8 }} numberOfLines={1}>
+            <Text style={{ color: label, fontSize: small ? 13 : 14, fontWeight: '700', marginTop: 8 }} numberOfLines={1}>
               {st.label}
             </Text>
             {details ? (
-              <Text style={{ color: sub, fontSize: 12, lineHeight: 16, marginTop: 1 }} numberOfLines={1}>
+              <Text style={{ color: sub, fontSize: 13, lineHeight: 17, marginTop: 1 }} numberOfLines={1}>
                 {st.detail}
               </Text>
             ) : null}
@@ -82,7 +82,7 @@ export function PathBars({ steps }: { steps: Step[] }) {
           <View key={st.key} style={{ width: 14, height: 5, borderRadius: radius.pill, backgroundColor: st.done ? colors.success : colors.border }} />
         ))}
       </View>
-      <Text style={{ fontSize: 13, fontWeight: '600', color: next ? colors.textMuted : colors.success }} numberOfLines={1}>
+      <Text style={{ fontSize: 14, fontWeight: '600', color: next ? colors.textMuted : colors.success }} numberOfLines={1}>
         {next ? `Next: ${next.key === 'cards' ? 'flashcards' : next.label.toLowerCase()}` : 'Study path done'}
       </Text>
     </View>

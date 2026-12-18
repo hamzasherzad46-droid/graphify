@@ -35,7 +35,7 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.bg },
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.textFaint,
-        tabBarLabelStyle: { fontSize: narrow ? 10.5 : 11.5, lineHeight: 15, fontWeight: '700', marginTop: 2, letterSpacing: narrow ? -0.1 : 0 },
+        tabBarLabelStyle: { fontSize: narrow ? 11.5 : 12.5, lineHeight: 16, fontWeight: '700', marginTop: 2, letterSpacing: narrow ? -0.1 : 0 },
         tabBarStyle: {
           position: 'absolute',
           left: narrow ? 8 : 12,

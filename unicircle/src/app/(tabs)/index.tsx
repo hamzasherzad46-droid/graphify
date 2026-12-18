@@ -8,7 +8,6 @@ import {
   Button,
   Card,
   Check,
-  DateTile,
   Group,
   HeroEyebrow,
   HeroText,
@@ -16,24 +15,23 @@ import {
   ListItem,
   LiveBar,
   PressableScale,
-  ProgressBar,
   Row,
   Screen,
   Section,
 } from '@/components/ui';
 import { dayHours, Timetable } from '@/components/timetable';
 import { actions, getState, moduleById, sessionsOn, useApp } from '@/store';
-import { dayName, deadlineLabel, deadlines, nextClass, priorities, reminderDue, reminderWhen, todaysReminders, type Priority } from '@/lib/today';
+import { dayName, nextClass, priorities, reminderDue, reminderWhen, todaysReminders, type Priority } from '@/lib/today';
 import { showToast } from '@/lib/toast';
 import { colors, space, type } from '@/lib/theme';
 import { useNow } from '@/lib/useNow';
-import { daysUntil, DAY_NAMES, fmtDate, greeting, minutesOf, weekday } from '@/lib/date';
+import { DAY_NAMES, fmtDate, greeting, minutesOf, weekday } from '@/lib/date';
 
 const TONE = () => ({ danger: colors.danger, warning: colors.warning, blue: colors.blue, lavender: colors.lavenderInk, muted: colors.textMuted });
 
 /**
- * Today: the student's command centre. The next class, then what to get done today, their own
- * reminders, what's due soon, and the shape of the day.
+ * Today: the student's command centre. The next class, then what to get done today (deadlines
+ * included), their own reminders, and the shape of the day. Deadlines in full live in Plan.
  */
 export default function Today() {
   const s = useApp();
@@ -43,11 +41,11 @@ export default function Today() {
   const today = sessionsOn(s, now);
   const left = today.filter((c) => minutesOf(c.end) > mins);
   const next = nextClass(s, now);
-  const dueSoon = deadlines(s, now, 7).filter((d) => d.kind === 'Due').length;
+  const date = `${DAY_NAMES[weekday(now)]} ${fmtDate(now).split(' ').slice(1).join(' ')}`;
 
   return (
     <Screen
-      subtitle={`${DAY_NAMES[weekday(now)]} ${fmtDate(now).split(' ').slice(1).join(' ')}`}
+      subtitle={s.studyStreak > 1 ? `${date} · ${s.studyStreak}-day study streak` : date}
       title={`${greeting(now)}${first ? `, ${first}` : ''}`}
       right={
         <PressableScale onPress={() => router.push('/profile')} accessibilityLabel="Profile">
@@ -57,17 +55,10 @@ export default function Today() {
     >
       <View style={{ paddingHorizontal: space.xl }}>
         <NextClassHero next={next} hasClasses={s.sessions.length > 0} />
-        {/* The day at a glance, in one quiet line. */}
-        <Row gap={space.lg} style={{ marginTop: space.lg, flexWrap: 'wrap', rowGap: 6 }}>
-          <Glance icon="time-outline" text={left.length ? `${left.length} ${left.length === 1 ? 'class' : 'classes'} left today` : 'No more classes today'} />
-          <Glance icon="flag-outline" text={dueSoon ? `${dueSoon} due this week` : 'Nothing due this week'} />
-          {s.studyStreak > 0 ? <Glance icon="flame-outline" text={`${s.studyStreak}-day streak`} /> : null}
-        </Row>
       </View>
 
       <Priorities />
       <Reminders />
-      <Deadlines />
 
       {today.length > 1 && (
         <Section title="Today’s classes" action="Full week" onAction={() => router.push('/plan')}>
@@ -84,15 +75,6 @@ export default function Today() {
         </Section>
       )}
     </Screen>
-  );
-}
-
-function Glance({ icon, text }: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }) {
-  return (
-    <Row gap={6}>
-      <Ionicons name={icon} size={15} color={colors.textMuted} />
-      <Text style={type.caption}>{text}</Text>
-    </Row>
   );
 }
 
@@ -174,7 +156,11 @@ function Priorities() {
   const s = useApp();
   const now = useNow();
   const list = priorities(s, now);
+  // The top three, so Today stays calm; the rest are one tap away.
+  const [all, setAll] = useState(false);
   if (!list.length) return null;
+  const shown = all ? list : list.slice(0, 3);
+  const more = list.length - shown.length;
   const done = list.filter((p) => p.done).length;
   const allDone = done === list.length;
   const tone = TONE();
@@ -190,11 +176,8 @@ function Priorities() {
 
   return (
     <Section title="Today’s priorities" right={<Text style={[type.caption, { fontWeight: '600', color: allDone ? colors.success : colors.textMuted }]}>{allDone ? 'All done' : `${done} of ${list.length} done`}</Text>}>
-      <View style={{ paddingHorizontal: space.xl, marginBottom: space.md }}>
-        <ProgressBar value={done / list.length} color={colors.success} track={colors.surfaceAlt} height={4} />
-      </View>
       <Group>
-        {list.map((p) => (
+        {shown.map((p) => (
           <ListItem
             key={p.key}
             eyebrow={p.eyebrow}
@@ -206,6 +189,11 @@ function Priorities() {
             onPress={p.open}
           />
         ))}
+        {more > 0 ? (
+          <Pressable onPress={() => setAll(true)} style={{ paddingVertical: 16, paddingHorizontal: space.lg }} accessibilityRole="button">
+            <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>Show {more} more</Text>
+          </Pressable>
+        ) : null}
       </Group>
     </Section>
   );
@@ -279,41 +267,3 @@ function Reminders() {
     </Section>
   );
 }
-
-/** Coursework and exams coming up, soonest first, with how far along each one is. */
-function Deadlines() {
-  const s = useApp();
-  const now = useNow();
-  const list = deadlines(s, now).slice(0, 4);
-  return (
-    <Section title="Deadlines" action="All" onAction={() => router.push({ pathname: '/plan', params: { tab: 'Coursework' } })}>
-      {list.length ? (
-        <Group>
-          {list.map((d) => {
-            const n = daysUntil(d.at, now);
-            const tone = d.kind === 'Exam' ? colors.lavenderInk : n <= 2 ? colors.danger : n <= 7 ? colors.warning : colors.success;
-            return (
-              <ListItem
-                key={d.id}
-                eyebrow={`${deadlineLabel(d, now)} · ${Math.round(d.progress * 100)}% ${d.kind === 'Exam' ? 'ready' : 'done'}`}
-                eyebrowColor={tone}
-                title={d.title}
-                subtitle={d.moduleName}
-                left={<DateTile date={d.at} color={tone} />}
-                onPress={() => router.push(d.go as never)}
-              />
-            );
-          })}
-        </Group>
-      ) : (
-        <Card style={{ marginHorizontal: space.xl }}>
-          <Row gap={space.md}>
-            <Ionicons name="checkmark-circle" size={22} color={colors.success} />
-            <Text style={[type.body, { flex: 1 }]}>Nothing due in the next three weeks.</Text>
-          </Row>
-        </Card>
-      )}
-    </Section>
-  );
-}
-

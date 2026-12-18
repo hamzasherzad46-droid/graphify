@@ -75,7 +75,7 @@ export default function AssignmentScreen() {
             <Tag label={a.kind} />
             <Tag label={a.submitted ? 'Submitted' : relativeDay(a.due)} color={a.submitted ? colors.success : tone.color} bg={a.submitted ? colors.successSoft : tone.bg} />
           </Row>
-          <Text style={[type.title, { marginTop: space.md, lineHeight: 31 }]}>{a.title}</Text>
+          <Text style={[type.title, { marginTop: space.md }]}>{a.title}</Text>
           {/* One fact per line, so nothing important hides in a long sentence. */}
           <View style={{ marginTop: space.lg, gap: 10 }}>
             {[

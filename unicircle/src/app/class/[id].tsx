@@ -62,7 +62,7 @@ export default function ClassDetail() {
               {m.name} · {c.kind}
             </Text>
           </Row>
-          <Text style={[type.title, { marginTop: space.sm, lineHeight: 31 }]}>{c.title}</Text>
+          <Text style={[type.title, { marginTop: space.sm }]}>{c.title}</Text>
 
           <View style={{ marginTop: space.xl, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
             {facts.map((f, i) => (

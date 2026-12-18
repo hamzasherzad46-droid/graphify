@@ -117,7 +117,7 @@ function DatePicker({ value, onChange, label = 'Date', range = 60 }: { value: Da
             >
               <Text style={{ fontSize: 13, fontWeight: '700', color: active ? colors.lavender : colors.textMuted }}>{DAY_SHORT[weekday(d)]}</Text>
               <Text style={{ fontSize: 19, fontWeight: '800', color: active ? colors.white : colors.ink, marginVertical: 1 }}>{d.getDate()}</Text>
-              <Text style={{ fontSize: 12, color: active ? colors.lavender : colors.textMuted }}>{d.toLocaleDateString('en-GB', { month: 'short' })}</Text>
+              <Text style={{ fontSize: 13, color: active ? colors.lavender : colors.textMuted }}>{d.toLocaleDateString('en-GB', { month: 'short' })}</Text>
             </PressableScale>
           );
         })}

@@ -179,13 +179,13 @@ export function Timetable({
             {cols.map((h) => (
               <View key={h} style={{ position: 'absolute', left: x(h * 60), top: 0, bottom: 0, width: HOUR, borderLeftWidth: h === h0 ? 0 : 1, borderLeftColor: colors.border }}>
                 {!(nowShown && Math.abs(x(nowMin) - x(h * 60) - 26) < 44) && (
-                  <Text style={{ position: 'absolute', left: 8, top: 8, fontSize: 12, fontWeight: '600', color: colors.textFaint, fontVariant: ['tabular-nums'] }}>{pad(h)}:00</Text>
+                  <Text style={{ position: 'absolute', left: 8, top: 7, fontSize: 13, fontWeight: '600', color: colors.textFaint, fontVariant: ['tabular-nums'] }}>{pad(h)}:00</Text>
                 )}
               </View>
             ))}
             {nowShown && (
-              <View style={{ position: 'absolute', left: Math.max(2, Math.min(width - 48, x(nowMin) - 23)), top: 6, width: 46, height: 20, borderRadius: 5, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+              <View style={{ position: 'absolute', left: Math.max(2, Math.min(width - 52, x(nowMin) - 25)), top: 5, width: 50, height: 22, borderRadius: 6, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
                   {pad(now.getHours())}:{pad(now.getMinutes())}
                 </Text>
               </View>
@@ -250,11 +250,11 @@ function Block({ c, left, width, top, height, past, live, added }: { c: ClassSes
       >
         {live && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 6, borderWidth: 1.5, borderColor: m.color }]} />}
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 6, borderWidth: 2, borderColor: colors.success, opacity: glow }]} />
-        <Text numberOfLines={lines} style={{ fontSize: 13, lineHeight: 16, fontWeight: '600', color: colors.ink }}>
+        <Text numberOfLines={lines} style={{ fontSize: 14, lineHeight: 17, fontWeight: '600', color: colors.ink }}>
           {c.title}
         </Text>
         {showRoom && (
-          <Text numberOfLines={1} style={{ fontSize: 12, lineHeight: 15, color: colors.textMuted, marginTop: 2 }}>
+          <Text numberOfLines={1} style={{ fontSize: 13, lineHeight: 16, color: colors.textMuted, marginTop: 2 }}>
             {c.room}
           </Text>
         )}

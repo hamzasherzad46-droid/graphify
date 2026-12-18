@@ -72,16 +72,12 @@ export const space = { xs: 4, sm: 10, md: 16, lg: 22, xl: 24, xxl: 52, xxxl: 64 
 const family = Platform.select({ ios: 'System', android: 'sans-serif', default: 'Inter, -apple-system, "SF Pro Display", "Segoe UI", Roboto, sans-serif' });
 
 /**
- * UniCircle's voice: an editorial serif (Instrument Serif) for screen titles, hero lines and big
- * numbers, with the system font for everything you read and tap. Loaded in the root layout; until
- * it arrives, or if it can't load, the system serif stands in.
+ * Everything is in the phone's own font. Titles and big numbers are heavy and tightly spaced, so
+ * they read as UniCircle's voice without a second typeface.
  */
-export const SERIF = 'InstrumentSerif_400Regular';
-export const serif = Platform.select({ web: `${SERIF}, Georgia, serif`, default: SERIF }) as string;
-
 export const type: Record<string, TextStyle> = {
-  display: { fontFamily: serif, fontSize: 40, lineHeight: 44, fontWeight: '400', letterSpacing: -0.4, color: colors.text },
-  title: { fontFamily: serif, fontSize: 32, lineHeight: 36, fontWeight: '400', letterSpacing: -0.3, color: colors.text },
+  display: { fontFamily: family, fontSize: 34, lineHeight: 39, fontWeight: '800', letterSpacing: -1.1, color: colors.text },
+  title: { fontFamily: family, fontSize: 26, lineHeight: 31, fontWeight: '800', letterSpacing: -0.7, color: colors.text },
   heading: { fontFamily: family, fontSize: 20, fontWeight: '700', letterSpacing: -0.3, color: colors.text },
   subheading: { fontFamily: family, fontSize: 17, fontWeight: '600', letterSpacing: -0.2, color: colors.text },
   body: { fontFamily: family, fontSize: 16, fontWeight: '400', lineHeight: 24, color: colors.text },

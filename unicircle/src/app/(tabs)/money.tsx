@@ -6,7 +6,7 @@ import { Button, Card, Chip, CountUp, Group, IconButton, IconTile, ListItem, Pre
 import { actions, useApp } from '@/store';
 import { useNow } from '@/lib/useNow';
 import { showToast } from '@/lib/toast';
-import { colors, radius, serif, space, type } from '@/lib/theme';
+import { colors, radius, space, type } from '@/lib/theme';
 import { relativeDay } from '@/lib/date';
 import { budget, budgetShort, catOf, gbp, gbpp, leftoverOffer, nextInstalment, paysMonthly, repeats, savedThisMonth, savedTotal, weekStats, type WeekStats } from '@/lib/money';
 import { generalTip, smartTip, type MoneyTip } from '@/lib/money-tips';
@@ -139,7 +139,7 @@ function Hero({ m, w }: { m: Money; w: WeekStats }) {
   }
 
   const alert = over || short;
-  // The number on the page itself, big and in the serif: Money's own look, not another panel.
+  // The number on the page itself, big and heavy: Money's own look, not another panel.
   return (
     <View style={{ paddingHorizontal: space.xl }}>
       <Row style={{ justifyContent: 'space-between' }}>
@@ -154,7 +154,7 @@ function Hero({ m, w }: { m: Money; w: WeekStats }) {
         <CountUp
           value={Math.floor(value)}
           format={gbp}
-          style={{ fontFamily: serif, fontSize: 84, lineHeight: 92, letterSpacing: -1, color: over ? colors.danger : colors.text, marginTop: space.xs }}
+          style={{ fontSize: 68, lineHeight: 78, fontWeight: '800', letterSpacing: -3, color: over ? colors.danger : colors.text, marginTop: space.xs, fontVariant: ['tabular-nums'] }}
         />
       )}
       <Text style={[type.caption, short ? { marginTop: space.sm, color: colors.text } : null]}>{line}</Text>

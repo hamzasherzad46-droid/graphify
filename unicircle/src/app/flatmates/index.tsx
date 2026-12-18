@@ -133,7 +133,7 @@ function ListingCard({ listing: l, match: m, saved }: { listing: FlatmateListing
             color={l.kind === 'room' ? colors.success : colors.lavenderInk}
             bg={l.kind === 'room' ? colors.successSoft : colors.lavenderSoft}
           />
-          <Text style={[type.title, { fontSize: 26, lineHeight: 30, marginTop: space.md }]}>
+          <Text style={[type.title, { fontSize: 22, lineHeight: 27, marginTop: space.md }]}>
             {priceLabel(l)}
             {l.kind === 'room' && <Text style={[type.caption, { fontSize: 14 }]}>{l.billsIncluded ? '  bills incl.' : '  + bills'}</Text>}
           </Text>

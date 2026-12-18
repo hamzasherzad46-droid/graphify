@@ -15,13 +15,14 @@ import {
   TextInput,
   TextInputProps,
   TextStyle,
+  useWindowDimensions,
   View,
   ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { colors, radius, serif, shadow, space, type } from "@/lib/theme";
+import { colors, radius, shadow, space, type } from "@/lib/theme";
 
 export type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -359,13 +360,15 @@ export function Logo({ size = 22 }: { size?: number }) {
 }
 
 /**
- * A screen title in the serif, finished with a full stop in electric blue: a small circle, the
+ * A screen title, finished with a full stop in electric blue: a small circle, the
  * mark UniCircle signs every screen with.
  */
 export function Title({ children, style }: { children: string; style?: StyleProp<TextStyle> }) {
   const text = children.replace(/[.!?]$/, "");
+  // A touch smaller on the narrowest phones, so a greeting stays on two lines.
+  const narrow = useWindowDimensions().width < 360;
   return (
-    <Text style={[type.display, style]} accessibilityRole="header" accessibilityLabel={text}>
+    <Text style={[type.display, narrow && { fontSize: 28, lineHeight: 33, letterSpacing: -0.8 }, style]} accessibilityRole="header" accessibilityLabel={text}>
       {text}
       <Text style={{ color: colors.blue }}>.</Text>
     </Text>
@@ -1299,7 +1302,7 @@ export function HeroTitle({
   return (
     <Text
       style={[
-        { color: colors.white, fontFamily: serif, fontSize: 32, lineHeight: 36, fontWeight: "400", letterSpacing: -0.3, marginTop: space.md },
+        { color: colors.white, fontSize: 26, lineHeight: 31, fontWeight: "800", letterSpacing: -0.7, marginTop: space.md },
         style,
       ]}
       numberOfLines={lines}
@@ -1345,7 +1348,7 @@ export function DateTile({ date, color = colors.lavenderInk }: { date: string | 
       }}
     >
       <Text style={{ fontSize: 12.5, fontWeight: "800", letterSpacing: 0.4, color }}>{MONTHS_SHORT[d.getMonth()].toUpperCase()}</Text>
-      <Text style={{ fontFamily: serif, fontSize: 24, lineHeight: 26, color: colors.ink }}>{d.getDate()}</Text>
+      <Text style={{ fontSize: 20, lineHeight: 23, fontWeight: "800", letterSpacing: -0.4, color: colors.ink }}>{d.getDate()}</Text>
     </View>
   );
 }

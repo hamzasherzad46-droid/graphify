@@ -11,7 +11,7 @@ import { splitSentences } from '@/ai/local';
 import { buildStudySet, journey, nextAction, type StepKey } from '@/lib/study';
 import { confirm } from '@/lib/confirm';
 import { showToast } from '@/lib/toast';
-import { colors, serif, space, type } from '@/lib/theme';
+import { colors, space, type } from '@/lib/theme';
 import { fmtDate, fmtLength } from '@/lib/date';
 
 export default function LectureScreen() {
@@ -209,7 +209,7 @@ export default function LectureScreen() {
                 {!allDone && next.kind !== 'summary' ? (
                   <Card tone="navy" style={{ marginTop: space.sm, padding: space.xl }}>
                     <Text style={{ color: colors.lavender, fontWeight: '600', fontSize: 15 }}>Next step</Text>
-                    <Text style={{ color: colors.white, fontFamily: serif, fontSize: 26, lineHeight: 30, marginTop: 6 }}>
+                    <Text style={{ color: colors.white, fontSize: 20, lineHeight: 25, fontWeight: '800', letterSpacing: -0.4, marginTop: 6 }}>
                       {next.kind === 'quiz' ? 'Check what stuck with a quick quiz' : next.kind === 'notes' ? 'Add a bit more detail to your notes' : 'Test yourself while it’s fresh'}
                     </Text>
                     <Button label={busy === 'build' ? 'Making flashcards & quiz…' : next.label} icon={next.icon as never} variant="accent" small loading={!!busy} onPress={go} style={{ alignSelf: 'flex-start', marginTop: space.lg }} />

@@ -13,7 +13,7 @@ import { AppState as RNAppState, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { actions, getState, personById, registerNet, saveNow, setState } from '@/store';
 import { showToast } from '@/lib/toast';
-import type { AppState, DirectMessage, FlatmateListing, Person, PlanInfo, Thread } from '@/data/types';
+import type { AppState, DirectMessage, FlatmateListing, GroupSummary, Person, PlanInfo, Thread } from '@/data/types';
 
 const BASE = process.env.EXPO_PUBLIC_UNICIRCLE_CHAT_URL?.replace(/\/$/, '');
 export const socialAvailable = !!BASE;
@@ -45,6 +45,31 @@ let activeThread: string | null = null;
 export function setActiveThread(id: string | null) {
   activeThread = id;
 }
+
+/** The group chat on screen right now: it counts as read. */
+let activeGroup: string | null = null;
+export function setActiveGroup(id: string | null) {
+  activeGroup = id;
+  if (id) wsSend({ type: 'gread', id });
+}
+export const getActiveGroup = () => activeGroup;
+/** The group on screen has nothing unread, whatever the server counted a moment before. */
+const withActive = (groups: GroupSummary[]) => groups.map((g) => (g.id === activeGroup ? { ...g, unread: 0 } : g));
+
+/** Other parts of the app (groups) listen for their own live events. */
+const eventHooks = new Set<(e: { type: string } & Record<string, any>) => void>();
+export function onSocialEvent(fn: (e: { type: string } & Record<string, any>) => void) {
+  eventHooks.add(fn);
+  return () => eventHooks.delete(fn);
+}
+/** Sends something small over the live connection, if it's up. */
+export function wsSend(msg: object): boolean {
+  if (!ws || !ready) return false;
+  ws.send(JSON.stringify(msg));
+  return true;
+}
+export { toPerson };
+export type { ServerPerson };
 
 // ---------------------------------------------------------------------------------------------
 // Server data -> app data
@@ -144,7 +169,7 @@ function placeMessage(s: AppState, m: ServerMessage): AppState {
   return { ...s, threads };
 }
 
-type Snapshot = Social & { me?: ServerMe; codesOn?: boolean; plan?: PlanInfo; threads: { with: string; messages: ServerMessage[]; unread: number }[]; flatmates: Flatmates };
+type Snapshot = Social & { me?: ServerMe; codesOn?: boolean; plan?: PlanInfo; groups?: GroupSummary[]; threads: { with: string; messages: ServerMessage[]; unread: number }[]; flatmates: Flatmates };
 
 function applySnapshot(d: Snapshot) {
   setState((s) => {
@@ -173,6 +198,7 @@ function applySnapshot(d: Snapshot) {
       account: { ...s.account, verified, codesOn: !!d.codesOn, admin: !!d.me?.admin, suspended: !!d.me?.suspended },
       blocked: d.blocked ?? s.blocked,
       plan: d.plan ?? s.plan,
+      groups: d.groups ? withActive(d.groups) : s.groups,
       profile: university === s.profile.university ? s.profile : { ...s.profile, university },
       people: mergePeople(s.people, [...d.people, ...d.flatmates.people]),
       friends: d.friends,
@@ -220,7 +246,7 @@ async function call<T = unknown>(path: string, method = 'GET', body?: unknown): 
 
 /** The server doesn't know this account any more: start a fresh one and reload everything. */
 function signedOut() {
-  setState((s) => ({ ...s, account: undefined, people: [], friends: [], friendRequests: [], sentRequests: [], blocked: [], threads: [], flatmates: [] }));
+  setState((s) => ({ ...s, account: undefined, people: [], friends: [], friendRequests: [], sentRequests: [], blocked: [], threads: [], groups: [], flatmates: [] }));
   ws?.close();
 }
 
@@ -346,7 +372,10 @@ function handle(e: { type: string } & Record<string, any>) {
     setState((s) => ({ ...s, people: mergePeople(s.people, d.people), flatmates: d.listings }));
   } else if (e.type === 'presence') {
     setState((s) => ({ ...s, people: s.people.map((p) => (p.id === e.id ? { ...p, online: !!e.online } : p)) }));
+  } else if (e.type === 'groups') {
+    setState((s) => ({ ...s, groups: withActive(e.groups as GroupSummary[]) }));
   }
+  eventHooks.forEach((fn) => fn(e));
 }
 
 /** Send everything that hasn't been confirmed yet, oldest first. */

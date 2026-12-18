@@ -9,6 +9,7 @@ import { applyTheme, colors, space, type } from '@/lib/theme';
 import { ToastHost } from '@/components/toast';
 import { reportError, startSocial } from '@/lib/social';
 import { startBackup } from '@/lib/sync';
+import { startGroups } from '@/lib/groups';
 import { Button } from '@/components/ui';
 import { ScreenEnter } from '@/components/screen-enter';
 
@@ -69,6 +70,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (ready && profile.onboarded) {
       startSocial();
+      startGroups();
       startBackup();
     }
   }, [ready, profile.onboarded]);
@@ -103,6 +105,8 @@ export default function RootLayout() {
             <Stack.Screen name="money/spend" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="plus" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="reminder" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="group/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="group/info" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           </Stack>
           <ToastHost />
         </View>

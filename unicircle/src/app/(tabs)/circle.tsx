@@ -4,24 +4,30 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar, Empty, FadeIn, Group, ListItem, PressableScale, Row, Screen, Segmented } from '@/components/ui';
 import { FriendsPanel } from '@/components/friends-panel';
+import { GroupsPanel } from '@/components/groups-panel';
 import { actions, personById, useApp, photoOf } from '@/store';
 import { ConnectionHint } from '@/components/connection';
 import { useNeedsVerify, VerifyUni } from '@/components/verify-uni';
 import { colors, radius, space, type } from '@/lib/theme';
 import { timeAgo } from '@/lib/date';
 
-type Tab = 'Messages' | 'Friends';
+type Tab = 'Messages' | 'Groups' | 'Friends';
 
-/** Circle: your messages, and your friends (with finding flatmates). Nothing else. */
+/** Circle: your messages, your groups (university, course, societies, study groups), and your friends. */
 export default function Circle() {
   const s = useApp();
   const params = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<Tab>(params.tab === 'Friends' ? 'Friends' : 'Messages');
+  const pick = (t?: string): Tab | null => (t === 'Friends' || t === 'Messages' || t === 'Groups' ? t : null);
+  const [tab, setTab] = useState<Tab>(pick(params.tab) ?? 'Messages');
   useEffect(() => {
-    if (params.tab === 'Friends' || params.tab === 'Messages') setTab(params.tab);
+    const t = pick(params.tab);
+    if (t) setTab(t);
   }, [params.tab]);
   const requests = s.friendRequests.length;
   const friendsLabel = requests ? `Friends · ${requests}` : 'Friends';
+  // Unread in groups you haven't muted.
+  const groupUnread = (s.groups || []).filter((g) => g.unread > 0 && !g.muted).length;
+  const groupsLabel = groupUnread ? `Groups · ${groupUnread}` : 'Groups';
   const needsVerify = useNeedsVerify();
 
   // Only students at your university: confirm it first.
@@ -37,13 +43,17 @@ export default function Circle() {
   return (
     <Screen title="Circle">
       <Segmented
-        options={['Messages', friendsLabel]}
-        value={tab === 'Messages' ? 'Messages' : friendsLabel}
-        onChange={(v) => setTab(v === 'Messages' ? 'Messages' : 'Friends')}
+        options={['Messages', groupsLabel, friendsLabel]}
+        value={tab === 'Messages' ? 'Messages' : tab === 'Groups' ? groupsLabel : friendsLabel}
+        onChange={(v) => setTab(v === 'Messages' ? 'Messages' : v === groupsLabel ? 'Groups' : 'Friends')}
         style={{ marginHorizontal: space.xl }}
       />
       {tab === 'Messages' ? (
         <Messages onFindFriends={() => setTab('Friends')} />
+      ) : tab === 'Groups' ? (
+        <FadeIn style={{ marginTop: space.xl }}>
+          <GroupsPanel />
+        </FadeIn>
       ) : (
         <FadeIn style={{ marginTop: space.xl }}>
           <FriendsPanel />

@@ -19,6 +19,7 @@ const SUITES = [
   { name: 'account', file: 'account.test.mjs', vars: ['DEV_CODES:1', ...OWNER] },
   { name: 'ai', file: 'ai.test.mjs', vars: ['DEV_CODES:1', ...OWNER, `DIAG_KEY:${DIAG}`], env: { DIAG } },
   { name: 'sync', file: 'sync.test.mjs', vars: ['DEV_CODES:1'] },
+  { name: 'groups', file: 'groups.test.mjs', vars: ['DEV_CODES:1', ...OWNER] },
   {
     name: 'billing',
     file: 'billing.test.mjs',

@@ -35,12 +35,13 @@ export default function Privacy() {
       </P>
 
       <H>What we keep on our server</H>
-      <P>Circle (friends, messages and flatmates) needs a server so people can reach each other. For that we keep:</P>
+      <P>Circle (friends, messages, groups and flatmates) needs a server so people can reach each other. For that we keep:</P>
       <Bullets
         items={[
           <><B>Your profile:</B> name, university, course and year. Other students at your university can see these.</>,
           <><B>Friends and requests,</B> and people you’ve blocked.</>,
           <><B>Messages:</B> the latest 1,000 in each conversation. Only you and the person you’re talking to can read them in the app.</>,
+          <><B>Groups you’re in</B> and the messages written there (the latest 1,000 in each group). Group messages can be read by the group’s members, all at your university. Who is in a society isn’t shown to anyone; a private study group’s members can see each other.</>,
           <><B>Your flatmate listing,</B> if you add one, shown to students at your university while it’s visible.</>,
           <><B>Your university email:</B> used once to send your 6-digit code. We don’t store the address itself, only a one-way fingerprint of it, so one email can only confirm one account.</>,
           <><B>Reports</B> you make or that are made about you, including recent messages from the person reported, so we can check them.</>,

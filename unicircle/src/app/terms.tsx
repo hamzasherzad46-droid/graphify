@@ -9,7 +9,7 @@ export default function Terms() {
       intro="UniCircle is a place for students to plan, study and meet people at their own university. By using it you agree to these rules and terms. There’s no tolerance for objectionable content or abusive users."
     >
       <H>Be a good member of your circle</H>
-      <P>Never post, send or put in your profile or flatmate listing:</P>
+      <P>Never post, send or put in your profile, a group or a flatmate listing:</P>
       <Bullets
         items={[
           'Bullying, harassment, threats or intimidation.',
@@ -24,9 +24,10 @@ export default function Terms() {
       <H>Keeping people safe</H>
       <Bullets
         items={[
-          <><B>Report:</B> on anyone’s profile or in a chat, tap Report. Reports are private and go to the UniCircle team.</>,
+          <><B>Report:</B> on anyone’s profile or in a chat, tap Report. In a group, press and hold a message, or report the group from its details. Reports are private and go to the UniCircle team.</>,
           <><B>Block:</B> blocking hides you from each other straight away. They can’t find you, add you or message you, and they aren’t told.</>,
-          <><B>Filtering:</B> names, courses and flatmate listings can’t include swearing, sexual words or slurs, and slurs are hidden in messages.</>,
+          <><B>Filtering:</B> names, courses, group names and flatmate listings can’t include swearing, sexual words or slurs, and slurs are hidden in messages.</>,
+          <><B>Groups:</B> groups are only for students at the same university. Whoever runs a society or study group can delete messages and remove people, and they’re responsible for keeping it to these rules. A society is made by students, not by the university.</>,
           <><B>What we do:</B> we aim to review reports within 24 hours. We can remove content and suspend accounts that break these rules, and if three different people report someone in a week, their account is paused until we’ve looked.</>,
         ]}
       />

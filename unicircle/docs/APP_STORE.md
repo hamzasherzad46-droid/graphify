@@ -16,15 +16,18 @@ Updated 17 December 2026.
 
 **1.2 People can post and chat (user-generated content).** Apple wants all five of these, and UniCircle has them:
 
-1. A filter for objectionable content. Names, courses and flatmate listings with swearing, sexual
-   words or slurs are refused in the app and on the server, and slurs are starred out of messages.
-2. A way to report people. Use the ••• menu in a chat or Report on a profile. Reports go to the
-   admin by email.
+1. A filter for objectionable content. Names, courses, group names and flatmate listings with
+   swearing, sexual words or slurs are refused in the app and on the server, and slurs are starred
+   out of messages (direct and group).
+2. A way to report people. Use the ••• menu in a chat or Report on a profile; in a group, press
+   and hold a message (or Report this group in its details). Reports go to the admin by email,
+   with what was said and where.
 3. A way to block people. Blocking hides both people from each other everywhere, and either person
    can unblock from Profile → Blocked people.
 4. Acting on reports quickly. The Community rules promise a review within 24 hours. Three different
    people reporting someone within a week pauses that person straight away. The admin can suspend
-   or lift a suspension from any profile.
+   or lift a suspension from any profile, and delete any group message or group. Whoever runs a
+   society or study group can delete messages in it and remove people.
 5. Published contact details: Profile → Contact us, and the Support URL.
 
 Everyone agrees to the Community rules and Privacy policy before they join.

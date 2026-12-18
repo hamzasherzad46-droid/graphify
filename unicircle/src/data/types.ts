@@ -377,6 +377,48 @@ export interface Account {
   suspended?: boolean;
 }
 
+/** uni: your university's community. course: your course and year. society: made by a student, open to your university. study: private, joined by code. */
+export type GroupKind = 'uni' | 'course' | 'society' | 'study';
+
+export interface GroupSummary {
+  id: ID;
+  kind: GroupKind;
+  name: string;
+  about: string;
+  university: string;
+  /** viewer: the admin looking in without being a member. */
+  role: 'owner' | 'member' | 'viewer';
+  muted: boolean;
+  unread: number;
+  last: { from: ID; name: string; text: string; at: string } | null;
+  owner: { id: ID; name: string } | null;
+  /** A study group's invite code, for its members. */
+  code?: string;
+  created: string;
+}
+
+/** A group you could join. No member counts, on purpose. */
+export interface GroupFind {
+  id: ID;
+  kind: GroupKind;
+  name: string;
+  about: string;
+  university: string;
+  owner: { id: ID; name: string } | null;
+}
+
+export interface GroupMessage {
+  id: ID;
+  /** Who wrote it: 'me' or their id. */
+  fromId: ID;
+  text: string;
+  at: string;
+  clientId?: string;
+  pending?: boolean;
+  failed?: boolean;
+  error?: string;
+}
+
 export interface AppState {
   profile: Profile;
   account?: Account;
@@ -399,6 +441,8 @@ export interface AppState {
   /** People you blocked. You and they can't find or message each other. */
   blocked?: ID[];
   threads: Thread[];
+  /** Your groups (university community, course group, societies, study groups), from the server. Their messages aren't kept on the phone. */
+  groups?: GroupSummary[];
   campus?: SavedCampus;
   flatmates: FlatmateListing[];
   myFlatmate?: MyFlatmateProfile;

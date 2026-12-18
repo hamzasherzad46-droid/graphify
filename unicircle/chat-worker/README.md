@@ -26,7 +26,7 @@ Then build the app with `EXPO_PUBLIC_UNICIRCLE_CHAT_URL=http://localhost:8790`.
 
 ```sh
 npm test            # every suite
-npm test account    # one suite: safety, admin, owner, verify, verify-off, account, ai, sync, billing, billing-off or billing-nokey
+npm test account    # one suite: safety, admin, owner, verify, verify-off, account, ai, sync, groups, billing, billing-off or billing-nokey
 ```
 
 Each suite starts its own local server (`wrangler dev`, ports 8791 to 8796) with a fresh, empty
@@ -124,6 +124,28 @@ use a stand-in Stripe (`test/stripe-mock.mjs`).
   turn into real charges by accident.
 - The Stripe account has Managed Payments on, which needs a tax code on the product (set to
   software as a service, personal use) and doesn't allow custom Checkout text.
+
+## Groups
+
+`src/groups.js`: chats for more than two people, always inside one university (tables `grp` and
+`grp_member`; messages share the `messages` table as conversation `g:<group id>`).
+
+- **University community** and **course group** (course and year, degree letters ignored): joined
+  automatically once the university email is confirmed; leaving is remembered, and they can be
+  joined again. A new course or university moves you.
+- **Society**: made by a student (3 a day, 10 groups run at most), found and joined by anyone at the
+  same university, names unique per university. **Private study group**: joined only with its
+  8-letter code (10 tries an hour), at most 30 people; whoever runs it can make a new code.
+- No member counts, followers or likes anywhere; lists are A–Z. Who is in a society isn't shown.
+- Safety: the word filter on names and descriptions, slurs starred out of messages, blocks hide
+  messages both ways, reports carry the message and the group, whoever runs a group (and the admin)
+  can delete messages and remove people (who can't come back), 20 messages a minute.
+- Routes: `GET/POST /api/groups`, `POST /api/groups/join` (code), and under `/api/groups/:id`:
+  `GET`, `PUT`, `DELETE`, `join`, `leave`, `read`, `mute`, `code`, `remove`, `report`,
+  `messages` (`POST`, and `DELETE messages/:mid`). Live events: `groups`, `group-message`,
+  `group-unsend`, `group-gone`, `group-members`.
+- Download my data lists your groups and your group messages; deleting an account deletes its
+  group messages and hands groups it ran to the longest member (or deletes them if empty).
 
 ## Backup and sync
 

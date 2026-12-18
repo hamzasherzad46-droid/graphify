@@ -16,7 +16,7 @@ import type { ReportReason } from '@/data/types';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
-const REASONS: { id: ReportReason; label: string }[] = [
+export const REASONS: { id: ReportReason; label: string }[] = [
   { id: 'harassment', label: 'Bullying or harassment' },
   { id: 'hate', label: 'Racism or hate' },
   { id: 'sexual', label: 'Sexual content' },

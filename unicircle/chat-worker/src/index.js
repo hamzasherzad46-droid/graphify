@@ -65,6 +65,7 @@ import { CORS, HttpError, clean, hash, newId, now } from './util.js';
 import { AI_SCHEMA, aiMethods } from './hub-ai.js';
 import { BILLING_SCHEMA, billingMethods } from './billing.js';
 import { SYNC_SCHEMA, syncMethods } from './sync.js';
+import { GROUPS_SCHEMA, groupMethods } from './groups.js';
 import { UNI_DOMAINS, universityOfEmail } from './universities.js';
 import { CODE_MINUTES, sendCode, sendMail } from './email.js';
 import { anyNotAllowed, notAllowed, withoutSlurs } from './moderation.js';
@@ -180,6 +181,7 @@ export class Hub extends DurableObject {
     this.sql.exec(AI_SCHEMA);
     this.sql.exec(BILLING_SCHEMA);
     this.sql.exec(SYNC_SCHEMA);
+    this.sql.exec(GROUPS_SCHEMA);
     // A secret of this server's own, so stored email fingerprints and codes can't be reversed.
     let pepper = this.sql.exec("SELECT value FROM meta WHERE key = 'pepper'").toArray()[0]?.value;
     if (!pepper) {
@@ -488,7 +490,7 @@ export class Hub extends DurableObject {
   }
 
   snapshot(u) {
-    return { type: 'snapshot', me: me(u, this.isAdmin(u)), codesOn: this.codesOn, ...this.socialFor(u), threads: this.threadsFor(u), flatmates: this.flatmatesFor(u), plan: this.planInfo(u) };
+    return { type: 'snapshot', me: me(u, this.isAdmin(u)), codesOn: this.codesOn, ...this.socialFor(u), threads: this.threadsFor(u), groups: this.groupsFor(u), flatmates: this.flatmatesFor(u), plan: this.planInfo(u) };
   }
 
   // -------------------------------------------------------------------------------------------
@@ -601,6 +603,8 @@ export class Hub extends DurableObject {
     if (moved) this.push(u.id, this.snapshot(u));
     this.pushSocial(...u.friends, ...u.incoming, ...u.outgoing, ...u.convWith);
     if (u.flatmate?.visible || moved) this.pushFlatmates();
+    // A new course or year means a different course group.
+    if (!moved) this.pushGroups(u.id);
     return { me: me(u, this.isAdmin(u)) };
   }
 
@@ -636,6 +640,7 @@ export class Hub extends DurableObject {
     this.sql.exec('DELETE FROM usage WHERE uid = ?', u.id);
     this.sql.exec('DELETE FROM billing WHERE uid = ?', u.id);
     this.syncDelete(u.id);
+    this.groupsDelete(u);
     this.adminIds = null;
     this.users.delete(u.id);
     this.byToken.delete(u.tokenHash);
@@ -734,6 +739,8 @@ export class Hub extends DurableObject {
     this.saveUser(u);
     this.saveUser(o);
     this.pushSocial(u.id, o.id);
+    // Group messages between them are hidden (or shown again) too.
+    this.pushGroups(u.id, o.id);
     if (u.flatmate?.visible || o.flatmate?.visible) this.pushFlatmates();
   }
 
@@ -746,26 +753,29 @@ export class Hub extends DurableObject {
   }
 
   /** Reports are kept and emailed to the app owner. Enough different reporters suspends at once. */
-  async report(u, body) {
+  /** `extra` comes from a group report: what they wrote there, and which group. */
+  async report(u, body, extra = null) {
     const o = this.user(String(body.id || ''));
     if (!o || o.id === u.id) throw new HttpError(404, 'No such student');
     if (u.suspended) throw new HttpError(403, 'Your account is suspended.');
     // Only someone who could meet them, or has dealt with them, can report them, so accounts made
     // up just to report someone get nowhere.
-    const knows = this.sameCircle(u, o) || u.convWith.has(o.id) || u.friends.has(o.id) || u.incoming.has(o.id) || u.outgoing.has(o.id) || this.isAdmin(u);
+    const knows = !!extra?.inGroup || this.sameCircle(u, o) || u.convWith.has(o.id) || u.friends.has(o.id) || u.incoming.has(o.id) || u.outgoing.has(o.id) || this.isAdmin(u);
     if (!knows) throw new HttpError(404, 'No such student');
     if (!this.allow(`rp:${u.id}`, 20, 86_400_000, true)) throw new HttpError(429, 'You’ve sent a lot of reports today. Try again tomorrow.');
     const reason = REASONS[body.reason] ? body.reason : 'other';
     const note = clean(body.note, 1000);
     // What they sent you lately, so the report can be checked.
-    const said = u.convWith.has(o.id)
+    const said = extra
+      ? extra.said
+      : u.convWith.has(o.id)
       ? this.conv(convId(u.id, o.id))
           .msgs.filter((m) => m.from === o.id)
           .slice(-10)
           .map((m) => ({ at: m.at, text: m.text }))
       : [];
     const listing = o.flatmate?.visible ? o.flatmate.bio || '' : '';
-    this.sql.exec('INSERT INTO reports (id, at, by, about, data) VALUES (?, ?, ?, ?, ?)', newId('r'), now(), u.id, o.id, JSON.stringify({ reason, note, said, listing }));
+    this.sql.exec('INSERT INTO reports (id, at, by, about, data) VALUES (?, ?, ?, ?, ?)', newId('r'), now(), u.id, o.id, JSON.stringify({ reason, note, said, listing, ...(extra ? { context: extra.context } : {}) }));
     if (body.block) this.setBlocked(u, o, true);
     const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
     // With email codes on, reporters count once per university email, so one person with several
@@ -781,7 +791,8 @@ export class Hub extends DurableObject {
       `Reported: ${o.name} · ${o.course || 'no course'} · ${o.university || 'no university'}${o.verified ? ' (verified)' : ''}`,
       `By: ${u.name} · ${u.university || 'no university'}`,
       note ? `Their note: ${note}` : '',
-      said.length ? `\nWhat ${o.name} sent them lately:\n${said.map((m) => `  ${m.at.slice(0, 16).replace('T', ' ')}  ${m.text}`).join('\n')}` : '',
+      extra ? `\n${extra.context}` : '',
+      said.length ? `\nWhat ${o.name} ${extra ? 'wrote there' : 'sent them'} lately:\n${said.map((m) => `  ${m.at.slice(0, 16).replace('T', ' ')}  ${m.text}`).join('\n')}` : '',
       listing ? `\nTheir flatmate listing: ${listing}` : '',
       '',
       auto
@@ -1136,6 +1147,7 @@ export class Hub extends DurableObject {
       aiUsage: this.sql.exec('SELECT month, kind, n FROM usage WHERE uid = ? ORDER BY month', u.id).toArray(),
       subscription: this.billingExport(u),
       studyBackup: this.syncExport(u),
+      ...this.groupsExport(u),
     };
   }
 
@@ -1261,6 +1273,27 @@ export class Hub extends DurableObject {
       if (path === '/api/admin/reports' && method === 'GET') return reply(200, this.adminReports(u));
       if (path === '/api/admin/errors' && method === 'GET') return reply(200, this.adminErrors(u));
       if (path === '/api/plan' && method === 'GET') return reply(200, this.planInfo(u));
+      if (path === '/api/groups' && method === 'GET') return reply(200, this.groupsView(u));
+      if (path === '/api/groups' && method === 'POST') return reply(200, this.createGroup(u, body));
+      if (path === '/api/groups/join' && method === 'POST') return reply(200, this.joinByCode(u, body));
+      const gr = /^\/api\/groups\/(g_[A-Za-z0-9_-]{6,20})(?:\/(join|leave|messages|read|mute|code|remove|report))?(?:\/(m_[A-Za-z0-9_-]{6,20}))?$/.exec(path);
+      if (gr) {
+        const [, gid, act, mid] = gr;
+        if (!act && method === 'GET') return reply(200, this.groupDetail(u, gid));
+        if (!act && method === 'PUT') return reply(200, this.editGroup(u, gid, body));
+        if (!act && method === 'DELETE') return reply(200, this.deleteGroup(u, gid));
+        if (act === 'messages' && mid && method === 'DELETE') return reply(200, this.deleteGroupMessage(u, gid, mid));
+        if (act === 'messages' && !mid && method === 'POST') return reply(200, this.sendToGroup(u, gid, body));
+        if (!mid && method === 'POST') {
+          if (act === 'join') return reply(200, this.joinGroup(u, gid));
+          if (act === 'leave') return reply(200, this.leaveGroup(u, gid));
+          if (act === 'read') return reply(200, this.markGroupRead(u, gid));
+          if (act === 'mute') return reply(200, this.setMuted(u, gid, !!body.muted));
+          if (act === 'code') return reply(200, this.newGroupCode(u, gid));
+          if (act === 'remove') return reply(200, this.removeFromGroup(u, gid, body));
+          if (act === 'report') return reply(200, await this.reportInGroup(u, gid, body));
+        }
+      }
       if (path === '/api/sync/push' && method === 'POST') return reply(200, this.syncPush(u, body));
       if (path === '/api/sync/pull' && method === 'POST') return reply(200, this.syncPull(u, body));
       if (path === '/api/billing/checkout' && method === 'POST') return reply(200, await this.checkout(u, body));
@@ -1312,6 +1345,7 @@ export class Hub extends DurableObject {
     if (!u) return ws.close(4001, 'deleted');
     if (msg.type === 'send') ws.send(JSON.stringify(this.send(u, msg)));
     else if (msg.type === 'read') this.markRead(u, String(msg.with || ''));
+    else if (msg.type === 'gread') this.markGroupRead(u, String(msg.id || ''));
   }
 
   async webSocketClose(ws) {
@@ -1326,4 +1360,4 @@ export class Hub extends DurableObject {
   }
 }
 
-Object.assign(Hub.prototype, aiMethods, billingMethods, syncMethods);
+Object.assign(Hub.prototype, aiMethods, billingMethods, syncMethods, groupMethods);

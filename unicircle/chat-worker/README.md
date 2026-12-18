@@ -26,7 +26,7 @@ Then build the app with `EXPO_PUBLIC_UNICIRCLE_CHAT_URL=http://localhost:8790`.
 
 ```sh
 npm test            # every suite
-npm test account    # one suite: safety, admin, owner, verify, verify-off, account, ai, sync, groups, billing, billing-off or billing-nokey
+npm test account    # one suite: safety, admin, owner, verify, verify-off, account, ai, sync, groups, retention, billing, billing-off or billing-nokey
 ```
 
 Each suite starts its own local server (`wrangler dev`, ports 8791 to 8796) with a fresh, empty
@@ -146,6 +146,16 @@ use a stand-in Stripe (`test/stripe-mock.mjs`).
   `group-unsend`, `group-gone`, `group-members`.
 - Download my data lists your groups and your group messages; deleting an account deletes its
   group messages and hands groups it ran to the longest member (or deletes them if empty).
+
+## Clean-up (how long data is kept)
+
+`src/retention.js` runs at most every 6 hours while the server is in use, so data is kept no longer
+than the privacy policy says: accounts not opened for 2 years are deleted (not ones paying for Plus,
+the admin or App Review's demo accounts), reports after a year, crash reports after 90 days, AI
+usage counts after 13 months, suspension records after 2 years, and IP address limits once they
+expire. "Last opened" is written at most every 12 hours. The periods can be shortened for tests
+(`INACTIVE_DAYS`, `REPORT_DAYS`, `ERROR_DAYS`, `BAN_DAYS`, `PURGE_EVERY_MS`); the `retention` suite
+does that.
 
 ## Backup and sync
 

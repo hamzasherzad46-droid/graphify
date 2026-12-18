@@ -20,6 +20,8 @@ const SUITES = [
   { name: 'ai', file: 'ai.test.mjs', vars: ['DEV_CODES:1', ...OWNER, `DIAG_KEY:${DIAG}`], env: { DIAG } },
   { name: 'sync', file: 'sync.test.mjs', vars: ['DEV_CODES:1'] },
   { name: 'groups', file: 'groups.test.mjs', vars: ['DEV_CODES:1', ...OWNER] },
+  // Two years, a year and 90 days become a few seconds.
+  { name: 'retention', file: 'retention.test.mjs', vars: ['DEV_CODES:1', ...OWNER, 'INACTIVE_DAYS:0.00005', 'REPORT_DAYS:0.00005', 'ERROR_DAYS:0.00005', 'PURGE_EVERY_MS:500'] },
   {
     name: 'billing',
     file: 'billing.test.mjs',

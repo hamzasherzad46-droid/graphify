@@ -1,7 +1,7 @@
 # UniCircle on the App Store
 
 What Apple checks, what UniCircle does about it, and what to type into App Store Connect.
-Updated 17 December 2026.
+Updated 18 December 2026.
 
 ## Links to give Apple
 
@@ -34,10 +34,23 @@ Everyone agrees to the Community rules and Privacy policy before they join.
 
 **5.1.1 Privacy.**
 
-- The privacy policy is inside the app (Profile → Privacy policy) and at the URL above.
-- Accounts can be deleted inside the app: Profile → Delete account.
-- Every permission message explains what it's for. The camera, photos, microphone and location are
-  each asked for only when they're first needed.
+- The privacy policy is inside the app (Profile → Privacy policy), linked on the last sign-up
+  screen, and at the URL above. It covers what Apple asks for: what is collected and how, every use,
+  who it's shared with (and that they protect it), how long it's kept, and how to withdraw consent,
+  get a copy and delete it. It's also written to UK GDPR (who the controller is, legal reasons,
+  transfers outside the UK, rights, the ICO).
+- Every promise in it is enforced in code: accounts not opened for 2 years, reports after a year,
+  crash reports after 90 days, AI usage counts after 13 months and suspension records after 2 years
+  are deleted automatically (`chat-worker/src/retention.js`, tested by the `retention` suite).
+- Data minimisation (5.1.1(iii)): no phone number, contacts, date of birth or passwords; the
+  university email isn't stored, only a keyed fingerprint; location, recordings, photos and Money
+  stay on the phone. Only friends see when someone is online.
+- Accounts can be deleted inside the app (5.1.1(v)): Profile → Delete account. It deletes
+  everything on the server at once and cancels Plus first.
+- Download my data gives a full copy straight away.
+- Every permission message explains what it's for. Photos, microphone and location are each asked
+  for only when they're first needed; the camera isn't used.
+- Sign-up says people must be 16 or over and agree to the Community rules and Privacy policy.
 
 **5.1.2(i) AI.** UniCircle AI sends a student's notes or recording to the UniCircle server, where
 Cloudflare Workers AI processes it. The app asks first ("Use UniCircle AI?", with "Not now"), the
@@ -104,21 +117,28 @@ for them:
 ## Privacy label (App Store Connect → App Privacy)
 
 - **Do you or your partners collect data?** Yes.
-- **Tracking:** No.
+- **Do you or your partners use data for tracking?** No. (So the app never shows Apple's tracking
+  prompt, and none is needed.)
 
-Answer "Yes, linked to the person" and "App Functionality" only, with no tracking, for each of these:
+For each data type below, answer: **collected**, **linked to the user's identity**, **not used for
+tracking**, purpose **App Functionality** only. This matches `ios.privacyManifests` in `app.json`.
 
-| Data type | Why |
+| Data type | What it is in UniCircle |
 | --- | --- |
-| Contact Info → Name | Shown to other students |
-| Contact Info → Email Address | University email, used to check the university (only a fingerprint of it is kept) |
+| Contact Info → Name | Shown to other students at the same university |
+| Contact Info → Email Address | University email, used once to check the university (only a fingerprint is kept) |
 | Identifiers → User ID | The account |
-| User Content → Emails or Text Messages | Chats between students |
-| User Content → Other User Content | Profile, course and flatmate listing |
+| User Content → Emails or Text Messages | Messages between friends and in groups |
+| User Content → Audio Data | A recording sent for transcription, only when the student asks (not kept) |
+| User Content → Other User Content | Profile, flatmate listing, notes sent to UniCircle AI, the study backup |
 | User Content → Customer Support | Contact us messages |
+| Purchases → Purchase History | A Plus subscription (status, price, renewal date) |
+| Usage Data → Product Interaction | How many times each AI tool was used this month (for the allowance) |
+| Diagnostics → Crash Data | Crash reports (the error and the screen, never what was typed) |
 
-Not collected: location (it stays on the phone), audio (recordings stay on the phone), photos,
-health, financial info, browsing history, diagnostics and contacts.
+Not collected: location (it stays on the phone), photos, contacts, health, financial info (Money
+stays on the phone; cards are handled by Stripe), browsing or search history, sensitive info and
+device IDs.
 
 ## Age rating
 
@@ -130,6 +150,17 @@ Answer the questionnaire honestly. The answers that matter:
 
 The Community rules say people must be 16 or older. If Apple's suggested rating is lower than 16+,
 choose 16+ anyway.
+
+## UK law (not Apple, but needed)
+
+- **ICO data protection fee.** Anyone in the UK who decides how personal data is used must pay the
+  Information Commissioner's Office a yearly fee (£52 for most small organisations, at ico.org.uk →
+  "Pay the data protection fee"), unless exempt. The ICO has a short self-check on the same page.
+- **Who runs UniCircle.** The privacy policy says it's run by "an independent developer in the
+  United Kingdom". UK GDPR asks for the controller's identity, so add your name or business name
+  there before launch (`src/app/privacy.tsx`, "Who we are").
+- **Emails to the team.** Reports and Contact us messages arrive by email. The policy promises
+  they're deleted within a year of being dealt with, so clear them from that inbox.
 
 ## Before you can submit
 

@@ -235,7 +235,7 @@ export default function Onboarding() {
         />
         {step === 4 ? (
           <Text style={[type.caption, { textAlign: 'center', marginTop: space.md, fontSize: 13, lineHeight: 19 }]}>
-            By continuing you agree to the{' '}
+            By continuing you confirm you’re 16 or over and agree to the{' '}
             <Text style={{ color: colors.blue, fontWeight: '600' }} onPress={() => router.push('/terms')} accessibilityRole="link">
               Community rules
             </Text>{' '}

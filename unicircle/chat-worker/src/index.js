@@ -66,6 +66,7 @@ import { AI_SCHEMA, aiMethods } from './hub-ai.js';
 import { BILLING_SCHEMA, billingMethods } from './billing.js';
 import { SYNC_SCHEMA, syncMethods } from './sync.js';
 import { GROUPS_SCHEMA, groupMethods } from './groups.js';
+import { retentionMethods } from './retention.js';
 import { UNI_DOMAINS, universityOfEmail } from './universities.js';
 import { CODE_MINUTES, sendCode, sendMail } from './email.js';
 import { anyNotAllowed, notAllowed, withoutSlurs } from './moderation.js';
@@ -356,6 +357,7 @@ export class Hub extends DurableObject {
     this.sweep(true);
     const t = Date.now();
     this.sql.exec('DELETE FROM limits WHERE until < ?', t);
+    this.purgeOld();
     for (const [k, v] of this.buckets) if (!v.some((x) => t - x < 3_600_000)) this.buckets.delete(k);
     if (this.ctx.getWebSockets().length) await this.ctx.storage.setAlarm(t + SWEEP_EVERY);
   }
@@ -374,7 +376,8 @@ export class Hub extends DurableObject {
       color: u.color,
       verified: !!u.verified,
       friendIds: viewer ? [...u.friends].filter((f) => viewer.friends.has(f)) : [],
-      online: this.online(u.id),
+      // Only friends see when someone is online.
+      online: !!viewer && viewer.friends.has(u.id) && this.online(u.id),
       ...(viewer && this.isAdmin(viewer) ? { suspended: !!u.suspended } : {}),
     };
   }
@@ -637,6 +640,7 @@ export class Hub extends DurableObject {
     for (const d of this.sql.exec('SELECT h FROM devices WHERE uid = ?', u.id).toArray()) this.byToken.delete(d.h);
     this.sql.exec('DELETE FROM devices WHERE uid = ?', u.id);
     this.sql.exec('DELETE FROM reports WHERE by = ? OR about = ?', u.id, u.id);
+    this.sql.exec("DELETE FROM errors WHERE json_extract(data, '$.account') = ?", u.id);
     this.sql.exec('DELETE FROM usage WHERE uid = ?', u.id);
     this.sql.exec('DELETE FROM billing WHERE uid = ?', u.id);
     this.syncDelete(u.id);
@@ -1134,7 +1138,7 @@ export class Hub extends DurableObject {
     return {
       exported: now(),
       note: 'Your university email is not stored, only a keyed fingerprint of it, so it is not included.',
-      account: { id: u.id, name: u.name, university: u.university, course: u.course, year: u.year, created: u.createdAt || null, verified: u.verified || null, suspended: u.suspended || null },
+      account: { id: u.id, name: u.name, university: u.university, course: u.course, year: u.year, created: u.createdAt || null, lastOpened: u.seenAt || null, verified: u.verified || null, suspended: u.suspended || null },
       friends: names(u.friends),
       friendRequestsReceived: names(u.incoming),
       friendRequestsSent: names(u.outgoing),
@@ -1233,7 +1237,11 @@ export class Hub extends DurableObject {
         }
         if (!body || typeof body !== 'object') throw new HttpError(400, 'Invalid JSON');
       }
+      // Opening the app counts as using the account, before old data is cleared out.
+      const opener = bearer && this.userByToken(bearer[1]);
+      if (opener) this.touch(opener);
       this.sweep();
+      this.purgeOld();
       if (path === '/api/register' && method === 'POST') {
         const ip = request.headers.get('CF-Connecting-IP') || '';
         if (!this.allow(`reg:${ip}`, 20, 3_600_000, true)) throw new HttpError(429, 'Too many new accounts from here. Try again later.');
@@ -1334,6 +1342,7 @@ export class Hub extends DurableObject {
       const first = !this.online(u.id);
       ws.serializeAttachment({ uid: u.id, at: Date.now() });
       this.addSocket(u.id, ws);
+      this.touch(u);
       ws.send(JSON.stringify(this.snapshot(u)));
       if (first) this.pushPresence(u, true);
       this.sweep();
@@ -1360,4 +1369,4 @@ export class Hub extends DurableObject {
   }
 }
 
-Object.assign(Hub.prototype, aiMethods, billingMethods, syncMethods, groupMethods);
+Object.assign(Hub.prototype, aiMethods, billingMethods, syncMethods, groupMethods, retentionMethods);

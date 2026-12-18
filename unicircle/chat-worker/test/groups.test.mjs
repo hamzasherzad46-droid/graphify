@@ -53,6 +53,7 @@ try {
   ok(byKind((await groups(B.token)).groups, 'uni').unread === 1, 'unread count for others');
   const detail = (await api(B.token, `/api/groups/${uniA.id}`)).json;
   ok(detail.messages.length === 1 && detail.people.some((p) => p.id === A.id) && !detail.members, 'opening shows messages and who wrote them, not who is in it');
+  ok(detail.people.find((p) => p.id === A.id)?.online === false, 'someone who isn’t your friend: you can’t see when they’re online');
   ok(byKind((await groups(B.token)).groups, 'uni').unread === 0, 'opening marks it read');
   ok((await say(A.token, uniA.id, '   ')).status === 400, 'empty message refused');
 

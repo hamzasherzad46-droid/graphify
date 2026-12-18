@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chip, FadeIn, PressableScale, Pulse, Row, SheetHeader } from '@/components/ui';
 import { actions, moduleById, useApp } from '@/store';
-import { ai, aiMode, AI_WORDS } from '@/ai';
+import { ai, aiReady, AI_WORDS } from '@/ai';
 import { colors, radius, space, type } from '@/lib/theme';
 
 const STARTERS = ['Summarise my latest lecture', 'Explain the phonological loop simply', 'What’s the difference between Type I and Type II errors?', 'Quiz me'];
@@ -66,7 +66,7 @@ export default function Ask() {
     }
     try {
       const res = await ai.ask(query, history, material, { course: s.profile.course, level: s.profile.level });
-      actions.addAssistantMessage('assistant', res.text, res.sources);
+      actions.addAssistantMessage('assistant', res.text, res.sources, res.quotes);
     } catch {
       actions.addAssistantMessage('assistant', 'Something went wrong. Please try again.');
     } finally {
@@ -169,6 +169,16 @@ export default function Ask() {
                   ))}
                 </Row>
               ) : null}
+              {m.quotes?.length ? (
+                <View style={{ marginTop: space.sm, gap: 6 }}>
+                  {m.quotes.slice(0, 3).map((qt, i) => (
+                    <View key={i} style={{ borderLeftWidth: 3, borderLeftColor: colors.lavender, paddingLeft: space.sm }}>
+                      <Text style={[type.caption, { color: colors.text, fontStyle: 'italic' }]}>“{qt.quote.length > 220 ? qt.quote.slice(0, 217).trimEnd() + '…' : qt.quote}”</Text>
+                      <Text style={[type.caption, { fontSize: 12, color: colors.lavenderInk, marginTop: 2 }]}>{qt.title}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
             </View>
           </FadeIn>
         ))}
@@ -224,7 +234,7 @@ export default function Ask() {
           </PressableScale>
         </Row>
         <Text style={[type.caption, { fontSize: 13, textAlign: 'center', marginTop: 6 }]}>
-          {aiMode === 'cloud' ? 'AI can make mistakes. Check important details with your lecturer.' : 'On-device mode: answers quote your lecture notes directly.'}
+          {aiReady() ? 'UniCircle AI can make mistakes. Check important details with your lecturer.' : 'Answers quote your lecture notes directly. This isn’t AI.'}
         </Text>
       </View>
     </KeyboardAvoidingView>

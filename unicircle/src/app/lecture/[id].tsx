@@ -6,13 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Empty, FadeIn, IconButton, Row, Segmented, SheetHeader, Tag } from '@/components/ui';
 import { Stepper } from '@/components/study-path';
 import { actions, moduleById, useApp } from '@/store';
-import { ai, AI_WORDS } from '@/ai';
+import { ai, aiReady, AI_WORDS } from '@/ai';
 import { splitSentences } from '@/ai/local';
 import { buildStudySet, journey, nextAction, type StepKey } from '@/lib/study';
 import { confirm } from '@/lib/confirm';
 import { showToast } from '@/lib/toast';
 import { colors, space, type } from '@/lib/theme';
-import { fmtDate, fmtLength } from '@/lib/date';
+import { fmtDate, fmtDuration, fmtLength } from '@/lib/date';
+import type { TranscriptSegment } from '@/data/types';
 
 export default function LectureScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
@@ -20,7 +21,7 @@ export default function LectureScreen() {
   const insets = useSafeAreaInsets();
   const lecture = s.lectures.find((l) => l.id === id);
   const [tab, setTab] = useState<'Summary' | 'Transcript'>('Summary');
-  const [busy, setBusy] = useState<null | 'summary' | 'build'>(null);
+  const [busy, setBusy] = useState<null | 'summary' | 'build' | 'transcribe'>(null);
 
   if (!lecture) {
     return (
@@ -50,10 +51,27 @@ export default function LectureScreen() {
     if (open === 'quiz' && ids.quizId) router.push({ pathname: '/quiz/[id]', params: { id: ids.quizId, from: 'lecture' } });
     else if (ids.deckId) router.push({ pathname: '/deck/[id]', params: { id: ids.deckId, from: 'lecture' } });
   };
+  /** A recording saved without a transcript (offline, or the allowance ran out) can be transcribed later. */
+  const canTranscribe = !!lecture.audioUri && !lecture.transcript.trim() && aiReady();
+  const transcribe = async () => {
+    if (!lecture.audioUri || busy) return;
+    setBusy('transcribe');
+    const t = await ai.transcribe(lecture.audioUri, Math.max(1, lecture.durationSec));
+    if (!t?.text) {
+      setBusy(null);
+      return showToast({ title: 'Couldn’t transcribe the recording', body: 'Check your connection and try again. If you recorded this in a browser, the recording may not be on this device any more.', icon: 'cloud-offline-outline' });
+    }
+    actions.updateLecture(lecture.id, (l) => ({ ...l, transcript: t.text, segments: t.segments }));
+    setBusy('summary');
+    const summary = await ai.summarise(t.text, lecture.title);
+    actions.updateLecture(lecture.id, (l) => ({ ...l, summary }));
+    setBusy(null);
+    setTab('Summary');
+  };
   const editNotes = () => router.push({ pathname: '/add', params: { type: 'lecture', lectureId: lecture.id } });
 
   const go = () => {
-    if (next.kind === 'notes') return editNotes();
+    if (next.kind === 'notes') return canTranscribe ? transcribe() : editNotes();
     if (next.kind === 'summary') return summarise();
     if (next.kind === 'build') return build();
     if ((next.kind === 'cards' || next.kind === 'review') && j.deck) return router.push({ pathname: '/deck/[id]', params: { id: j.deck.id, from: 'lecture' } });
@@ -110,8 +128,8 @@ export default function LectureScreen() {
               </Row>
             ) : null}
             <Button
-              label={busy === 'build' ? 'Making flashcards & quiz…' : busy === 'summary' ? 'Summarising…' : next.label}
-              icon={next.icon as never}
+              label={busy === 'build' ? 'Making flashcards & quiz…' : busy === 'summary' ? 'Summarising…' : busy === 'transcribe' ? 'Transcribing…' : canTranscribe && next.kind === 'notes' ? 'Transcribe recording' : next.label}
+              icon={(canTranscribe && next.kind === 'notes' ? 'mic-outline' : next.icon) as never}
               variant={allDone ? 'ghost' : 'primary'}
               loading={!!busy}
               onPress={go}
@@ -140,7 +158,12 @@ export default function LectureScreen() {
                   <Text style={[type.caption, { marginTop: 4 }]}>Tap Summarise lecture above for an overview, key points and key terms. It takes a few seconds.</Text>
                 </Card>
               ) : (
-                <Empty flush icon="document-text-outline" title="No transcript" body="Add a transcript or notes in the Transcript tab to unlock summaries and study tools." />
+                <Empty
+                  flush
+                  icon="document-text-outline"
+                  title="No transcript"
+                  body={canTranscribe ? 'Tap Transcribe recording above and UniCircle AI will write it out, with timestamps.' : 'Add a transcript or notes in the Transcript tab to unlock summaries and study tools.'}
+                />
               )
             ) : (
               <>
@@ -152,6 +175,13 @@ export default function LectureScreen() {
                     </Pressable>
                   </Row>
                   <Text style={[type.body, { marginTop: space.sm }]}>{sum.overview}</Text>
+                  {sum.topics?.length ? (
+                    <Row gap={6} style={{ flexWrap: 'wrap', marginTop: space.md }}>
+                      {sum.topics.map((t) => (
+                        <Tag key={t} label={t} />
+                      ))}
+                    </Row>
+                  ) : null}
                 </Card>
 
                 {sum.important.length > 0 && (
@@ -222,24 +252,19 @@ export default function LectureScreen() {
           <FadeIn key="tr" style={{ paddingHorizontal: space.xl, marginTop: space.lg }}>
             <Text style={[type.caption, { marginBottom: space.md }]}>Tap a sentence to highlight it. Highlights are added to your flashcards and quizzes.</Text>
             <Card>
-              {lecture.transcript.trim() ? (
-                <Text style={type.body}>
-                  {splitSentences(lecture.transcript).map((sentence, i) => {
-                    const on = lecture.highlights.includes(sentence);
-                    const imp = sum?.important.includes(sentence);
-                    return (
-                      <Text
-                        key={i}
-                        onPress={() => actions.toggleHighlight(lecture.id, sentence)}
-                        style={{ backgroundColor: on ? colors.lavender : imp ? colors.warningSoft : 'transparent', borderRadius: 4 }}
-                      >
-                        {sentence}{' '}
-                      </Text>
-                    );
-                  })}
-                </Text>
+              {lecture.transcript.trim() && lecture.segments?.length ? (
+                <View style={{ gap: space.lg }}>
+                  {timeBlocks(lecture.segments).map((b) => (
+                    <View key={b.start}>
+                      <Text style={[type.caption, { fontSize: 13, fontWeight: '700', color: colors.lavenderInk, fontVariant: ['tabular-nums'], marginBottom: 4 }]}>{fmtDuration(b.start)}</Text>
+                      <Sentences text={b.text} highlights={lecture.highlights} important={sum?.important} onToggle={(x) => actions.toggleHighlight(lecture.id, x)} />
+                    </View>
+                  ))}
+                </View>
+              ) : lecture.transcript.trim() ? (
+                <Sentences text={lecture.transcript} highlights={lecture.highlights} important={sum?.important} onToggle={(x) => actions.toggleHighlight(lecture.id, x)} />
               ) : (
-                <Text style={type.caption}>No transcript yet.</Text>
+                <Text style={type.caption}>{canTranscribe ? 'Your recording is saved. Tap Transcribe recording at the top to get the transcript.' : 'No transcript yet.'}</Text>
               )}
             </Card>
             <Button
@@ -255,4 +280,32 @@ export default function LectureScreen() {
       </ScrollView>
     </View>
   );
+}
+
+/** The transcript as tappable sentences: tap one to highlight it. */
+function Sentences({ text, highlights, important, onToggle }: { text: string; highlights: string[]; important?: string[]; onToggle: (sentence: string) => void }) {
+  return (
+    <Text style={type.body}>
+      {splitSentences(text).map((sentence, i) => {
+        const on = highlights.includes(sentence);
+        const imp = important?.includes(sentence);
+        return (
+          <Text key={i} onPress={() => onToggle(sentence)} style={{ backgroundColor: on ? colors.lavender : imp ? colors.warningSoft : 'transparent', borderRadius: 4 }}>
+            {sentence}{' '}
+          </Text>
+        );
+      })}
+    </Text>
+  );
+}
+
+/** Groups timestamped pieces into paragraphs of about a minute, each starting at its time. */
+function timeBlocks(segments: TranscriptSegment[]) {
+  const out: { start: number; text: string }[] = [];
+  for (const seg of segments) {
+    const last = out[out.length - 1];
+    if (last && seg.start - last.start < 60) last.text += ' ' + seg.text.trim();
+    else out.push({ start: Math.floor(seg.start), text: seg.text.trim() });
+  }
+  return out;
 }

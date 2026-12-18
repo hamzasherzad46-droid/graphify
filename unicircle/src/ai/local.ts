@@ -4,8 +4,8 @@
  * Runs entirely on the phone with no network, so every AI feature in UniCircle works offline
  * and before a backend is configured. It is extractive (it selects and restructures the
  * student's own material rather than inventing content), which also keeps it honest.
- * When EXPO_PUBLIC_UNICIRCLE_API_URL is set, `src/ai/index.ts` prefers the Claude-backed
- * server and falls back to this engine on any error.
+ * When UniCircle AI is available on the server, `src/ai/index.ts` uses it and falls back to
+ * this engine when it can't (offline, email not confirmed, or the month's allowance used).
  */
 import type { Assignment, Exam, Flashcard, LectureSummary, QuizQuestion, RevisionTask } from '@/data/types';
 import { addDays, daysUntil, startOfDay } from '@/lib/date';

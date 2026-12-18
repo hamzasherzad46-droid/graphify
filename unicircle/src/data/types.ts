@@ -79,7 +79,15 @@ export interface LectureSummary {
   keyPoints: string[];
   important: string[];
   terms: { term: string; definition: string }[];
+  /** Key topics (AI summaries only). */
+  topics?: string[];
   generatedBy: 'cloud' | 'device';
+}
+/** A stretch of a transcript and when it was said, in seconds from the start of the recording. */
+export interface TranscriptSegment {
+  start: number;
+  end: number;
+  text: string;
 }
 
 export interface Lecture {
@@ -90,6 +98,8 @@ export interface Lecture {
   durationSec: number;
   audioUri?: string;
   transcript: string;
+  /** Timestamps for the transcript, when UniCircle AI transcribed the recording. */
+  segments?: TranscriptSegment[];
   summary?: LectureSummary;
   highlights: string[]; // sentences the student starred
 }
@@ -160,6 +170,8 @@ export interface ChatMessage {
   text: string;
   at: string;
   sources?: string[];
+  /** The passages of your notes an AI answer used. */
+  quotes?: { title: string; quote: string }[];
 }
 
 // Social
@@ -313,6 +325,35 @@ export interface Reminder {
   createdAt: string;
 }
 
+export type UsageKind = 'transcribeMinutes' | 'summaries' | 'quizzes' | 'assistant' | 'flashcardSets';
+/** A paid subscription, as the server knows it (from Stripe). */
+export interface SubscriptionView {
+  status: string;
+  price: 'plus_monthly' | 'plus_annual' | string;
+  renews?: string;
+  endsAt?: string;
+  cancelAtPeriodEnd?: boolean;
+  test?: boolean;
+}
+/** Your plan, from the server. The server decides what's included; the app only shows it. */
+export interface PlanInfo {
+  plan: 'free' | 'plus';
+  name: string;
+  limits: Record<UsageKind, number>;
+  used: Record<UsageKind, number>;
+  features: { revisionPlan: boolean; revisionPack: boolean; analytics: boolean };
+  resetsAt: string;
+  /** UniCircle AI is set up on the server. */
+  ai: boolean;
+  /** AI needs a confirmed university email first. */
+  aiNeedsVerify: boolean;
+  owner?: boolean;
+  prices: Record<string, { plan: string; amount: number; currency: string; interval: string; label: string }>;
+  compare?: Record<'free' | 'plus', { limits: Record<UsageKind, number>; features: PlanInfo['features'] }>;
+  subscription: SubscriptionView | null;
+  payments: { on: boolean; test?: boolean };
+}
+
 /** Your UniCircle account on the server. The token is the only key to it, so it never leaves this device. */
 export interface Account {
   id: ID;
@@ -330,6 +371,8 @@ export interface Account {
 export interface AppState {
   profile: Profile;
   account?: Account;
+  /** Your plan and this month's AI usage, from the server. */
+  plan?: PlanInfo;
   /** Bumped when saved data needs migrating (2: real accounts replaced demo friends and messages). */
   dataVersion?: number;
   modules: Module[];
@@ -357,6 +400,8 @@ export interface AppState {
   ticks?: { day: string; keys: string[] };
   calendarUrl?: string;
   appearance?: 'system' | 'light' | 'dark';
+  /** Said yes (or no) to sending notes to UniCircle AI. Asked the first time AI would be used. */
+  aiConsent?: boolean;
   studyStreak: number;
   lastStudyDay?: string;
   /** Profiles you reported. Their photo is hidden for you straight away. */

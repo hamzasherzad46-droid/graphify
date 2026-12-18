@@ -36,9 +36,11 @@ Everyone agrees to the Community rules and Privacy policy before they join.
 - Every permission message explains what it's for. The camera, photos, microphone and location are
   each asked for only when they're first needed.
 
-**5.1.2(i) AI.** At the moment, study tools and photo checks run on the phone. If an AI server is
-ever switched on (`EXPO_PUBLIC_UNICIRCLE_API_URL`), the app must first name the provider in the
-privacy policy and ask the person before sending them anything.
+**5.1.2(i) AI.** UniCircle AI sends a student's notes or recording to the UniCircle server, where
+Cloudflare Workers AI processes it. The app asks first ("Use UniCircle AI?", with "Not now"), the
+first time AI would be used, and nothing is sent before a yes. The question and the privacy policy
+name Cloudflare Workers AI. The student can switch it off in Profile → Plan and AI; the phone's own
+study tools are used instead.
 
 **4.8 Sign in with Apple is not needed.** UniCircle has its own login (a code sent to a university
 email address) and no Google, Facebook or other third-party sign-in. If Google sign-in is ever

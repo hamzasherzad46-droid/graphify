@@ -26,7 +26,7 @@ Then build the app with `EXPO_PUBLIC_UNICIRCLE_CHAT_URL=http://localhost:8790`.
 
 ```sh
 npm test            # every suite
-npm test account    # one suite: safety, admin, owner, verify, verify-off or account
+npm test account    # one suite: safety, admin, owner, verify, verify-off, account or ai
 ```
 
 Each suite starts its own local server (`wrangler dev`, ports 8791 to 8796) with a fresh, empty
@@ -34,7 +34,9 @@ database, runs against it, and stops it. Email codes come back in the response (
 nothing is emailed. The suites cover sign-up and university email codes, same-university rules,
 friends and messages, blocking, reports and automatic suspension, the admin and owner logins, the
 App Review demo login, signing in on a new phone, Download my data, crash reports and deleting an
-account.
+account. The `ai` suite uses a stand-in AI (`AI_PROVIDER=fake`), because `wrangler dev` can't reach
+Workers AI without logging in: it checks who may use AI, monthly allowances, refunds when AI fails,
+Plus-only tools and transcription minutes.
 
 ## Deploy
 
@@ -71,3 +73,29 @@ word sorting shared with the app in `../src/lib/moderation-words.json`). Anyone 
 Reports are saved and emailed to `OWNER_EMAILS`; three different people reporting someone within a
 week suspends them until the admin looks. The admin can suspend or lift a suspension from any
 profile in the app.
+
+## UniCircle AI
+
+`POST /api/ai/<task>` runs one study task for a signed-in student; `POST /api/ai/transcribe?seconds=N`
+takes a recording (up to 25 MB) and streams back the transcript with timestamps. `GET /api/plan`
+returns the student's plan, this month's usage and when it resets.
+
+- **Who:** only accounts that confirmed a university email (one email, one allowance), and not
+  suspended ones.
+- **Allowances:** counted on the server per calendar month (UTC), in `src/plans.js`. Free: 30
+  transcription minutes, 5 summaries, 5 flashcard sets, 5 quizzes or mock exams, 20 assistant
+  requests. Plus: 300, 30, 100, 50 and 150. AI revision plans and revision packs are Plus only. The
+  admin gets Plus. Nothing is unlimited.
+- **Fair use:** at most 10 AI requests a minute and 300 a day per student, and 20,000 a day in all.
+- **Failures cost nothing:** a request is counted before the AI runs (so two at once can't both
+  squeeze in) and given back if it fails. Transcription is charged by the recording's real length.
+- **Provider:** `src/ai.js`. Cloudflare Workers AI (the `AI` binding in `wrangler.toml`) is used by
+  default. To switch to OpenAI later, set the secret `OPENAI_API_KEY` and the variable
+  `AI_PROVIDER=openai` (optionally `OPENAI_MODEL`, `OPENAI_TRANSCRIBE_MODEL`); the tasks, schemas
+  and allowances stay the same.
+- **Workers AI on the free Cloudflare plan** includes a small daily allowance. When it runs out,
+  requests fail with "UniCircle AI is busy" (and cost the student nothing) until the next day. For
+  real students, move to the Workers Paid plan.
+- **Checking after a deploy:** with the secret `DIAG_KEY` (32+ characters) set, `POST
+  /api/diag/ai?task=summarise` with the header `X-Diag-Key` runs a task without an account. Delete
+  the secret when you're done; without it the route doesn't exist.

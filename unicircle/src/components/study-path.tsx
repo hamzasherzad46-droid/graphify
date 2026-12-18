@@ -40,11 +40,11 @@ export function Stepper({ steps, onStep, dark, details = true }: { steps: Step[]
               </View>
               <View style={{ flex: 1, height: 2, backgroundColor: i === steps.length - 1 ? 'transparent' : line(st.done) }} />
             </View>
-            <Text style={{ color: label, fontSize: small ? 13 : 14, fontWeight: '700', marginTop: 8 }} numberOfLines={1}>
+            <Text style={{ color: label, fontSize: small ? 13 : 14, fontWeight: '700', marginTop: 8, alignSelf: 'stretch', textAlign: 'center', paddingHorizontal: 2 }} numberOfLines={1}>
               {st.label}
             </Text>
             {details ? (
-              <Text style={{ color: sub, fontSize: 13, lineHeight: 17, marginTop: 1 }} numberOfLines={1}>
+              <Text style={{ color: sub, fontSize: 13, lineHeight: 17, marginTop: 1, alignSelf: 'stretch', textAlign: 'center', paddingHorizontal: 2 }} numberOfLines={1}>
                 {st.detail}
               </Text>
             ) : null}

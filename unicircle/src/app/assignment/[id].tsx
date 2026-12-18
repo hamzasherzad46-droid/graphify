@@ -156,6 +156,9 @@ export default function AssignmentScreen() {
 
         {guidance && (
           <FadeIn style={{ gap: space.md, marginTop: space.lg }}>
+            <View style={{ alignItems: 'flex-start' }}>
+              <Tag label={guidance.byAi ? 'From UniCircle AI · check it with your module guide' : 'Worked out on your phone from your deadline'} color={colors.textMuted} bg={colors.surfaceAlt} />
+            </View>
             <Card>
               <Row style={{ justifyContent: 'space-between' }}>
                 <Text style={type.micro}>Suggested plan</Text>

@@ -13,7 +13,7 @@ export default function Privacy() {
       <Bullets
         items={[
           'Your timetable, deadlines, reminders and exam plans.',
-          'Lecture recordings, transcripts, summaries, flashcards and quizzes. Study tools run on your phone.',
+          'Lecture recordings, transcripts, summaries, flashcards and quizzes, unless you use UniCircle AI (see below).',
           'Everything in Money: your budget, spending and savings.',
           'Your profile photo.',
           'Your location. It’s used on your phone to show you on the campus map and to work out walking directions, and it’s never sent to UniCircle.',
@@ -22,6 +22,17 @@ export default function Privacy() {
       <P>
         On the web version, live captions while recording use your browser’s own speech recognition, which your browser’s maker may process (for example Apple for Safari). In the iPhone app,
         recordings stay on your phone.
+      </P>
+
+      <H>When you use UniCircle AI</H>
+      <P>
+        UniCircle AI (summaries, flashcards, quizzes, mock exams, answers, revision plans and transcription) only runs when you use it, and only after you’ve confirmed your university
+        email. When you do, the notes, question or recording it needs are sent to our server and processed by <B>Cloudflare Workers AI</B>. The result comes back to your phone. We don’t keep
+        your notes, recordings or the AI’s answers on our server, and they aren’t used to train AI models.
+      </P>
+      <P>
+        To keep to your plan’s monthly allowance, we count how many times you’ve used each AI tool this month (just the numbers, not what you asked). If you don’t confirm your email, or your
+        allowance runs out, the study tools run on your phone instead and nothing is sent.
       </P>
 
       <H>What we keep on our server</H>
@@ -36,6 +47,7 @@ export default function Privacy() {
           <><B>Reports</B> you make or that are made about you, including recent messages from the person reported, so we can check them.</>,
           <><B>Your IP address,</B> briefly, to stop abuse such as too many sign-ups or codes. These records are deleted within a day.</>,
           <><B>Which phones are signed in</B> to your account, as a random sign-in key for each, so you can use UniCircle on a new phone without losing your friends and messages.</>,
+          <><B>AI usage counts:</B> how many AI summaries, quizzes and so on you’ve used each month, to apply your plan’s allowance.</>,
           <><B>Crash reports:</B> if the app goes wrong, the error message and the screen it happened on (never what you typed). We keep the latest 500 to fix bugs.</>,
         ]}
       />
@@ -43,7 +55,7 @@ export default function Privacy() {
       <H>Who handles it for us</H>
       <Bullets
         items={[
-          <><B>Cloudflare</B> runs our server and stores the data above.</>,
+          <><B>Cloudflare</B> runs our server, stores the data above and runs UniCircle AI (Workers AI).</>,
           <><B>Brevo</B> sends the 6-digit code emails, and emails reports and messages you send us to our team.</>,
           <><B>Render</B> hosts the web version of UniCircle.</>,
           <><B>OpenFreeMap</B> supplies map pieces for the area you look at, and <B>OpenStreetMap</B> answers place searches you type. They see your IP address and what area or place was asked for, not who you are.</>,

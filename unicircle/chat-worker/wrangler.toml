@@ -17,5 +17,9 @@ new_sqlite_classes = ["Hub"]
 
 # Cloudflare's own logs for this worker (free): errors and requests show in the dashboard under
 # Workers & Pages → unicircle-chat → Logs.
+# Cloudflare Workers AI (free daily allowance on the Free plan). The models are in src/ai.js.
+[ai]
+binding = "AI"
+
 [observability]
 enabled = true

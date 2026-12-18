@@ -2,15 +2,29 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { AudioQuality, IOSOutputFormat, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, Input, PressableScale, Pulse, Row, SheetHeader } from '@/components/ui';
-import { actions, useApp } from '@/store';
+import { actions, saveNow, useApp } from '@/store';
 import { showToast } from '@/lib/toast';
-import { ai } from '@/ai';
+import { ai, aiReady } from '@/ai';
 import { buildStudySet } from '@/lib/study';
 import { colors, space, type } from '@/lib/theme';
 import { fmtDuration } from '@/lib/date';
+
+/**
+ * Speech, not music: mono and a low bit rate keep an hour's lecture to about 11 MB, so it uploads
+ * quickly for transcription and fits the 25 MB limit for lectures up to about two hours.
+ */
+const SPEECH = {
+  extension: '.m4a',
+  sampleRate: 22050,
+  numberOfChannels: 1,
+  bitRate: 24000,
+  android: { outputFormat: 'mpeg4' as const, audioEncoder: 'aac' as const },
+  ios: { outputFormat: IOSOutputFormat.MPEG4AAC, audioQuality: AudioQuality.MEDIUM, linearPCMBitDepth: 16, linearPCMIsBigEndian: false, linearPCMIsFloat: false },
+  web: { mimeType: 'audio/webm', bitsPerSecond: 24000 },
+};
 
 /** Browser live captions (Chrome/Edge/Safari) for the web build; native uses server transcription. */
 function useWebSpeech(onText: (finalText: string, interim: string) => void) {
@@ -86,7 +100,7 @@ export default function Record() {
   const s = useApp();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ moduleId?: string; title?: string }>();
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorder = useAudioRecorder(SPEECH);
   const status = useAudioRecorderState(recorder, 500);
   const [moduleId, setModuleId] = useState(params.moduleId || s.modules[0]?.id || 'mod_other');
   const [title, setTitle] = useState(params.title || '');
@@ -154,24 +168,45 @@ export default function Record() {
         console.warn(e);
       }
     }
-    let text = (transcript + ' ' + interim).trim();
-    if (!text && uri) {
-      setStage('Transcribing…');
-      text = (await ai.transcribe(uri)) || '';
-    }
+    const live = (transcript + ' ' + interim).trim();
     const m = s.modules.find((x) => x.id === moduleId);
     const lectureTitle = title.trim() || `${m?.name || 'Lecture'} — ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
-    setStage('Summarising…');
-    const summary = text ? await ai.summarise(text, lectureTitle) : undefined;
-    const id = actions.addLecture({ moduleId, title: lectureTitle, date: new Date().toISOString(), durationSec: elapsed, audioUri: uri || undefined, transcript: text, summary });
+    // Saved straight away, so nothing is lost if transcription takes a while or the app closes.
+    const id = actions.addLecture({ moduleId, title: lectureTitle, date: new Date().toISOString(), durationSec: elapsed, audioUri: uri || undefined, transcript: live });
+    await saveNow();
+    let text = live;
+    let transcribeFailed = false;
+    if (uri && aiReady()) {
+      // Long recordings take about a quarter of their length to transcribe.
+      const mins = Math.max(1, Math.round((elapsed * 0.25) / 60));
+      setStage(elapsed > 300 ? `Transcribing… about ${mins} min. Keep UniCircle open.` : 'Transcribing…');
+      const t = await ai.transcribe(uri, Math.max(1, elapsed));
+      if (t?.text) {
+        // On a phone the box holds the student's own notes; on the web it holds live captions, which the transcript replaces.
+        const notes = speech.supported ? '' : live;
+        text = notes ? `${t.text}\n\nYour notes: ${notes}` : t.text;
+        actions.updateLecture(id, (l) => ({ ...l, transcript: text, segments: t.segments }));
+      } else transcribeFailed = !live;
+    }
     let made: { deckId?: string; quizId?: string } = {};
+    let summarised = false;
     if (text) {
+      setStage('Summarising…');
+      const summary = await ai.summarise(text, lectureTitle);
+      actions.updateLecture(id, (l) => ({ ...l, summary }));
+      summarised = true;
       setStage('Making flashcards & quiz…');
       made = await buildStudySet(id);
     }
     showToast({
       title: made.deckId ? 'Study set ready' : 'Lecture saved',
-      body: made.deckId ? 'Summary, flashcards and a quiz, all from this lecture.' : summary ? 'Your summary and key points are ready.' : 'Add notes any time to get a summary.',
+      body: made.deckId
+        ? 'Summary, flashcards and a quiz, all from this lecture.'
+        : summarised
+          ? 'Your summary and key points are ready.'
+          : transcribeFailed
+            ? 'Your recording is saved. You can try transcribing it again from the lecture.'
+            : 'Add notes any time to get a summary.',
     });
     router.replace({ pathname: '/lecture/[id]', params: { id, ...(made.deckId ? { fresh: '1' } : {}) } });
   };
@@ -243,7 +278,9 @@ export default function Record() {
           placeholder={
             speech.supported
               ? 'Your words appear here as the lecturer speaks. You can edit at any time.'
-              : 'Recordings are transcribed when you save (needs UniCircle Cloud). You can also type or paste notes here — they’ll be summarised the same way.'
+              : aiReady()
+                ? 'Recordings are transcribed by UniCircle AI when you save. You can also type notes here.'
+                : 'Type or paste your notes here and they’ll be summarised. Recordings are transcribed when UniCircle AI is on.'
           }
           placeholderTextColor={colors.textFaint}
           style={{

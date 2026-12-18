@@ -13,7 +13,7 @@ import { AppState as RNAppState, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { actions, getState, personById, registerNet, saveNow, setState } from '@/store';
 import { showToast } from '@/lib/toast';
-import type { AppState, DirectMessage, FlatmateListing, Person, Thread } from '@/data/types';
+import type { AppState, DirectMessage, FlatmateListing, Person, PlanInfo, Thread } from '@/data/types';
 
 const BASE = process.env.EXPO_PUBLIC_UNICIRCLE_CHAT_URL?.replace(/\/$/, '');
 export const socialAvailable = !!BASE;
@@ -144,7 +144,7 @@ function placeMessage(s: AppState, m: ServerMessage): AppState {
   return { ...s, threads };
 }
 
-type Snapshot = Social & { me?: ServerMe; codesOn?: boolean; threads: { with: string; messages: ServerMessage[]; unread: number }[]; flatmates: Flatmates };
+type Snapshot = Social & { me?: ServerMe; codesOn?: boolean; plan?: PlanInfo; threads: { with: string; messages: ServerMessage[]; unread: number }[]; flatmates: Flatmates };
 
 function applySnapshot(d: Snapshot) {
   setState((s) => {
@@ -172,6 +172,7 @@ function applySnapshot(d: Snapshot) {
       ...s,
       account: { ...s.account, verified, codesOn: !!d.codesOn, admin: !!d.me?.admin, suspended: !!d.me?.suspended },
       blocked: d.blocked ?? s.blocked,
+      plan: d.plan ?? s.plan,
       profile: university === s.profile.university ? s.profile : { ...s.profile, university },
       people: mergePeople(s.people, [...d.people, ...d.flatmates.people]),
       friends: d.friends,
@@ -188,6 +189,17 @@ function applySnapshot(d: Snapshot) {
 
 class SignedOut extends Error {}
 
+/** An error from the server, with its status and the short `code` it sent (limit, verify, plus…). */
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
 async function call<T = unknown>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const token = getState().account?.token;
   const res = await fetch(BASE + path, {
@@ -202,7 +214,7 @@ async function call<T = unknown>(path: string, method = 'GET', body?: unknown): 
     if (!switching && getState().account?.token === token) signedOut();
     throw new SignedOut();
   }
-  if (!res.ok) throw new Error(json.error || `Request failed (${res.status})`);
+  if (!res.ok) throw new ApiError(json.error || `Request failed (${res.status})`, res.status, json.code);
   return json as T;
 }
 
@@ -505,6 +517,60 @@ export async function checkVerify(code: string): Promise<boolean> {
 export async function exportServerData(): Promise<unknown> {
   if (!BASE || !getState().account) return null;
   return call('/api/me/export');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Account calls for AI, payments and backups
+
+/** Calls the server as this account, signing up first if needed. Throws ApiError with a code. */
+export async function serverCall<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  if (!BASE) throw new ApiError('UniCircle’s server isn’t set up.', 0, 'off');
+  if (!(await ensureAccount().catch(() => false))) throw new ApiError('You’re offline.', 0, 'offline');
+  try {
+    return await call<T>(path, method, body);
+  } catch (e) {
+    if (e instanceof ApiError || e instanceof SignedOut) throw e;
+    throw new ApiError('You’re offline.', 0, 'offline');
+  }
+}
+
+/** Keeps your plan and usage up to date from a server reply. */
+export function setPlan(plan?: PlanInfo | null) {
+  if (plan && typeof plan === 'object' && plan.limits) setState((s) => ({ ...s, plan }));
+}
+
+/** Gets the latest plan and usage from the server. False when it couldn't be reached. */
+export async function refreshPlan(): Promise<boolean> {
+  try {
+    setPlan(await serverCall<PlanInfo>('/api/plan'));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Sends a lecture recording for transcription. Long recordings take a while (about a fifth of their
+ * length); the server keeps the connection alive meanwhile.
+ */
+export async function uploadRecording(uri: string, seconds: number): Promise<{ text: string; segments: { start: number; end: number; text: string }[]; minutes: number; quota?: PlanInfo }> {
+  if (!BASE) throw new ApiError('UniCircle’s server isn’t set up.', 0, 'off');
+  if (!(await ensureAccount().catch(() => false))) throw new ApiError('You’re offline.', 0, 'offline');
+  const blob = await (await fetch(uri)).blob();
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/api/ai/transcribe?seconds=${Math.max(1, Math.round(seconds))}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${getState().account!.token}`, 'Content-Type': blob.type || 'audio/mp4' },
+      body: blob,
+    });
+  } catch {
+    throw new ApiError('The connection dropped while transcribing. Keep UniCircle open and try again.', 0, 'offline');
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || json.error) throw new ApiError(json.error || `Request failed (${res.status})`, json.status || res.status, json.code);
+  setPlan(json.quota);
+  return json;
 }
 
 /** Tells the server about a crash or error: what went wrong and where, never what was typed. */

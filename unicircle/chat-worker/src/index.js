@@ -24,6 +24,9 @@
  *   GET    /api/me/export         everything the server holds about you, as JSON (UK GDPR access)
  *   POST   /api/client-error      { message, stack, where, platform, version } from the app (no sign-in needed)
  *   GET    /api/admin/errors      the newest app errors (admin only)
+ *   GET    /api/plan              your plan (Free or Plus), allowances and this month's AI usage
+ *   POST   /api/ai/:task          UniCircle AI, counted against your plan (see hub-ai.js)
+ *   POST   /api/ai/transcribe     a lecture recording -> transcript with timestamps (see hub-ai.js)
  *   POST   /api/block             { id, blocked }   block or unblock someone
  *   POST   /api/report            { id, reason, note?, block? }   report someone to the app owner
  *   POST   /api/contact           { message, email? }   a message to the app owner (no account needed)
@@ -56,8 +59,10 @@
  * Server pushes: snapshot, message, social, flatmates, presence.
  */
 import { DurableObject } from 'cloudflare:workers';
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
+import { CORS, HttpError, clean, hash, newId, now } from './util.js';
+import { AI_SCHEMA, aiMethods } from './hub-ai.js';
 import { UNI_DOMAINS, universityOfEmail } from './universities.js';
 import { CODE_MINUTES, sendCode, sendMail } from './email.js';
 import { anyNotAllowed, notAllowed, withoutSlurs } from './moderation.js';
@@ -68,10 +73,7 @@ const RECENT = 200; // most recent messages sent per conversation on connect (an
 const STALE = 75_000; // a connection silent this long (three missed pings) is treated as gone
 const SWEEP_EVERY = 60_000;
 
-const hash = (t) => createHash('sha256').update(t).digest('hex');
-const newId = (p) => `${p}_${randomBytes(9).toString('base64url')}`;
 const convId = (a, b) => (a < b ? `${a}:${b}` : `${b}:${a}`);
-const now = () => new Date().toISOString();
 /** A university name in one form for comparing: "The University of Law" and "university of law" match. */
 const uniKey = (s) =>
   String(s || '')
@@ -110,29 +112,6 @@ const DEMO = [
     },
   },
 ];
-
-/** Trim, drop control characters (new lines and tabs stay), cap the length without splitting an emoji. */
-function clean(v, max) {
-  if (typeof v !== 'string') return '';
-  const s = v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').trim();
-  if (s.length <= max) return s;
-  const cut = s.slice(0, max);
-  return (/[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut).trimEnd();
-}
-
-class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-  'Access-Control-Max-Age': '86400',
-};
 
 const reply = (status, body) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS } });
@@ -196,6 +175,7 @@ export class Hub extends DurableObject {
       CREATE INDEX IF NOT EXISTS devices_uid ON devices (uid);
       CREATE TABLE IF NOT EXISTS errors (id TEXT PRIMARY KEY, at TEXT NOT NULL, data TEXT NOT NULL);
     `);
+    this.sql.exec(AI_SCHEMA);
     // A secret of this server's own, so stored email fingerprints and codes can't be reversed.
     let pepper = this.sql.exec("SELECT value FROM meta WHERE key = 'pepper'").toArray()[0]?.value;
     if (!pepper) {
@@ -504,7 +484,7 @@ export class Hub extends DurableObject {
   }
 
   snapshot(u) {
-    return { type: 'snapshot', me: me(u, this.isAdmin(u)), codesOn: this.codesOn, ...this.socialFor(u), threads: this.threadsFor(u), flatmates: this.flatmatesFor(u) };
+    return { type: 'snapshot', me: me(u, this.isAdmin(u)), codesOn: this.codesOn, ...this.socialFor(u), threads: this.threadsFor(u), flatmates: this.flatmatesFor(u), plan: this.planInfo(u) };
   }
 
   // -------------------------------------------------------------------------------------------
@@ -649,6 +629,7 @@ export class Hub extends DurableObject {
     for (const d of this.sql.exec('SELECT h FROM devices WHERE uid = ?', u.id).toArray()) this.byToken.delete(d.h);
     this.sql.exec('DELETE FROM devices WHERE uid = ?', u.id);
     this.sql.exec('DELETE FROM reports WHERE by = ? OR about = ?', u.id, u.id);
+    this.sql.exec('DELETE FROM usage WHERE uid = ?', u.id);
     this.adminIds = null;
     this.users.delete(u.id);
     this.byToken.delete(u.tokenHash);
@@ -1145,6 +1126,8 @@ export class Hub extends DurableObject {
       conversations,
       reportsMade,
       signedInPhones: this.sql.exec('SELECT at FROM devices WHERE uid = ?', u.id).toArray().length + 1,
+      plan: this.planOf(u),
+      aiUsage: this.sql.exec('SELECT month, kind, n FROM usage WHERE uid = ? ORDER BY month', u.id).toArray(),
     };
   }
 
@@ -1206,11 +1189,21 @@ export class Hub extends DurableObject {
     }
 
     try {
+      const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '');
+      // Recordings come as raw audio, not JSON.
+      if (path === '/api/ai/transcribe' && method === 'POST') {
+        const u = bearer && this.userByToken(bearer[1]);
+        if (!u) throw new HttpError(401, 'Not signed in');
+        return await this.aiTranscribe(u, request, url);
+      }
+      if (path === '/api/diag/ai' && method === 'POST' && url.searchParams.get('task') === 'transcribe') return await this.aiDiag(request, url, null);
       // Read the body first: everything after this runs without pausing, so nothing can change in between.
+      // (AI routes then wait for the AI, but their allowance is taken before they do.)
       let body = {};
       if (method === 'POST' || method === 'PUT') {
         const text = await request.text();
-        if (text.length > 64_000) throw new HttpError(413, 'Too large');
+        const max = path.startsWith('/api/ai/') || path === '/api/diag/ai' ? 600_000 : 64_000;
+        if (text.length > max) throw new HttpError(413, 'Too large');
         try {
           body = text ? JSON.parse(text) : {};
         } catch {
@@ -1225,15 +1218,13 @@ export class Hub extends DurableObject {
         return reply(200, this.register(body));
       }
       if (path === '/api/contact' && method === 'POST') {
-        const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '');
         return reply(200, await this.contact((bearer && this.userByToken(bearer[1])) || null, body, request.headers.get('CF-Connecting-IP') || ''));
       }
+      if (path === '/api/diag/ai' && method === 'POST') return reply(200, await this.aiDiag(request, url, body));
       if (path === '/api/client-error' && method === 'POST') {
-        const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '');
         return reply(200, this.clientError((bearer && this.userByToken(bearer[1])) || null, body, request.headers.get('CF-Connecting-IP') || ''));
       }
-      const m = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '');
-      const u = m && this.userByToken(m[1]);
+      const u = bearer && this.userByToken(bearer[1]);
       if (!u) throw new HttpError(401, 'Not signed in');
       if (path === '/api/me' && method === 'GET') return reply(200, this.snapshot(u));
       if (path === '/api/me' && method === 'PUT') return reply(200, this.updateMe(u, body));
@@ -1254,9 +1245,12 @@ export class Hub extends DurableObject {
       if (path === '/api/admin/suspend' && method === 'POST') return reply(200, this.adminSuspend(u, body));
       if (path === '/api/admin/reports' && method === 'GET') return reply(200, this.adminReports(u));
       if (path === '/api/admin/errors' && method === 'GET') return reply(200, this.adminErrors(u));
+      if (path === '/api/plan' && method === 'GET') return reply(200, this.planInfo(u));
+      const ai = /^\/api\/ai\/([a-zA-Z]+)$/.exec(path);
+      if (ai && method === 'POST') return reply(200, await this.aiRun(u, ai[1], body));
       throw new HttpError(404, 'Not found');
     } catch (e) {
-      if (e instanceof HttpError) return reply(e.status, { error: e.message });
+      if (e instanceof HttpError) return reply(e.status, { error: e.message, ...(e.code ? { code: e.code } : {}) });
       console.error(e);
       return reply(500, { error: 'Something went wrong' });
     }
@@ -1309,3 +1303,5 @@ export class Hub extends DurableObject {
     this.drop(ws);
   }
 }
+
+Object.assign(Hub.prototype, aiMethods);

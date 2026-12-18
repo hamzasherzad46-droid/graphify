@@ -251,9 +251,12 @@ export default function Add() {
       if (notes.trim().length < 40) return setMsg('Paste a bit more — at least a few sentences.');
       setBusy(true);
       const lectureTitle = title.trim() || 'Lecture notes';
-      const summary = await ai.summarise(notes.trim(), lectureTitle);
+      // A summary uses part of the month's AI allowance, so only make a new one when the notes changed.
+      const changed = !editing || editing.transcript.trim() !== notes.trim();
+      const summary = changed || !editing?.summary ? await ai.summarise(notes.trim(), lectureTitle) : editing.summary;
       if (editing) {
-        actions.updateLecture(editing.id, (l) => ({ ...l, title: lectureTitle, moduleId, transcript: notes.trim(), summary }));
+        // Timestamps only match the transcript they came with.
+        actions.updateLecture(editing.id, (l) => ({ ...l, title: lectureTitle, moduleId, transcript: notes.trim(), summary, segments: changed ? undefined : l.segments }));
         // Fill in a missing deck or quiz; ones already made keep the student's progress.
         await buildStudySet(editing.id);
         setBusy(false);

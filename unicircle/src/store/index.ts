@@ -159,6 +159,9 @@ export const actions = {
   report(personId: string, reason: ReportReason) {
     setState((s) => ({ ...s, reports: [...(s.reports || []).filter((r) => r.personId !== personId), { personId, reason, at: Date.now() }] }));
   },
+  setAiConsent(aiConsent: boolean) {
+    setState((s) => ({ ...s, aiConsent }));
+  },
   setAppearance(appearance: 'system' | 'light' | 'dark') {
     setState((s) => ({ ...s, appearance }));
   },
@@ -335,8 +338,8 @@ export const actions = {
   },
 
   // Assistant
-  addAssistantMessage(role: 'user' | 'assistant', text: string, sources?: string[]) {
-    patch('assistant', (l) => [...l, { id: uid('msg'), role, text, at: new Date().toISOString(), sources }]);
+  addAssistantMessage(role: 'user' | 'assistant', text: string, sources?: string[], quotes?: { title: string; quote: string }[]) {
+    patch('assistant', (l) => [...l, { id: uid('msg'), role, text, at: new Date().toISOString(), sources, ...(quotes?.length ? { quotes } : {}) }]);
   },
   clearAssistant() {
     patch('assistant', () => []);

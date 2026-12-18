@@ -1,7 +1,7 @@
 // Runs every server test against its own fresh local copy of the server (wrangler dev), so rate
 // limits and accounts from one suite never leak into the next. Usage: npm test [suite ...]
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
 const OWNER = ['OWNER_EMAILS:owner@gmail.com'];
+const DIAG = 'test-diagnostic-key-0123456789abcdefghijkl';
 const SUITES = [
   { name: 'safety', file: 'safety.test.mjs', vars: ['DEV_CODES:1', ...OWNER, 'REVIEW_EMAIL:review@example.com', 'REVIEW_CODE:246810'] },
   { name: 'admin', file: 'admin.test.mjs', vars: ['DEV_CODES:1', ...OWNER] },
@@ -16,9 +17,16 @@ const SUITES = [
   { name: 'verify', file: 'verify.test.mjs', vars: ['DEV_CODES:1'], env: { PHASE: 'codes' } },
   { name: 'verify-off', file: 'verify.test.mjs', vars: [], env: { PHASE: 'nocodes' } },
   { name: 'account', file: 'account.test.mjs', vars: ['DEV_CODES:1', ...OWNER] },
+  { name: 'ai', file: 'ai.test.mjs', vars: ['DEV_CODES:1', ...OWNER, `DIAG_KEY:${DIAG}`], env: { DIAG } },
 ];
 
 const only = process.argv.slice(2);
+
+// Workers AI only runs on Cloudflare, so tests use a copy of the settings without it and a stand-in
+// AI (AI_PROVIDER=fake) that gives well-formed made-up answers. Real AI is checked after deploying.
+const config = join(root, '.wrangler-test.toml');
+writeFileSync(config, readFileSync(join(root, 'wrangler.toml'), 'utf8').replace(/\n\[ai\]\nbinding = "AI"\n/, '\n'));
+const common = ['--config', config, '--var', 'AI_PROVIDER:fake'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function waitFor(url, ms = 60_000) {
@@ -45,7 +53,7 @@ for (const s of SUITES) {
   if (only.length && !only.includes(s.name)) continue;
   port += 1;
   const dir = mkdtempSync(join(tmpdir(), `uc-${s.name}-`));
-  const args = ['wrangler', 'dev', '--port', String(port), '--persist-to', dir, ...s.vars.flatMap((v) => ['--var', v])];
+  const args = ['wrangler', 'dev', '--port', String(port), '--persist-to', dir, ...common, ...s.vars.flatMap((v) => ['--var', v])];
   const server = spawn('npx', args, { cwd: root, detached: true, stdio: 'ignore', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
   console.log(`\n== ${s.name} (port ${port})`);
   try {
@@ -64,5 +72,6 @@ for (const s of SUITES) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+rmSync(config, { force: true });
 console.log(failed ? `\n${failed} suite(s) failed` : '\nAll suites passed');
 process.exit(failed ? 1 : 0);

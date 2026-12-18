@@ -97,6 +97,7 @@ export default function RootLayout() {
             <Stack.Screen name="money/save" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="money/links" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="money/spend" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="plus" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="reminder" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           </Stack>
           <ToastHost />

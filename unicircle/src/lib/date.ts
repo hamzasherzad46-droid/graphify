@@ -69,6 +69,7 @@ export function fmtDuration(sec: number): string {
 }
 
 export function fmtLength(sec: number): string {
+  if (sec < 60) return `${Math.max(1, Math.round(sec))} sec`;
   const m = Math.round(sec / 60);
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`;
 }

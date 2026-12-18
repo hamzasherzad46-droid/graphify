@@ -40,7 +40,7 @@ export function journey(s: AppState, l: Lecture): Journey {
   const best = quiz?.attempts.length ? Math.max(...quiz.attempts.map((a) => a.score)) : undefined;
   const known = deck ? deck.cards.filter((c) => c.box >= 1).length : 0;
   const steps: Step[] = [
-    { key: 'notes', label: l.audioUri ? 'Recorded' : 'Notes', done: hasMaterial(l), detail: hasMaterial(l) ? (l.audioUri ? 'Transcribed' : 'Added') : 'Add notes' },
+    { key: 'notes', label: l.audioUri ? 'Recorded' : 'Notes', done: hasMaterial(l), detail: hasMaterial(l) ? (l.audioUri ? 'Written out' : 'Added') : l.audioUri ? 'Transcribe' : 'Add notes' },
     { key: 'summary', label: 'Summary', done: !!l.summary, detail: l.summary ? `${l.summary.keyPoints.length} key points` : 'Not yet' },
     {
       key: 'cards',

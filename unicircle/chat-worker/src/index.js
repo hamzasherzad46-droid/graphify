@@ -63,6 +63,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { CORS, HttpError, clean, hash, newId, now } from './util.js';
 import { AI_SCHEMA, aiMethods } from './hub-ai.js';
+import { BILLING_SCHEMA, billingMethods } from './billing.js';
 import { UNI_DOMAINS, universityOfEmail } from './universities.js';
 import { CODE_MINUTES, sendCode, sendMail } from './email.js';
 import { anyNotAllowed, notAllowed, withoutSlurs } from './moderation.js';
@@ -176,6 +177,7 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS errors (id TEXT PRIMARY KEY, at TEXT NOT NULL, data TEXT NOT NULL);
     `);
     this.sql.exec(AI_SCHEMA);
+    this.sql.exec(BILLING_SCHEMA);
     // A secret of this server's own, so stored email fingerprints and codes can't be reversed.
     let pepper = this.sql.exec("SELECT value FROM meta WHERE key = 'pepper'").toArray()[0]?.value;
     if (!pepper) {
@@ -630,6 +632,7 @@ export class Hub extends DurableObject {
     this.sql.exec('DELETE FROM devices WHERE uid = ?', u.id);
     this.sql.exec('DELETE FROM reports WHERE by = ? OR about = ?', u.id, u.id);
     this.sql.exec('DELETE FROM usage WHERE uid = ?', u.id);
+    this.sql.exec('DELETE FROM billing WHERE uid = ?', u.id);
     this.adminIds = null;
     this.users.delete(u.id);
     this.byToken.delete(u.tokenHash);
@@ -1128,6 +1131,7 @@ export class Hub extends DurableObject {
       signedInPhones: this.sql.exec('SELECT at FROM devices WHERE uid = ?', u.id).toArray().length + 1,
       plan: this.planOf(u),
       aiUsage: this.sql.exec('SELECT month, kind, n FROM usage WHERE uid = ? ORDER BY month', u.id).toArray(),
+      subscription: this.billingExport(u),
     };
   }
 
@@ -1197,6 +1201,8 @@ export class Hub extends DurableObject {
         return await this.aiTranscribe(u, request, url);
       }
       if (path === '/api/diag/ai' && method === 'POST' && url.searchParams.get('task') === 'transcribe') return await this.aiDiag(request, url, null);
+      // Stripe signs the exact bytes it sends.
+      if (path === '/api/billing/webhook' && method === 'POST') return reply(200, await this.stripeWebhook(request));
       // Read the body first: everything after this runs without pausing, so nothing can change in between.
       // (AI routes then wait for the AI, but their allowance is taken before they do.)
       let body = {};
@@ -1228,7 +1234,12 @@ export class Hub extends DurableObject {
       if (!u) throw new HttpError(401, 'Not signed in');
       if (path === '/api/me' && method === 'GET') return reply(200, this.snapshot(u));
       if (path === '/api/me' && method === 'PUT') return reply(200, this.updateMe(u, body));
-      if (path === '/api/me' && method === 'DELETE') return reply(200, this.deleteMe(u));
+      if (path === '/api/me' && method === 'DELETE') {
+        await this.cancelBeforeDelete(u);
+        const fresh = this.user(u.id);
+        if (!fresh) throw new HttpError(401, 'Not signed in');
+        return reply(200, this.deleteMe(fresh));
+      }
       if (path === '/api/me/export' && method === 'GET') return reply(200, this.exportFor(u));
       if (path === '/api/people' && method === 'GET') return reply(200, this.people(u, url.searchParams.get('q')));
       const fr = /^\/api\/friends\/(request|accept|decline|cancel|remove)$/.exec(path);
@@ -1246,6 +1257,11 @@ export class Hub extends DurableObject {
       if (path === '/api/admin/reports' && method === 'GET') return reply(200, this.adminReports(u));
       if (path === '/api/admin/errors' && method === 'GET') return reply(200, this.adminErrors(u));
       if (path === '/api/plan' && method === 'GET') return reply(200, this.planInfo(u));
+      if (path === '/api/billing/checkout' && method === 'POST') return reply(200, await this.checkout(u, body));
+      if (path === '/api/billing/sync' && method === 'POST') return reply(200, await this.syncBilling(u));
+      if (path === '/api/billing/cancel' && method === 'POST') return reply(200, await this.setCancel(u, true));
+      if (path === '/api/billing/resume' && method === 'POST') return reply(200, await this.setCancel(u, false));
+      if (path === '/api/billing/portal' && method === 'POST') return reply(200, await this.portal(u, body));
       const ai = /^\/api\/ai\/([a-zA-Z]+)$/.exec(path);
       if (ai && method === 'POST') return reply(200, await this.aiRun(u, ai[1], body));
       throw new HttpError(404, 'Not found');
@@ -1304,4 +1320,4 @@ export class Hub extends DurableObject {
   }
 }
 
-Object.assign(Hub.prototype, aiMethods);
+Object.assign(Hub.prototype, aiMethods, billingMethods);

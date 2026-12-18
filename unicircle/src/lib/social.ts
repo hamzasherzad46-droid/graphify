@@ -553,6 +553,37 @@ export async function refreshPlan(): Promise<boolean> {
  * Sends a lecture recording for transcription. Long recordings take a while (about a fifth of their
  * length); the server keeps the connection alive meanwhile.
  */
+// ---------------------------------------------------------------------------------------------
+// UniCircle Plus. The server checks everything with Stripe; the app only starts things and shows them.
+
+/** Opens Stripe's secure payment page for Plus. On the web only: in the iPhone app, Plus will use Apple's payments. */
+export async function startCheckout(price: 'plus_monthly' | 'plus_annual') {
+  const { url } = await serverCall<{ url: string }>('/api/billing/checkout', 'POST', { price, returnUrl: appOrigin() });
+  if (typeof window !== 'undefined') window.location.assign(url);
+}
+
+/** Asks the server to check with Stripe again: after paying, and for "Restore purchases". */
+export async function syncBilling(): Promise<boolean> {
+  const r = await serverCall<PlanInfo & { restored: boolean }>('/api/billing/sync', 'POST', {});
+  setPlan(r);
+  return r.restored;
+}
+
+/** Cancel (Plus runs to the end of the paid period) or undo that. */
+export async function setPlusCancelled(cancel: boolean) {
+  setPlan(await serverCall<PlanInfo>(cancel ? '/api/billing/cancel' : '/api/billing/resume', 'POST', {}));
+}
+
+/** Stripe's page for changing the card and seeing receipts. */
+export async function openBillingPage() {
+  const { url } = await serverCall<{ url: string }>('/api/billing/portal', 'POST', { returnUrl: appOrigin() });
+  if (typeof window !== 'undefined') window.location.assign(url);
+}
+
+function appOrigin() {
+  return Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://unicircle-fpnq.onrender.com';
+}
+
 export async function uploadRecording(uri: string, seconds: number): Promise<{ text: string; segments: { start: number; end: number; text: string }[]; minutes: number; quota?: PlanInfo }> {
   if (!BASE) throw new ApiError('UniCircle’s server isn’t set up.', 0, 'off');
   if (!(await ensureAccount().catch(() => false))) throw new ApiError('You’re offline.', 0, 'offline');

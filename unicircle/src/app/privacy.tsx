@@ -47,6 +47,7 @@ export default function Privacy() {
           <><B>Reports</B> you make or that are made about you, including recent messages from the person reported, so we can check them.</>,
           <><B>Your IP address,</B> briefly, to stop abuse such as too many sign-ups or codes. These records are deleted within a day.</>,
           <><B>Which phones are signed in</B> to your account, as a random sign-in key for each, so you can use UniCircle on a new phone without losing your friends and messages.</>,
+          <><B>Your Plus subscription,</B> if you buy one: its status, price and renewal date, and Stripe’s customer number for you. We never see or store your card details.</>,
           <><B>AI usage counts:</B> how many AI summaries, quizzes and so on you’ve used each month, to apply your plan’s allowance.</>,
           <><B>Crash reports:</B> if the app goes wrong, the error message and the screen it happened on (never what you typed). We keep the latest 500 to fix bugs.</>,
         ]}
@@ -56,6 +57,7 @@ export default function Privacy() {
       <Bullets
         items={[
           <><B>Cloudflare</B> runs our server, stores the data above and runs UniCircle AI (Workers AI).</>,
+          <><B>Stripe</B> takes payments for Plus. When you pay, Stripe handles your card and billing details under its own privacy policy, and keeps payment records as the law requires.</>,
           <><B>Brevo</B> sends the 6-digit code emails, and emails reports and messages you send us to our team.</>,
           <><B>Render</B> hosts the web version of UniCircle.</>,
           <><B>OpenFreeMap</B> supplies map pieces for the area you look at, and <B>OpenStreetMap</B> answers place searches you type. They see your IP address and what area or place was asked for, not who you are.</>,
@@ -77,7 +79,7 @@ export default function Privacy() {
 
       <H>Deleting your account</H>
       <P>
-        Go to <L to="/profile">Profile</L> and tap <B>Delete account</B>. This deletes your account, friends, requests, flatmate listing, reports and every conversation you’re in from our server
+        Go to <L to="/profile">Profile</L> and tap <B>Delete account</B>. If you have Plus, it’s cancelled first so you’re not charged again. This deletes your account, friends, requests, flatmate listing, reports and every conversation you’re in from our server
         straight away, and clears UniCircle on your phone.
       </P>
 

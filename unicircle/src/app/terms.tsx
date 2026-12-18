@@ -49,6 +49,17 @@ export default function Terms() {
         Money tips, summaries, flashcards and quizzes are there to help, not professional financial or academic advice. Check anything important with your university or Student Finance.
       </P>
 
+      <H>UniCircle AI and Plus</H>
+      <P>
+        UniCircle AI can get things wrong, so check anything important against your lecture materials. Don’t hand in AI output as your own work: follow your university’s rules on AI.
+      </P>
+      <P>
+        UniCircle Free includes a monthly allowance of AI. UniCircle Plus gives a bigger allowance and extra tools, for the price shown before you pay (£4.99 a month or £39.99 a year).
+        Payments are taken by Stripe. Plus renews automatically until you cancel. You can cancel any time in <B>Profile → Plan and AI</B>, and you keep Plus until the end of the period
+        you’ve paid for. Allowances reset on the 1st of each month and unused AI doesn’t carry over. Nothing here affects your legal rights as a consumer, including to a refund where the
+        law gives you one; to ask, use Contact us.
+      </P>
+
       <H>The service</H>
       <P>
         UniCircle is provided as it is. We work to keep it running and safe but can’t promise it will always be available or error-free. To the extent the law allows, we aren’t liable for

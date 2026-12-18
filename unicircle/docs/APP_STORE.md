@@ -42,6 +42,12 @@ first time AI would be used, and nothing is sent before a yes. The question and 
 name Cloudflare Workers AI. The student can switch it off in Profile → Plan and AI; the phone's own
 study tools are used instead.
 
+**3.1.1 In-app purchase.** UniCircle Plus is sold with Stripe on the web app only. The iPhone app
+shows no prices, buttons or links for buying it; it says Plus isn't available in the app yet, and
+offers Restore purchases for a subscription bought on the web (3.1.3(b), multiplatform services).
+Before Plus is sold in the iPhone app, add Apple in-app purchase (StoreKit) with the same two
+prices and have the server check Apple's receipts the same way it checks Stripe.
+
 **4.8 Sign in with Apple is not needed.** UniCircle has its own login (a code sent to a university
 email address) and no Google, Facebook or other third-party sign-in. If Google sign-in is ever
 added, Sign in with Apple must be added too.

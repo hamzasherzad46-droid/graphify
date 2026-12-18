@@ -18,6 +18,14 @@ const SUITES = [
   { name: 'verify-off', file: 'verify.test.mjs', vars: [], env: { PHASE: 'nocodes' } },
   { name: 'account', file: 'account.test.mjs', vars: ['DEV_CODES:1', ...OWNER] },
   { name: 'ai', file: 'ai.test.mjs', vars: ['DEV_CODES:1', ...OWNER, `DIAG_KEY:${DIAG}`], env: { DIAG } },
+  {
+    name: 'billing',
+    file: 'billing.test.mjs',
+    vars: ['DEV_CODES:1', ...OWNER, 'STRIPE_SECRET_KEY:sk_test_mock', 'STRIPE_WEBHOOK_SECRET:whsec_test_mock', 'STRIPE_API_BASE:http://localhost:12111'],
+    env: { WEBHOOK_SECRET: 'whsec_test_mock', STRIPE_MOCK_PORT: '12111' },
+  },
+  { name: 'billing-off', file: 'billing-off.test.mjs', vars: ['DEV_CODES:1', 'STRIPE_SECRET_KEY:sk_live_not_a_real_key'], env: { PHASE: 'live' } },
+  { name: 'billing-nokey', file: 'billing-off.test.mjs', vars: ['DEV_CODES:1', 'STRIPE_WEBHOOK_SECRET:whsec_only'], env: { PHASE: 'nokey' } },
 ];
 
 const only = process.argv.slice(2);

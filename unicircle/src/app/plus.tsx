@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, Switch, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card, Empty, FadeIn, ProgressBar, Row, SheetHeader, Tag } from '@/components/ui';
 import { actions, useApp } from '@/store';
-import { refreshPlan, socialAvailable } from '@/lib/social';
+import { refreshPlan, socialAvailable, syncBilling } from '@/lib/social';
+import { PlusSection } from '@/components/plus-section';
+import { showToast } from '@/lib/toast';
 import type { PlanInfo, UsageKind } from '@/data/types';
 import { colors, space, type } from '@/lib/theme';
 
@@ -31,6 +33,8 @@ export default function PlanScreen() {
   const insets = useSafeAreaInsets();
   const plan = s.plan;
   const [loading, setLoading] = useState(true);
+  const { checkout } = useLocalSearchParams<{ checkout?: string }>();
+  const [confirming, setConfirming] = useState(checkout === 'done');
 
   const load = async () => {
     setLoading(true);
@@ -39,10 +43,30 @@ export default function PlanScreen() {
     setLoading(false);
   };
   useEffect(() => {
-    if (socialAvailable) load();
-    else setLoading(false);
+    if (!socialAvailable) return setLoading(false);
+    if (checkout === 'done') confirmPayment();
+    else load();
+    if (checkout === 'cancelled') showToast({ title: 'No payment taken', body: 'You’re still on the Free plan.', icon: 'close-circle-outline', quiet: true });
+    // Clear ?checkout= from the address, so a reload doesn't confirm again.
+    if (checkout) setTimeout(() => router.setParams({ checkout: undefined }), 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** Back from Stripe after paying: the server checks with Stripe that it really went through. */
+  const confirmPayment = async () => {
+    let found = false;
+    for (let i = 0; i < 4 && !found; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 2500));
+      found = await syncBilling().catch(() => false);
+    }
+    setConfirming(false);
+    setLoading(false);
+    showToast(
+      found
+        ? { title: 'Welcome to Plus', body: 'Your new AI allowances are ready.', icon: 'sparkles' }
+        : { title: 'We couldn’t confirm your payment yet', body: 'If you paid, tap Restore purchases in a minute.', icon: 'time-outline' },
+    );
+  };
 
   const isPlus = plan?.plan === 'plus';
 
@@ -51,10 +75,10 @@ export default function PlanScreen() {
       <SheetHeader title="Your plan" onClose={() => router.back()} />
       {!socialAvailable ? (
         <Empty icon="cloud-offline-outline" title="Plans aren’t set up here" body="This copy of UniCircle isn’t connected to the UniCircle server, so study tools run on your phone." />
-      ) : !plan && loading ? (
+      ) : confirming || (!plan && loading) ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={colors.textMuted} />
-          <Text style={[type.caption, { marginTop: space.md }]}>Getting your plan…</Text>
+          <Text style={[type.caption, { marginTop: space.md }]}>{confirming ? 'Confirming your payment with Stripe…' : 'Getting your plan…'}</Text>
         </View>
       ) : !plan ? (
         <Empty icon="cloud-offline-outline" title="Couldn’t load your plan" body="Check your connection and try again." action="Try again" onAction={load} />
@@ -147,21 +171,10 @@ export default function PlanScreen() {
             </FadeIn>
           ) : null}
 
-          {!isPlus && (
-            <FadeIn delay={120}>
-              <Card tone="lavender">
-                <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
-                  <Ionicons name="time-outline" size={20} color={colors.lavenderInk} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={type.bodyStrong}>Plus isn’t on sale yet</Text>
-                    <Text style={[type.caption, { marginTop: 2, lineHeight: 21 }]}>
-                      It will be {Object.values(plan.prices).map((p) => p.label).join(' or ')}. Your Free plan carries on as it is.
-                    </Text>
-                  </View>
-                </Row>
-              </Card>
-            </FadeIn>
-          )}
+          <FadeIn delay={120}>
+            <PlusSection plan={plan} />
+          </FadeIn>
+
           {plan.ai && !plan.aiNeedsVerify ? (
             <Card>
               <Row gap={space.md}>

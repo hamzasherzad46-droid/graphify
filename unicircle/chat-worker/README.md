@@ -26,7 +26,7 @@ Then build the app with `EXPO_PUBLIC_UNICIRCLE_CHAT_URL=http://localhost:8790`.
 
 ```sh
 npm test            # every suite
-npm test account    # one suite: safety, admin, owner, verify, verify-off, account or ai
+npm test account    # one suite: safety, admin, owner, verify, verify-off, account, ai, billing, billing-off or billing-nokey
 ```
 
 Each suite starts its own local server (`wrangler dev`, ports 8791 to 8796) with a fresh, empty
@@ -99,3 +99,28 @@ returns the student's plan, this month's usage and when it resets.
 - **Checking after a deploy:** with the secret `DIAG_KEY` (32+ characters) set, `POST
   /api/diag/ai?task=summarise` with the header `X-Diag-Key` runs a task without an account. Delete
   the secret when you're done; without it the route doesn't exist.
+
+## UniCircle Plus (Stripe)
+
+Free is the default plan and needs no payment. Plus is a Stripe subscription: the "UniCircle Plus"
+product with two prices found by lookup key, `unicircle_plus_monthly` (£4.99 a month) and
+`unicircle_plus_annual` (£39.99 a year). The code is in `src/billing.js`; the `billing` test suites
+use a stand-in Stripe (`test/stripe-mock.mjs`).
+
+- **Who has Plus is decided here,** from Stripe's records: a subscription that's active, trialing
+  or past due (Stripe still retrying the card), until 2 days after its paid period ends. The app's
+  own idea of the plan is never trusted.
+- **Buying** is on Stripe Checkout, from the web app only. (Apps sold in the App Store must use
+  Apple's in-app purchase for this, so the iPhone app doesn't sell Plus yet; Restore purchases there
+  finds a subscription bought on the web.) It needs a confirmed university email.
+- **Webhooks** (`POST /api/billing/webhook`) are checked against `STRIPE_WEBHOOK_SECRET`, then the
+  subscription is read again from Stripe. The Stripe account is shared with other projects, so only
+  subscriptions marked `app=unicircle` count; other events are acknowledged and ignored.
+- **Cancel** stops renewal and keeps Plus to the end of the paid period; **resume** undoes it.
+  Deleting an account cancels its subscription at Stripe first.
+- **Settings:** `STRIPE_SECRET_KEY` (secret), `STRIPE_WEBHOOK_SECRET` (secret), and optionally
+  `APP_ORIGINS` (comma-separated web addresses Checkout may return to; the Render site and localhost
+  by default). A live key (`sk_live_`) is refused unless `PAYMENTS_LIVE` is `1`, so test mode can't
+  turn into real charges by accident.
+- The Stripe account has Managed Payments on, which needs a tax code on the product (set to
+  software as a service, personal use) and doesn't allow custom Checkout text.

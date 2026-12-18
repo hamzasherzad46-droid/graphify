@@ -10,6 +10,7 @@ import { ToastHost } from '@/components/toast';
 import { reportError, startSocial } from '@/lib/social';
 import { startBackup } from '@/lib/sync';
 import { startGroups } from '@/lib/groups';
+import { startPush } from '@/lib/push';
 import { Button } from '@/components/ui';
 import { ScreenEnter } from '@/components/screen-enter';
 
@@ -72,6 +73,7 @@ export default function RootLayout() {
       startSocial();
       startGroups();
       startBackup();
+      startPush();
     }
   }, [ready, profile.onboarded]);
   useEffect(() => {

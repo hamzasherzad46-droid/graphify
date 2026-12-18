@@ -26,7 +26,7 @@ Then build the app with `EXPO_PUBLIC_UNICIRCLE_CHAT_URL=http://localhost:8790`.
 
 ```sh
 npm test            # every suite
-npm test account    # one suite: safety, admin, owner, verify, verify-off, account, ai, sync, groups, retention, billing, billing-off or billing-nokey
+npm test account    # one suite: safety, admin, owner, verify, verify-off, account, ai, sync, groups, push, retention, billing, billing-off or billing-nokey
 ```
 
 Each suite starts its own local server (`wrangler dev`, ports 8791 to 8796) with a fresh, empty
@@ -146,6 +146,19 @@ use a stand-in Stripe (`test/stripe-mock.mjs`).
   `group-unsend`, `group-gone`, `group-members`.
 - Download my data lists your groups and your group messages; deleting an account deletes its
   group messages and hands groups it ran to the longest member (or deletes them if empty).
+
+## Notifications
+
+`src/push.js`: web push for the web app (standard VAPID and RFC 8291 encryption, so the push service
+can't read a notification) and Expo push for the iPhone and Android apps. The server makes its own
+push key the first time it's needed and keeps it with the rest of the data, so there's nothing to
+set up. A notification is queued only for someone who isn't looking at the app (the app tells the
+server when it goes to the background) and only for what they've switched on, never for muted
+groups or blocked people; the Hub's alarm sends the queue, at most 40 requests at a time (the free
+plan allows 50 per run). Devices that have gone are forgotten. The web app's deadline reminders are
+kept until each is sent; the phone apps set their own reminders on the phone. The server only posts
+to the real push services (Apple, Google, Mozilla, Microsoft, Expo). The `push` suite checks all of
+this against a stand-in push service, including decrypting each notification as the device would.
 
 ## Clean-up (how long data is kept)
 

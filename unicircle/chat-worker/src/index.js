@@ -32,6 +32,7 @@
  *   POST   /api/contact           { message, email? }   a message to the app owner (no account needed)
  *   POST   /api/admin/suspend     { id, suspended }   admin only
  *   GET    /api/admin/reports     admin only: the latest reports
+ *   /api/push…                     notifications: settings, devices, reminders, a test (push.js)
  *
  * Safety (what Apple asks of apps where people chat): names, courses and flatmate listings can't
  * contain swearing, sexual words or slurs, and slurs are starred out of messages (moderation.js).
@@ -55,6 +56,7 @@
  * WebSocket /ws. Client sends { type: 'auth', token } first, then:
  *   { type: 'send', to, text, clientId }  -> { type: 'ack', clientId, message } (or 'error')
  *   { type: 'read', with }                 marks a conversation read
+ *   { type: 'away', away }                 the app went to the background (notifications are sent) or came back
  *   { type: 'ping' }                       -> { type: 'pong' }
  * Server pushes: snapshot, message, social, flatmates, presence.
  */
@@ -67,6 +69,7 @@ import { BILLING_SCHEMA, billingMethods } from './billing.js';
 import { SYNC_SCHEMA, syncMethods } from './sync.js';
 import { GROUPS_SCHEMA, groupMethods } from './groups.js';
 import { retentionMethods } from './retention.js';
+import { PUSH_SCHEMA, pushMethods } from './push.js';
 import { UNI_DOMAINS, universityOfEmail } from './universities.js';
 import { CODE_MINUTES, sendCode, sendMail } from './email.js';
 import { anyNotAllowed, notAllowed, withoutSlurs } from './moderation.js';
@@ -183,6 +186,7 @@ export class Hub extends DurableObject {
     this.sql.exec(BILLING_SCHEMA);
     this.sql.exec(SYNC_SCHEMA);
     this.sql.exec(GROUPS_SCHEMA);
+    this.sql.exec(PUSH_SCHEMA);
     // A secret of this server's own, so stored email fingerprints and codes can't be reversed.
     let pepper = this.sql.exec("SELECT value FROM meta WHERE key = 'pepper'").toArray()[0]?.value;
     if (!pepper) {
@@ -359,7 +363,15 @@ export class Hub extends DurableObject {
     this.sql.exec('DELETE FROM limits WHERE until < ?', t);
     this.purgeOld();
     for (const [k, v] of this.buckets) if (!v.some((x) => t - x < 3_600_000)) this.buckets.delete(k);
-    if (this.ctx.getWebSockets().length) await this.ctx.storage.setAlarm(t + SWEEP_EVERY);
+    const more = await this.drainPush();
+    // Next: in a second if notifications are still waiting, at the next deadline reminder, and
+    // every minute while anyone is connected (to close dead connections).
+    const at = Date.now();
+    let next = this.ctx.getWebSockets().length ? at + SWEEP_EVERY : Infinity;
+    if (more) next = Math.min(next, at + 1000);
+    const due = this.nextReminder();
+    if (due != null) next = Math.min(next, Math.max(due, at + 500));
+    if (next < Infinity) await this.ctx.storage.setAlarm(next);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -493,7 +505,7 @@ export class Hub extends DurableObject {
   }
 
   snapshot(u) {
-    return { type: 'snapshot', me: me(u, this.isAdmin(u)), codesOn: this.codesOn, ...this.socialFor(u), threads: this.threadsFor(u), groups: this.groupsFor(u), flatmates: this.flatmatesFor(u), plan: this.planInfo(u) };
+    return { type: 'snapshot', me: me(u, this.isAdmin(u)), codesOn: this.codesOn, ...this.socialFor(u), threads: this.threadsFor(u), groups: this.groupsFor(u), flatmates: this.flatmatesFor(u), plan: this.planInfo(u), notify: this.pushPrefs(u) };
   }
 
   // -------------------------------------------------------------------------------------------
@@ -645,6 +657,7 @@ export class Hub extends DurableObject {
     this.sql.exec('DELETE FROM billing WHERE uid = ?', u.id);
     this.syncDelete(u.id);
     this.groupsDelete(u);
+    this.pushDelete(u.id);
     this.adminIds = null;
     this.users.delete(u.id);
     this.byToken.delete(u.tokenHash);
@@ -690,6 +703,7 @@ export class Hub extends DurableObject {
     this.saveUser(u);
     this.saveUser(o);
     this.pushSocial(u.id, o.id);
+    if (action === 'request' || action === 'accept') this.notifyFriend(u, o, action === 'accept');
     return { ok: true };
   }
 
@@ -1152,6 +1166,7 @@ export class Hub extends DurableObject {
       subscription: this.billingExport(u),
       studyBackup: this.syncExport(u),
       ...this.groupsExport(u),
+      ...this.pushExport(u),
     };
   }
 
@@ -1180,6 +1195,7 @@ export class Hub extends DurableObject {
     to.heardFrom.add(u.id);
     this.push(to.id, { type: 'message', message: m, from: this.pub(u, to) });
     this.push(u.id, { type: 'message', message: m, from: this.pub(to, u) }); // your other devices
+    this.notifyMessage(u, to, text);
     this.saveUser(u);
     if (first) this.saveUser(to);
     if (to.demo) this.demoReply(to, u);
@@ -1281,6 +1297,12 @@ export class Hub extends DurableObject {
       if (path === '/api/admin/reports' && method === 'GET') return reply(200, this.adminReports(u));
       if (path === '/api/admin/errors' && method === 'GET') return reply(200, this.adminErrors(u));
       if (path === '/api/plan' && method === 'GET') return reply(200, this.planInfo(u));
+      if (path === '/api/push' && method === 'GET') return reply(200, await this.pushView(u));
+      if (path === '/api/push/subscribe' && method === 'POST') return reply(200, await this.pushSubscribe(u, body));
+      if (path === '/api/push/unsubscribe' && method === 'POST') return reply(200, await this.pushUnsubscribe(u, body));
+      if (path === '/api/push/prefs' && method === 'PUT') return reply(200, this.setPushPrefs(u, body));
+      if (path === '/api/push/reminders' && method === 'PUT') return reply(200, this.setPushReminders(u, body));
+      if (path === '/api/push/test' && method === 'POST') return reply(200, await this.pushTest(u));
       if (path === '/api/groups' && method === 'GET') return reply(200, this.groupsView(u));
       if (path === '/api/groups' && method === 'POST') return reply(200, this.createGroup(u, body));
       if (path === '/api/groups/join' && method === 'POST') return reply(200, this.joinByCode(u, body));
@@ -1347,7 +1369,7 @@ export class Hub extends DurableObject {
       if (first) this.pushPresence(u, true);
       this.sweep();
       // Check for dead connections every minute while anyone is connected.
-      if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + SWEEP_EVERY);
+      await this.wakeAt(Date.now() + SWEEP_EVERY);
       return;
     }
     const u = this.user(a.uid);
@@ -1355,6 +1377,8 @@ export class Hub extends DurableObject {
     if (msg.type === 'send') ws.send(JSON.stringify(this.send(u, msg)));
     else if (msg.type === 'read') this.markRead(u, String(msg.with || ''));
     else if (msg.type === 'gread') this.markGroupRead(u, String(msg.id || ''));
+    // The app went to the background (or came back): notifications are sent while it's away.
+    else if (msg.type === 'away') ws.serializeAttachment({ ...a, away: !!msg.away });
   }
 
   async webSocketClose(ws) {
@@ -1369,4 +1393,4 @@ export class Hub extends DurableObject {
   }
 }
 
-Object.assign(Hub.prototype, aiMethods, billingMethods, syncMethods, groupMethods, retentionMethods);
+Object.assign(Hub.prototype, aiMethods, billingMethods, syncMethods, groupMethods, retentionMethods, pushMethods);

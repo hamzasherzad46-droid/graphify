@@ -467,6 +467,7 @@ export const groupMethods = {
     this.saveMessage(cid(g.id), c, msg);
     this.sql.exec('UPDATE grp_member SET read = ? WHERE gid = ? AND uid = ?', msg.at, g.id, u.id);
     this.pushToGroup(g, { type: 'group-message', gid: g.id, message: msg }, u.id);
+    this.notifyGroup(g, u, text);
     return { message: msg };
   },
 

@@ -13,7 +13,7 @@ import { AppState as RNAppState, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { actions, getState, personById, registerNet, saveNow, setState } from '@/store';
 import { showToast } from '@/lib/toast';
-import type { AppState, DirectMessage, FlatmateListing, GroupSummary, Person, PlanInfo, Thread } from '@/data/types';
+import type { AppState, DirectMessage, FlatmateListing, GroupSummary, NotifyPrefs, Person, PlanInfo, Thread } from '@/data/types';
 
 const BASE = process.env.EXPO_PUBLIC_UNICIRCLE_CHAT_URL?.replace(/\/$/, '');
 export const socialAvailable = !!BASE;
@@ -61,6 +61,11 @@ const eventHooks = new Set<(e: { type: string } & Record<string, any>) => void>(
 export function onSocialEvent(fn: (e: { type: string } & Record<string, any>) => void) {
   eventHooks.add(fn);
   return () => eventHooks.delete(fn);
+}
+/** The app is in the background (or the browser tab is hidden). */
+function appHidden() {
+  if (Platform.OS === 'web') return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  return RNAppState.currentState === 'background' || RNAppState.currentState === 'inactive';
 }
 /** Sends something small over the live connection, if it's up. */
 export function wsSend(msg: object): boolean {
@@ -169,7 +174,7 @@ function placeMessage(s: AppState, m: ServerMessage): AppState {
   return { ...s, threads };
 }
 
-type Snapshot = Social & { me?: ServerMe; codesOn?: boolean; plan?: PlanInfo; groups?: GroupSummary[]; threads: { with: string; messages: ServerMessage[]; unread: number }[]; flatmates: Flatmates };
+type Snapshot = Social & { me?: ServerMe; codesOn?: boolean; plan?: PlanInfo; groups?: GroupSummary[]; notify?: NotifyPrefs; threads: { with: string; messages: ServerMessage[]; unread: number }[]; flatmates: Flatmates };
 
 function applySnapshot(d: Snapshot) {
   setState((s) => {
@@ -199,6 +204,7 @@ function applySnapshot(d: Snapshot) {
       blocked: d.blocked ?? s.blocked,
       plan: d.plan ?? s.plan,
       groups: d.groups ? withActive(d.groups) : s.groups,
+      notify: d.notify ?? s.notify,
       profile: university === s.profile.university ? s.profile : { ...s.profile, university },
       people: mergePeople(s.people, [...d.people, ...d.flatmates.people]),
       friends: d.friends,
@@ -338,6 +344,7 @@ function handle(e: { type: string } & Record<string, any>) {
     ready = true;
     retries = 0;
     setStatus('online');
+    if (appHidden()) ws?.send(JSON.stringify({ type: 'away', away: true }));
     applySnapshot(e as never);
     flush();
     if (pinger) clearInterval(pinger);
@@ -436,10 +443,18 @@ export function startSocial() {
         schedule(0);
       }
     };
+    // In the background, the server sends notifications instead of live updates.
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake());
+      document.addEventListener('visibilitychange', () => {
+        wsSend({ type: 'away', away: appHidden() });
+        if (!appHidden()) wake();
+      });
       window.addEventListener('online', wake);
-    } else RNAppState.addEventListener('change', (st) => st === 'active' && wake());
+    } else
+      RNAppState.addEventListener('change', (st) => {
+        wsSend({ type: 'away', away: st !== 'active' });
+        if (st === 'active') wake();
+      });
   }
   if (!ws) connect();
 }

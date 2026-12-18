@@ -419,6 +419,15 @@ export interface GroupMessage {
   error?: string;
 }
 
+/** Which notifications to send. Message text can be hidden from the lock screen. */
+export interface NotifyPrefs {
+  messages: boolean;
+  groups: boolean;
+  friends: boolean;
+  deadlines: boolean;
+  preview: boolean;
+}
+
 export interface AppState {
   profile: Profile;
   account?: Account;
@@ -443,6 +452,10 @@ export interface AppState {
   threads: Thread[];
   /** Your groups (university community, course group, societies, study groups), from the server. Their messages aren't kept on the phone. */
   groups?: GroupSummary[];
+  /** What to send notifications for (kept on the server, a copy here). */
+  notify?: NotifyPrefs;
+  /** Notifications are switched on for this device. */
+  pushOn?: boolean;
   campus?: SavedCampus;
   flatmates: FlatmateListing[];
   myFlatmate?: MyFlatmateProfile;

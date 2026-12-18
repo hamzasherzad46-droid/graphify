@@ -79,6 +79,10 @@ and Apple won't ask about encryption on every upload.
 **Privacy manifest.** UniCircle's own privacy manifest is in `app.json` → `ios.privacyManifests`.
 It declares no tracking and lists the data the server holds and the system APIs used.
 
+**Notifications (4.5.4).** Off until the student taps Turn on notifications in Profile →
+Notifications, and the app works fully without them. They're only for messages, groups, friend
+requests and the student's own deadlines, never for advertising, and each kind can be switched off.
+
 ## Review login (for Apple's reviewers)
 
 Reviewers can't receive a code at a UK university email address, so the server has a special login
@@ -128,6 +132,7 @@ tracking**, purpose **App Functionality** only. This matches `ios.privacyManifes
 | Contact Info → Name | Shown to other students at the same university |
 | Contact Info → Email Address | University email, used once to check the university (only a fingerprint is kept) |
 | Identifiers → User ID | The account |
+| Identifiers → Device ID | The push token for notifications, only if they're turned on (deleted when they're turned off) |
 | User Content → Emails or Text Messages | Messages between friends and in groups |
 | User Content → Audio Data | A recording sent for transcription, only when the student asks (not kept) |
 | User Content → Other User Content | Profile, flatmate listing, notes sent to UniCircle AI, the study backup |
@@ -166,5 +171,8 @@ choose 16+ anyway.
 
 - Join the Apple Developer Program. It costs $99 a year and isn't paid yet.
 - Build the iPhone app with EAS (`eas build -p ios`) and upload it (`eas submit -p ios`).
+- For message notifications in the iPhone app: run `eas init` once (it adds the project ID to
+  `app.json`), and let EAS create the push key when it asks during `eas build`. Deadline reminders
+  work without this.
 - Take screenshots on a 6.9-inch iPhone.
 - Turn on the review login (see above).

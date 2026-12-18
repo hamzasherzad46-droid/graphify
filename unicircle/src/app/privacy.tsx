@@ -56,6 +56,7 @@ export default function Privacy() {
           <><B>A fingerprint of your university email.</B> We use your email once to send your 6-digit code and don’t store the address. We keep only a one-way fingerprint of it, so one email can confirm only one account and the address can’t be worked out from it.</>,
           <><B>Your study backup,</B> once you’ve confirmed your university email: modules, timetable, deadlines, reminders, exams and revision plans, lecture transcripts and summaries, flashcards, quizzes, focus sessions and mock exam results. Recordings, Money and photos aren’t backed up.</>,
           <><B>Your plan:</B> how many times you’ve used each AI tool this month (just the numbers, not what you asked), and, if you buy Plus, its status, price and renewal date and Stripe’s customer number for you. We never see or store your card details.</>,
+          <><B>Notifications, if you turn them on:</B> what you want to be told about, an address for each device from its push service (what lets a notification reach it), and in the web version the titles and times of your next deadline reminders, until each is sent.</>,
           <><B>Which phones are signed in,</B> as a random sign-in key for each (stored scrambled), and when you last opened UniCircle.</>,
           <><B>Reports</B> you make or that are made about you, with the messages they’re about, so we can check them.</>,
           <><B>Crash reports:</B> if the app goes wrong, the error and the screen it happened on (never what you typed).</>,
@@ -89,6 +90,14 @@ export default function Privacy() {
         You can switch UniCircle AI off at any time in <B>Profile → Plan and AI</B>. Then nothing is sent, and the study tools run on your phone instead.
       </P>
 
+      <H>Notifications</H>
+      <P>
+        Notifications are off until you turn them on in <B>Profile → Notifications</B>, and your phone asks you first. They’re only sent while you’re not using UniCircle, and only for what you’ve
+        switched on. Each one goes through your device’s push service: Apple, Google, Mozilla or Microsoft for the web version (encrypted so only your device can read it), and Expo with Apple or
+        Google for the apps. To keep messages off your lock screen, turn off <B>Show message text</B>. Turning notifications off, or deleting your account, removes your device’s address from our
+        server.
+      </P>
+
       <H>Who handles it for us</H>
       <P>These companies process data for us, only on our instructions and under contracts that protect it:</P>
       <Bullets
@@ -97,6 +106,7 @@ export default function Privacy() {
           <><B>Brevo</B> sends the 6-digit code emails, and sends reports and Contact us messages to our team.</>,
           <><B>Stripe</B> takes payments for Plus. It handles your card and billing details under its own privacy policy, and keeps payment records for as long as the law requires.</>,
           <><B>Render</B> hosts the web version of UniCircle.</>,
+          <><B>Expo</B> passes notifications to the UniCircle apps. <B>Apple, Google, Mozilla</B> and <B>Microsoft</B> deliver notifications to devices, if you turn them on.</>,
           <><B>OpenFreeMap</B> supplies map pieces for the area you look at, and <B>OpenStreetMap</B> answers place searches you type. They see your IP address and the area or place asked for, not who you are.</>,
         ]}
       />
@@ -116,7 +126,7 @@ export default function Privacy() {
       <Bullets
         items={[
           <><B>To provide what you asked for</B> (contract): your account, friends, messages, groups, flatmate listing, backup and Plus.</>,
-          <><B>Your consent:</B> UniCircle AI, and the microphone, photos and location on your phone. You can withdraw it at any time, in Profile or your phone’s Settings.</>,
+          <><B>Your consent:</B> UniCircle AI, notifications, and the microphone, photos and location on your phone. You can withdraw it at any time, in Profile or your phone’s Settings.</>,
           <><B>Keeping UniCircle safe and working</B> (legitimate interests): checking you’re a student, reports, blocking, the word filter, limits on abuse, crash reports and deleting old data. We’ve checked these are fair to you, and you can object (see Your rights).</>,
           <><B>The law</B> (legal obligation): payment records, and answering lawful requests.</>,
         ]}
@@ -132,6 +142,7 @@ export default function Privacy() {
           <><B>Crash reports:</B> 90 days.</>,
           <><B>Reports:</B> 1 year, or until either account is deleted. Report and Contact us emails to our team are deleted within a year of being dealt with.</>,
           <><B>AI usage counts:</B> this month and the 12 before it.</>,
+          <><B>Notification addresses:</B> until you turn notifications off, delete your account, or the device stops accepting them. Deadline reminders are deleted as each is sent.</>,
           <><B>Suspended accounts:</B> the email fingerprint is kept for 2 years after a suspension for breaking the <L to="/terms">Community rules</L>, so the same email can’t simply sign up again.</>,
         ]}
       />
@@ -156,7 +167,7 @@ export default function Privacy() {
           <><B>Get a copy</B> of your data: Profile → <B>Download my data</B>, straight away, in a file you can take elsewhere.</>,
           <><B>Correct it:</B> change your name, course and year in Profile.</>,
           <><B>Delete it:</B> Profile → <B>Delete account</B>. If you have Plus, it’s cancelled first. Your account, backup, friends, requests, listing, reports, the conversations you’re in and your group messages are deleted from our server straight away, and UniCircle is cleared on your phone.</>,
-          <><B>Object to</B> or <B>restrict</B> how we use it, or <B>withdraw consent</B> (switch off UniCircle AI in Profile → Plan and AI, or permissions in your phone’s Settings).</>,
+          <><B>Object to</B> or <B>restrict</B> how we use it, or <B>withdraw consent</B> (switch off UniCircle AI in Profile → Plan and AI, notifications in Profile → Notifications, or permissions in your phone’s Settings).</>,
         ]}
       />
       <P>
@@ -172,7 +183,7 @@ export default function Privacy() {
 
       <H>The web version</H>
       <P>
-        The web version saves your data in your browser’s own storage on your device, as the iPhone app does on your phone. It doesn’t use advertising or analytics cookies, or any other trackers.
+        The web version saves your data in your browser’s own storage on your device, as the iPhone app does on your phone. It doesn’t use advertising or analytics cookies, or any other trackers. A small background script (a service worker) is added only to show notifications you’ve turned on.
       </P>
 
       <H>Changes</H>

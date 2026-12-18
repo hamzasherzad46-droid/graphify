@@ -142,6 +142,17 @@ export default function Profile() {
           onChange={(v) => actions.setAppearance(v.toLowerCase() as 'system' | 'light' | 'dark')}
         />
 
+        <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.lg }]}>Notifications</Text>
+        <Group style={{ marginHorizontal: 0 }}>
+          <ListItem
+            title={s.pushOn ? 'On' : 'Off'}
+            subtitle={s.pushOn ? 'Messages, groups, friend requests and deadlines' : 'Turn on to hear about messages and deadlines'}
+            left={<IconTile icon={s.pushOn ? 'notifications-outline' : 'notifications-off-outline'} />}
+            onPress={() => router.push('/notifications')}
+            chevron
+          />
+        </Group>
+
         <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.lg }]}>Plan and AI</Text>
         <Card tone={aiReady() ? 'blue' : 'lavender'} onPress={() => router.push('/plus')}>
           <Row gap={space.md} style={{ alignItems: 'flex-start' }}>

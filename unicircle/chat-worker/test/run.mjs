@@ -20,6 +20,8 @@ const SUITES = [
   { name: 'ai', file: 'ai.test.mjs', vars: ['DEV_CODES:1', ...OWNER, `DIAG_KEY:${DIAG}`], env: { DIAG } },
   { name: 'sync', file: 'sync.test.mjs', vars: ['DEV_CODES:1'] },
   { name: 'groups', file: 'groups.test.mjs', vars: ['DEV_CODES:1', ...OWNER] },
+  // A stand-in push service on this computer (port 12113) takes the place of Apple's, Google's and Expo's.
+  { name: 'push', file: 'push.test.mjs', vars: ['DEV_CODES:1', 'PUSH_TEST_ORIGINS:http://localhost:12113', 'EXPO_PUSH_URL:http://localhost:12113/expo'], env: { PUSH_PORT: '12113' } },
   // Two years, a year and 90 days become a few seconds.
   { name: 'retention', file: 'retention.test.mjs', vars: ['DEV_CODES:1', ...OWNER, 'INACTIVE_DAYS:0.00005', 'REPORT_DAYS:0.00005', 'ERROR_DAYS:0.00005', 'PURGE_EVERY_MS:500'] },
   {

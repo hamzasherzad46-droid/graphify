@@ -354,6 +354,15 @@ export interface PlanInfo {
   payments: { on: boolean; test?: boolean };
 }
 
+export interface BackupState {
+  uid: string;
+  rev: number;
+  hashes: Record<string, string>;
+  at?: string;
+  error?: string;
+  items?: number;
+}
+
 /** Your UniCircle account on the server. The token is the only key to it, so it never leaves this device. */
 export interface Account {
   id: ID;
@@ -400,6 +409,8 @@ export interface AppState {
   ticks?: { day: string; keys: string[] };
   calendarUrl?: string;
   appearance?: 'system' | 'light' | 'dark';
+  /** Backup bookkeeping: which account, how far this phone has synced, and a fingerprint of each item as last synced. */
+  backup?: BackupState;
   /** Said yes (or no) to sending notes to UniCircle AI. Asked the first time AI would be used. */
   aiConsent?: boolean;
   studyStreak: number;

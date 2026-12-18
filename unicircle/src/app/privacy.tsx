@@ -12,8 +12,7 @@ export default function Privacy() {
       <P>These are saved only on your device and never sent to us:</P>
       <Bullets
         items={[
-          'Your timetable, deadlines, reminders and exam plans.',
-          'Lecture recordings, transcripts, summaries, flashcards and quizzes, unless you use UniCircle AI (see below).',
+          'Lecture recordings (the audio itself), unless you use UniCircle AI to transcribe one (see below).',
           'Everything in Money: your budget, spending and savings.',
           'Your profile photo.',
           'Your location. It’s used on your phone to show you on the campus map and to work out walking directions, and it’s never sent to UniCircle.',
@@ -48,6 +47,7 @@ export default function Privacy() {
           <><B>Your IP address,</B> briefly, to stop abuse such as too many sign-ups or codes. These records are deleted within a day.</>,
           <><B>Which phones are signed in</B> to your account, as a random sign-in key for each, so you can use UniCircle on a new phone without losing your friends and messages.</>,
           <><B>Your Plus subscription,</B> if you buy one: its status, price and renewal date, and Stripe’s customer number for you. We never see or store your card details.</>,
+          <><B>Your study backup,</B> once you’ve confirmed your university email: modules, timetable, deadlines, reminders, exams and revision plans, lecture transcripts and summaries, flashcards, quizzes, focus sessions and mock exam results. It keeps them safe and puts them on any phone you sign in on. Recordings, Money and photos aren’t backed up.</>,
           <><B>AI usage counts:</B> how many AI summaries, quizzes and so on you’ve used each month, to apply your plan’s allowance.</>,
           <><B>Crash reports:</B> if the app goes wrong, the error message and the screen it happened on (never what you typed). We keep the latest 500 to fix bugs.</>,
         ]}
@@ -79,7 +79,7 @@ export default function Privacy() {
 
       <H>Deleting your account</H>
       <P>
-        Go to <L to="/profile">Profile</L> and tap <B>Delete account</B>. If you have Plus, it’s cancelled first so you’re not charged again. This deletes your account, friends, requests, flatmate listing, reports and every conversation you’re in from our server
+        Go to <L to="/profile">Profile</L> and tap <B>Delete account</B>. If you have Plus, it’s cancelled first so you’re not charged again. This deletes your account, study backup, friends, requests, flatmate listing, reports and every conversation you’re in from our server
         straight away, and clears UniCircle on your phone.
       </P>
 

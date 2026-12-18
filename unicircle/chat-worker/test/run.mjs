@@ -18,6 +18,7 @@ const SUITES = [
   { name: 'verify-off', file: 'verify.test.mjs', vars: [], env: { PHASE: 'nocodes' } },
   { name: 'account', file: 'account.test.mjs', vars: ['DEV_CODES:1', ...OWNER] },
   { name: 'ai', file: 'ai.test.mjs', vars: ['DEV_CODES:1', ...OWNER, `DIAG_KEY:${DIAG}`], env: { DIAG } },
+  { name: 'sync', file: 'sync.test.mjs', vars: ['DEV_CODES:1'] },
   {
     name: 'billing',
     file: 'billing.test.mjs',

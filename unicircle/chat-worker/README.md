@@ -26,7 +26,7 @@ Then build the app with `EXPO_PUBLIC_UNICIRCLE_CHAT_URL=http://localhost:8790`.
 
 ```sh
 npm test            # every suite
-npm test account    # one suite: safety, admin, owner, verify, verify-off, account, ai, billing, billing-off or billing-nokey
+npm test account    # one suite: safety, admin, owner, verify, verify-off, account, ai, sync, billing, billing-off or billing-nokey
 ```
 
 Each suite starts its own local server (`wrangler dev`, ports 8791 to 8796) with a fresh, empty
@@ -124,3 +124,19 @@ use a stand-in Stripe (`test/stripe-mock.mjs`).
   turn into real charges by accident.
 - The Stripe account has Managed Payments on, which needs a tax code on the product (set to
   software as a service, personal use) and doesn't allow custom Checkout text.
+
+## Backup and sync
+
+`POST /api/sync/push` and `POST /api/sync/pull` (`src/sync.js`) keep a copy of each student's
+study data: modules, timetable, assignments, lectures (transcripts and summaries, not the audio),
+flashcards, quizzes, exams, reminders, focus sessions, mock exam results and the study streak.
+Money, photos and recordings stay on the phone.
+
+- Each item is stored on its own with the time a phone saw it change; the latest change wins, and
+  deleted items are kept as markers so other phones delete them too. Every change gets a number
+  (`rev`), so a phone asks only for what changed since it last looked, in parts of about 700 KB.
+- The app (`src/lib/sync.ts`) works out what changed by comparing each item with a fingerprint of
+  how it was when last synced, so no screen has to remember to mark changes. A phone new to an
+  account fetches the backup first, which is how signing in on a new phone brings everything back.
+- Limits: a confirmed university email, 400 KB an item, 25 MB a student. All of it is in Download
+  my data and deleted with the account.

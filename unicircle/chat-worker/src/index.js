@@ -64,6 +64,7 @@ import { Buffer } from 'node:buffer';
 import { CORS, HttpError, clean, hash, newId, now } from './util.js';
 import { AI_SCHEMA, aiMethods } from './hub-ai.js';
 import { BILLING_SCHEMA, billingMethods } from './billing.js';
+import { SYNC_SCHEMA, syncMethods } from './sync.js';
 import { UNI_DOMAINS, universityOfEmail } from './universities.js';
 import { CODE_MINUTES, sendCode, sendMail } from './email.js';
 import { anyNotAllowed, notAllowed, withoutSlurs } from './moderation.js';
@@ -178,6 +179,7 @@ export class Hub extends DurableObject {
     `);
     this.sql.exec(AI_SCHEMA);
     this.sql.exec(BILLING_SCHEMA);
+    this.sql.exec(SYNC_SCHEMA);
     // A secret of this server's own, so stored email fingerprints and codes can't be reversed.
     let pepper = this.sql.exec("SELECT value FROM meta WHERE key = 'pepper'").toArray()[0]?.value;
     if (!pepper) {
@@ -633,6 +635,7 @@ export class Hub extends DurableObject {
     this.sql.exec('DELETE FROM reports WHERE by = ? OR about = ?', u.id, u.id);
     this.sql.exec('DELETE FROM usage WHERE uid = ?', u.id);
     this.sql.exec('DELETE FROM billing WHERE uid = ?', u.id);
+    this.syncDelete(u.id);
     this.adminIds = null;
     this.users.delete(u.id);
     this.byToken.delete(u.tokenHash);
@@ -1132,6 +1135,7 @@ export class Hub extends DurableObject {
       plan: this.planOf(u),
       aiUsage: this.sql.exec('SELECT month, kind, n FROM usage WHERE uid = ? ORDER BY month', u.id).toArray(),
       subscription: this.billingExport(u),
+      studyBackup: this.syncExport(u),
     };
   }
 
@@ -1208,7 +1212,7 @@ export class Hub extends DurableObject {
       let body = {};
       if (method === 'POST' || method === 'PUT') {
         const text = await request.text();
-        const max = path.startsWith('/api/ai/') || path === '/api/diag/ai' ? 600_000 : 64_000;
+        const max = path === '/api/sync/push' ? 1_200_000 : path.startsWith('/api/ai/') || path === '/api/diag/ai' ? 600_000 : 64_000;
         if (text.length > max) throw new HttpError(413, 'Too large');
         try {
           body = text ? JSON.parse(text) : {};
@@ -1257,6 +1261,8 @@ export class Hub extends DurableObject {
       if (path === '/api/admin/reports' && method === 'GET') return reply(200, this.adminReports(u));
       if (path === '/api/admin/errors' && method === 'GET') return reply(200, this.adminErrors(u));
       if (path === '/api/plan' && method === 'GET') return reply(200, this.planInfo(u));
+      if (path === '/api/sync/push' && method === 'POST') return reply(200, this.syncPush(u, body));
+      if (path === '/api/sync/pull' && method === 'POST') return reply(200, this.syncPull(u, body));
       if (path === '/api/billing/checkout' && method === 'POST') return reply(200, await this.checkout(u, body));
       if (path === '/api/billing/sync' && method === 'POST') return reply(200, await this.syncBilling(u));
       if (path === '/api/billing/cancel' && method === 'POST') return reply(200, await this.setCancel(u, true));
@@ -1320,4 +1326,4 @@ export class Hub extends DurableObject {
   }
 }
 
-Object.assign(Hub.prototype, aiMethods, billingMethods);
+Object.assign(Hub.prototype, aiMethods, billingMethods, syncMethods);

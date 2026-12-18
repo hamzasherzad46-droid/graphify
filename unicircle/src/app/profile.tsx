@@ -9,17 +9,19 @@ import { confirm } from '@/lib/confirm';
 import { downloadMyData } from '@/lib/export';
 import { showToast } from '@/lib/toast';
 import { deleteAccount } from '@/lib/social';
+import { backupBlocker, syncNow, useBackupBusy } from '@/lib/sync';
 import { useNeedsVerify } from '@/components/verify-uni';
 import { EditableAvatar, PhotoCard, usePhotoFlow } from '@/components/photo-editor';
 import { priceLabel } from '@/lib/flatmates';
 import { actions, hasSample, useApp, photoOf } from '@/store';
 import { aiLeft, aiReady } from '@/ai';
-import type { PlanInfo } from '@/data/types';
+import type { AppState, PlanInfo } from '@/data/types';
 import { colors, space, type } from '@/lib/theme';
 
 export default function Profile() {
   const s = useApp();
   const [exporting, setExporting] = useState(false);
+  const backupBusy = useBackupBusy();
   const insets = useSafeAreaInsets();
   const p = s.profile;
   const flow = usePhotoFlow();
@@ -164,6 +166,22 @@ export default function Profile() {
           <ListItem title="Privacy policy" subtitle="What’s kept, where, and for how long" left={<IconTile icon="lock-closed-outline" />} onPress={() => router.push('/privacy')} />
           <ListItem title="Contact us" subtitle="Questions, problems or feedback" left={<IconTile icon="mail-outline" />} onPress={() => router.push('/support')} />
           <ListItem
+            title="Backup and sync"
+            subtitle={backupLine(s, backupBusy)}
+            left={<IconTile icon="cloud-upload-outline" />}
+            onPress={async () => {
+              const why = backupBlocker(s);
+              if (why === 'verify') return router.push('/circle');
+              if (why) return showToast({ title: 'Backup isn’t available yet', body: 'It starts once your UniCircle account is set up.', icon: 'cloud-offline-outline' });
+              const r = await syncNow();
+              showToast(
+                r.ok
+                  ? { title: 'Backed up', body: r.pulled ? `${r.pulled} change${r.pulled === 1 ? '' : 's'} from your other devices added.` : 'Your study data is safe on the UniCircle server.', icon: 'cloud-done-outline' }
+                  : { title: 'Couldn’t back up', body: r.error || 'Try again in a moment.', icon: 'cloud-offline-outline' },
+              );
+            }}
+          />
+          <ListItem
             title="Download my data"
             subtitle={exporting ? 'Getting it ready…' : 'A copy of everything UniCircle holds about you'}
             left={<IconTile icon="download-outline" />}
@@ -211,4 +229,19 @@ function planLine(plan?: PlanInfo) {
   if (plan.aiNeedsVerify) return 'Confirm your university email in the Circle tab to use UniCircle AI. Until then, study tools run on this phone.';
   const left = aiLeft('assistant', plan);
   return `${aiLeft('summaries', plan)} AI summaries and ${left} assistant requests left this month. See your plan.`;
+}
+
+/** One line on the backup: when it last ran, or what's stopping it. */
+function backupLine(s: AppState, busy: boolean) {
+  if (busy) return 'Backing up…';
+  const why = backupBlocker(s);
+  if (why === 'off') return 'Not available in this copy of UniCircle';
+  if (why === 'account') return 'Starts once your account is set up';
+  if (why === 'verify') return 'Confirm your university email in Circle to back up';
+  const b = s.backup?.uid === s.account?.id ? s.backup : undefined;
+  if (b?.error) return `Couldn’t back up: ${b.error} Tap to try again.`;
+  if (!b?.at) return 'Lectures, flashcards and plans, kept safe and on every phone you use';
+  const mins = Math.round((Date.now() - new Date(b.at).getTime()) / 60000);
+  const when = mins < 1 ? 'just now' : mins < 60 ? `${mins} min ago` : mins < 1440 ? `${Math.round(mins / 60)} h ago` : new Date(b.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return `Backed up ${when} · ${b.items ?? 0} item${b.items === 1 ? '' : 's'}`;
 }

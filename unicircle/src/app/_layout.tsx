@@ -8,6 +8,7 @@ import { hydrate, useApp, useHydrated } from '@/store';
 import { applyTheme, colors, space, type } from '@/lib/theme';
 import { ToastHost } from '@/components/toast';
 import { reportError, startSocial } from '@/lib/social';
+import { startBackup } from '@/lib/sync';
 import { Button } from '@/components/ui';
 import { ScreenEnter } from '@/components/screen-enter';
 
@@ -66,7 +67,10 @@ export default function RootLayout() {
   }, []);
   // Friends and messages: connect once the saved data is loaded and there's an account to use.
   useEffect(() => {
-    if (ready && profile.onboarded) startSocial();
+    if (ready && profile.onboarded) {
+      startSocial();
+      startBackup();
+    }
   }, [ready, profile.onboarded]);
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {

@@ -78,6 +78,8 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
+/** Runs `l` after every change to the app's data. Returns a function that stops it. */
+export const subscribeStore = subscribe;
 
 export function useApp(): AppState {
   return useSyncExternalStore(
@@ -126,7 +128,7 @@ function touchStudy() {
 }
 
 /** Ids used by the made-up semester (they're fixed, so they can be found and taken out again). */
-function sampleIds(): Set<string> {
+export function sampleIds(): Set<string> {
   const x = buildSeed(true);
   const all = [...x.modules, ...x.sessions, ...x.assignments, ...x.lectures, ...x.decks, ...x.quizzes, ...x.exams, ...x.reminders, ...x.money.lines, ...x.money.spends, ...(x.money.saves ?? [])];
   return new Set(all.map((i) => i.id));

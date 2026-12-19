@@ -1,6 +1,6 @@
 # UniCircle: technical audit against the master brief
 
-18 December 2026. Covers the app (`src/`), the chat server (`chat-worker/`, Cloudflare Workers and a
+18 December 2026, updated 19 December after stage 7. Covers the app (`src/`), the chat server (`chat-worker/`, Cloudflare Workers and a
 SQLite Durable Object), the AI server (`server/`, written but not deployed) and the old Node chat
 server (`chat-server/`, no longer used).
 
@@ -10,6 +10,46 @@ Status words used below:
 - **Partly**: built, but missing something the brief asks for.
 - **Missing**: not built.
 - **Misleading**: built, but it claims more than it does. These are fixed first.
+
+## 0. Where things stand after stage 7 (19 December 2026)
+
+All seven stages are built, tested and live on the test site, with payments in Stripe test mode
+only. The six blockers in the summary below are fixed: honest AI labels (stage 1), start fresh by
+default (stage 1), the photo setting hidden (stage 1), sign-in on a new phone (stage 1), backup and
+sync (stage 4), and real AI with Plus subscriptions (stages 2 and 3).
+
+| Stage | What it added |
+| --- | --- |
+| 1 | Honest labels, start fresh, new-phone sign-in, Download my data, clash warnings, server tests |
+| 2 | UniCircle AI on Cloudflare Workers AI, monthly Free and Plus allowances, transcription |
+| 3 | Plus with Stripe (test mode): checkout, restore, cancel, resume, webhooks |
+| 4 | Backup and sync of study data |
+| 5 | University communities, course and year groups, societies, private study groups |
+| — | Strict privacy policy, automatic clean-up of old data, Apple privacy details |
+| 6 | Notifications: messages, groups, friend requests, deadline reminders |
+| 7 | Focus timer (Pomodoro) and timed mock exams with marking and results |
+
+**Still to do**
+
+- Apple in-app purchase, and the App Store build (needs the Apple Developer Program, $99 a year).
+  That build also turns on message notifications in the iPhone app.
+- Try on a real iPhone: notifications, recording and transcription.
+- Move the in-app (Playwright) checks into the repo.
+- Progress over time (charts), a month calendar, events, a "next class" notification, photo and
+  file sharing, location sharing.
+- Owner actions: the Stripe test key in Cloudflare, the Workers AI paid plan before real students
+  use AI, the ICO fee, a name for "Who we are" in the privacy policy, data processing agreements
+  with Cloudflare and Brevo.
+
+**Risks**
+
+- Sync keeps the latest change by the phone's clock, so a phone with the wrong time can win.
+- Messages aren't end-to-end encrypted (the server can read them, as with most chat apps).
+- Workers AI's free allowance is small; heavy use needs the paid plan (about $5 a month).
+- AI marking of written answers is a guide, not an examiner, and the app says so.
+- Accounts inactive for 2 years are deleted automatically (as the privacy policy says).
+- One Durable Object holds all social data: fine for a beta, shard by university later.
+- The Stripe account is shared with another project; its webhook also receives UniCircle events.
 
 ## 1. Summary
 
@@ -44,8 +84,8 @@ Priority: **P0** blocks a beta, **P1** is needed for a good beta, **P2** can fol
 | Next lecture and countdown | Works | Counts down, then fills while on | |
 | Daily tasks and priorities | Works | Built from coursework, flashcards due, revision plans and classes | |
 | Upcoming deadlines | Works | Inside priorities; full list in Plan → Coursework | |
-| Study streaks and progress | Partly | Streak shown; no progress over time | P2 |
-| Notifications | Missing | No push or local notifications | P1 |
+| Study streaks and progress | Partly | Streak, focus minutes and mock exam scores; no chart over time yet | P2 |
+| Notifications | Works | **Stage 6**: messages, groups, friend requests, deadlines and the focus timer, each switchable. Web push tested; delivery to a real iPhone not yet tried | |
 
 ### Plan
 
@@ -57,7 +97,7 @@ Priority: **P0** blocks a beta, **P1** is needed for a good beta, **P2** can fol
 | Assignment and exam deadlines | Works | Coursework tab, exams in Study | |
 | Recurring events | Partly | Classes repeat weekly; reminders and other events don't repeat | P2 |
 | Calendar synchronisation | Partly | One-off import from a university iCal link; no ongoing refresh | P1 |
-| Timetable conflict detection | Missing | **Added in stage 1** | P1 |
+| Timetable conflict detection | Works | **Stage 1**: clashing classes are flagged | |
 | Deadline reminders | Works | **Added in stage 6**: the day before and 2 hours before; the phone apps set them on the phone (not yet tried on a real iPhone) | |
 
 ### Study
@@ -69,20 +109,20 @@ Priority: **P0** blocks a beta, **P1** is needed for a good beta, **P2** can fol
 | Multiple-choice quizzes | Works | | |
 | Timed mock exams | Works | **Added in stage 7**: made from a module's notes by UniCircle AI (or on the phone), sat against the clock, handed in when time's up, marked (multiple choice on the phone, written answers by AI against a mark scheme), results with model answers | |
 | Study sessions and focus timer | Works | **Added in stage 7**: rounds with short and long breaks, pause, ending early, keeps time with the app closed, logs minutes per module, counts towards the streak, notifies when a round ends | |
-| Personal progress analytics | Partly | Exam readiness and quiz scores only | P2 |
-| AI study assistant | **Misleading** | Without the AI server, "Ask AI" quotes the student's notes. **Relabelled in stage 1** | P0 |
-| Revision planning | Partly | Day-by-day plan per exam, made by rules on the phone | P1 |
+| Personal progress analytics | Partly | Exam readiness, quiz and mock exam scores, focus minutes today and this week; no trends yet | P2 |
+| AI study assistant | Works | **Stage 2**: UniCircle AI answers from the student's notes with quotes; when it can't run, the phone's tool is labelled "Ask your notes" | |
+| Revision planning | Works | Day-by-day plan per exam: by UniCircle AI on Plus, by rules on the phone on Free | |
 
 ### UniCircle AI
 
 | Brief item | Status | Notes | Priority |
 | --- | --- | --- | --- |
-| Upload permitted lecture recordings | Partly | Records on the phone with a permission reminder; no upload | P1 |
-| Transcription with timestamps | Missing | Live captions on the web only; the server returns 501 | P1 |
-| Summaries, key topics, flashcards, quizzes | **Misleading** | Real AI only if `server/` is deployed (it isn't); otherwise the phone picks sentences. **Relabelled in stage 1** | P0 |
-| Revision packs, source-linked explanations | Missing | | P2 |
+| Upload permitted lecture recordings | Works | **Stage 2**: sent for transcription and not kept on the server | |
+| Transcription with timestamps | Works | **Stage 2**: Workers AI Whisper, charged by real length. The iPhone recording setting isn't tried on a real phone yet; very long recordings (over 2 hours or 25 MB) aren't supported | |
+| Summaries, key topics, flashcards, quizzes | Works | **Stage 2**: UniCircle AI, with honest labels when the phone's own tools are used instead | |
+| Revision packs, source-linked explanations | Works | **Stage 2**: revision packs on Plus; answers quote the notes they came from | |
 | Editable and exportable notes | Partly | Notes are editable; export only through the full data export (stage 1) | P2 |
-| Monthly AI usage limits | Missing | Needs the AI provider decision and server-side counting | P1 |
+| Monthly AI usage limits | Works | **Stage 2**: counted on the server per month, separate Free and Plus allowances, nothing unlimited | |
 
 ### Circle
 
@@ -91,13 +131,13 @@ Priority: **P0** blocks a beta, **P1** is needed for a good beta, **P2** can fol
 | Friends-only network, no follower counts | Works | | |
 | Friend requests | Works | | |
 | University-only access | Works | Proved by a code sent to a university email | |
-| Communities; course, year and class group chats | Missing | Communities were removed earlier at the owner's request. The brief asks for them back | P1 |
+| Communities; course, year and class group chats | Works | **Stage 5**: university community, course and year group, societies, private study groups. No followers or popularity counts | |
 | Private messaging | Works | Real time, tested with long messages | |
-| Group messaging | Missing | | P1 |
+| Group messaging | Works | **Stage 5**: live, with unread counts, muting, reporting and removal | |
 | Photo and document sharing | Missing | Needs file storage and photo checks | P2 |
-| Events and societies | Missing | | P2 |
+| Events and societies | Partly | Societies added in stage 5; events not yet | P2 |
 | Reporting, blocking, moderation | Works | Word filter, report, block, auto-pause after 3 reporters, admin suspend | |
-| Privacy controls | **Misleading** | Photo "Friends / Everyone" does nothing because photos stay on the phone. **Hidden in stage 1** until photos are shared | P0 |
+| Privacy controls | Works | The photo setting is hidden until photos are shared (stage 1); online status is shown to friends only | |
 
 ### Money
 
@@ -120,27 +160,28 @@ Priority: **P0** blocks a beta, **P1** is needed for a good beta, **P2** can fol
 
 ### Subscriptions
 
-All **Missing**: plans, server-side entitlements, usage counting, payments, restore and
-cancellation. This is P1 and depends on decisions B and C in section 5.
+**Stage 3**, Stripe test mode: Free (£0), Plus (£4.99 a month or £39.99 a year), decided on the
+server from Stripe's records, with restore, cancel at period end, resume and Stripe's billing page.
+Live payments are off. Apple in-app purchase for the iPhone app isn't built (decision B).
 
 ## 3. Platform and backend audit
 
 | Brief requirement | Today | Gap and plan | Priority |
 | --- | --- | --- | --- |
-| Production-ready authentication | Device token plus a university-email code. No passwords are stored | No sign-in on a second phone. **Stage 1** adds email-code sign-in to an existing account | P0 |
+| Production-ready authentication | Device token plus a university-email code. No passwords are stored | **Stage 1**: sign in on a new phone with the same email code | Works |
 | PostgreSQL | SQLite in a Cloudflare Durable Object | **Keep SQLite.** It's real SQL, strongly consistent, already live, free and inside the existing stack. Postgres would add a hosted database, a connection pooler and cost, for no gain at beta size. Revisit past about 20,000 active students (shard by university) | — |
 | Row-level security | Every read and write goes through server methods that check same university, blocks, suspension and admin | Covered by the safety tests (now in the repo). Keep it this way: no direct database access from the app | Works |
 | Secure file storage | None | Needed for shared photos, documents and audio. Use Cloudflare R2, private, with signed links | P2 |
-| Server-side API | Yes, for social features | Study data has no server copy. Encrypted backup and sync is the next big piece | P1 |
-| AI integration | `server/` (Claude) written, not deployed | Decision A | P1 |
-| Payments | None | Decisions B and C | P1 |
-| Push notifications | None | Expo push service (free); needs the Apple Developer account for iPhone | P1 |
-| Error monitoring | None | Turn on Cloudflare Workers logs (free) and add a small app-crash report endpoint | P1 |
+| Server-side API | Yes, for social features and study data | **Stage 4**: backup and sync of study data; a new phone gets it back | Works |
+| AI integration | Cloudflare Workers AI | **Stage 2**. The provider layer is ready for OpenAI | Works |
+| Payments | Stripe, test mode only | **Stage 3**. Live payments stay off until you say so. Apple in-app purchase needs the Apple Developer Program | Partly |
+| Push notifications | Web push and Expo push | **Stage 6**. Message notifications in the iPhone app need the App Store build (Expo project and Apple account) | Partly |
+| Error monitoring | App errors reported to our own server | Message and place only, kept 90 days | Works |
 | Analytics | None | Privacy-friendly counts on our own server (no third-party trackers), so the App Store label stays "no tracking" | P2 |
 | Account deletion | Works | Profile → Delete account clears the server and the phone | |
-| Data export | Missing | **Stage 1** adds Profile → Download my data | P0 |
+| Data export | Profile → Download my data | **Stage 1**, extended at every stage since | Works |
 | UK GDPR | Privacy policy, rights, ICO, deletion | Export added in stage 1. Still needs a record of processing and data processing agreements with Cloudflare and Brevo (both offer standard ones) | P1 |
-| Automated tests | Test scripts lived outside the repo | **Stage 1** moves the server tests into `chat-worker/test` with `npm test` | P0 |
+| Automated tests | 14 server suites in `chat-worker/test` (`npm test`) | The in-app checks (Playwright) run from outside the repo; moving them in is still to do | Partly |
 
 ## 4. Quality requirements
 
@@ -167,7 +208,7 @@ cancellation. This is P1 and depends on decisions B and C in section 5.
 
 | Stage | Scope | Needs |
 | --- | --- | --- |
-| 1 (this round) | Honest AI labels, start fresh by default, hide the photo setting, sign-in on a new phone, data export, timetable clash warnings, server tests in the repo | Nothing |
+| 1 | Honest AI labels, start fresh by default, hide the photo setting, sign-in on a new phone, data export, timetable clash warnings, server tests in the repo | Nothing |
 | 2 | Server-side plans, entitlements and monthly usage counters; real AI behind them (summaries, flashcards, quizzes, Ask, transcription with timestamps); error logging | Decision A |
 | 3 | Plus subscriptions on the website (Stripe test mode, then live): checkout, restore, cancel, webhooks verified on the server | Decision C |
 | 4 | Encrypted backup and sync of study data, so a new phone gets everything back | — |
@@ -175,16 +216,20 @@ cancellation. This is P1 and depends on decisions B and C in section 5.
 | 6 | Notifications: deadline reminders, messages, next class | Apple Developer account for iPhone |
 | 7 | Focus timer, timed mock exams, progress analytics, month view, events | — |
 
+All seven stages are done (section 0). Left over from this plan: progress over time, the month
+view and events (stage 7), and a "next class" notification (stage 6).
+
 ## 7. Known risks
 
 - **Single Durable Object.** All social data lives in one object. That's fine for a beta, but it's
   one place to fail and one throughput limit. Plan to shard by university later.
-- **Study data only on the phone** until stage 4. A lost phone loses notes.
+- **Study data only on the phone**: fixed in stage 4 (backup and sync, once the university email is
+  confirmed). Recordings, Money and photos still stay on the phone only.
 - **Email delivery.** Codes go through Brevo's free plan, so heavy use could hit its daily limit.
   Rotate the Brevo key that appeared in an earlier tool log.
 - **App Store.** Selling Plus inside the iPhone app with Stripe would be rejected; use in-app
   purchase there (decision B).
-- **AI cost.** Workers AI's free allowance is daily. Plus limits must be enforced on the server
-  before AI is opened to everyone.
+- **AI cost.** Workers AI's free allowance is daily. Monthly limits are enforced on the server
+  (stage 2), but real use needs the Workers AI paid plan.
 - **Old services.** The old Render chat service and Key Value store are still running; delete them
   once the owner confirms.

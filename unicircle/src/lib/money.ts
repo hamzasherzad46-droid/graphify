@@ -138,3 +138,28 @@ export const gbp = (n: number, pence = false) => {
 };
 /** Pounds, with pence only when there are any: £12, £3.20. */
 export const gbpp = (n: number) => gbp(n, Math.round(n * 100) % 100 !== 0);
+
+// ---------------------------------------------------------------------------------------------
+// Month by month
+
+export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const monthStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
+const nextMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth() + 1, 1);
+
+/** Spent in each of the last `n` months, oldest first, ending with this month. */
+export function monthTotals(m: Money, now = new Date(), n = 6): { start: Date; total: number }[] {
+  const first = new Date(now.getFullYear(), now.getMonth() - n + 1, 1);
+  return Array.from({ length: n }, (_, i) => {
+    const start = new Date(first.getFullYear(), first.getMonth() + i, 1);
+    return { start, total: sum(between(m.spends, start, nextMonth(start))) };
+  });
+}
+
+/** A month's spending by category, biggest first, with what was spent in each. */
+export function monthByCategory(m: Money, start: Date): { key: SpendCategory; amount: number; items: Spend[] }[] {
+  const by = new Map<SpendCategory, Spend[]>();
+  for (const x of between(m.spends, start, nextMonth(start))) by.set(x.category, [...(by.get(x.category) || []), x]);
+  return [...by.entries()]
+    .map(([key, items]) => ({ key, amount: sum(items), items: items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) }))
+    .sort((a, b) => b.amount - a.amount);
+}

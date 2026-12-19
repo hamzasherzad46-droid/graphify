@@ -8,7 +8,7 @@ import { useNow } from '@/lib/useNow';
 import { showToast } from '@/lib/toast';
 import { colors, radius, space, type } from '@/lib/theme';
 import { relativeDay } from '@/lib/date';
-import { budget, budgetShort, catOf, gbp, gbpp, leftoverOffer, nextInstalment, paysMonthly, repeats, savedThisMonth, savedTotal, weekStats, type WeekStats } from '@/lib/money';
+import { budget, budgetShort, catOf, gbp, gbpp, leftoverOffer, monthTotals, MONTH_NAMES, nextInstalment, paysMonthly, repeats, savedThisMonth, savedTotal, weekStats, type WeekStats } from '@/lib/money';
 import { generalTip, smartTip, type MoneyTip } from '@/lib/money-tips';
 import { TOPICS, TOPIC_ORDER, type TopicKey } from '@/lib/money-links';
 import { fmtDate } from '@/lib/date';
@@ -71,6 +71,17 @@ export default function MoneyTab() {
       <TipCard m={m} w={w} now={now} />
 
       <ThisWeek w={w} />
+
+      {m.spends.length ? (
+        <Group style={{ marginTop: space.md }}>
+          <ListItem
+            title="Month by month"
+            subtitle={`${MONTH_NAMES[now.getMonth()]} so far: ${gbpp(monthTotals(m, now, 1)[0].total)}`}
+            left={<IconTile icon="bar-chart-outline" />}
+            onPress={() => router.push('/money/months' as never)}
+          />
+        </Group>
+      ) : null}
 
       <Savings m={m} now={now} />
 

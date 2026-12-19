@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { shareNotes } from '@/lib/notes-export';
 import { Button, Card, Empty, FadeIn, IconButton, Row, Segmented, SheetHeader, Tag } from '@/components/ui';
 import { Stepper } from '@/components/study-path';
 import { actions, moduleById, useApp } from '@/store';
@@ -90,6 +91,12 @@ export default function LectureScreen() {
       router.back();
     });
   const allDone = !j.next;
+  const share = () =>
+    shareNotes(lecture, m.name)
+      .then((how) => {
+        if (how === 'saved') showToast({ title: 'Notes saved', body: 'As a text file in your downloads.', icon: 'download-outline', quiet: true });
+      })
+      .catch(() => showToast({ title: 'Couldn’t share the notes', body: 'Try again in a moment.', icon: 'alert-circle-outline' }));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -97,7 +104,12 @@ export default function LectureScreen() {
         title={m.name}
         onClose={() => router.back()}
         closeIcon="chevron-back"
-        right={<IconButton icon="trash-outline" size={40} label="Delete lecture" onPress={remove} />}
+        right={
+          <Row gap={space.sm}>
+            <IconButton icon="share-outline" size={40} label="Share notes" onPress={share} />
+            <IconButton icon="trash-outline" size={40} label="Delete lecture" onPress={remove} />
+          </Row>
+        }
       />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
         <FadeIn style={{ paddingHorizontal: space.xl }}>

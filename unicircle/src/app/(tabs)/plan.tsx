@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Chip, DateTile, Empty, FadeIn, Group, IconButton, ListItem, PressableScale, Row, Screen, Section, Segmented, Tag } from '@/components/ui';
 import { AssignmentCard } from '@/components/items';
+import { MonthCalendar } from '@/components/month';
 import { Timetable, TimetableRow, weekHours } from '@/components/timetable';
 import { moduleById, sessionsOn, useApp } from '@/store';
 import { useNow } from '@/lib/useNow';
@@ -14,23 +15,29 @@ import { colors, space, type } from '@/lib/theme';
 import { addDays, DAY_NAMES, DAY_SHORT, daysUntil, fmtTime, isSameDay, minutesOf, startOfWeek, timeAgo, weekday } from '@/lib/date';
 import type { ClassSession } from '@/data/types';
 
-type Tab = 'Timetable' | 'Coursework';
+type Tab = 'Timetable' | 'Calendar' | 'Coursework';
 
 export default function Plan() {
   const s = useApp();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>('Timetable');
   useEffect(() => {
-    if (params.tab === 'Coursework') setTab('Coursework');
+    if (params.tab === 'Coursework' || params.tab === 'Calendar') setTab(params.tab);
   }, [params.tab]);
 
   return (
     <Screen
       title="Plan"
-      right={<IconButton icon="add" label="Add" onPress={() => router.push({ pathname: '/add', params: { type: tab === 'Timetable' ? 'class' : 'assignment' } })} />}
+      right={
+        <IconButton
+          icon="add"
+          label={tab === 'Calendar' ? 'New reminder' : tab === 'Timetable' ? 'Add a class' : 'Add coursework'}
+          onPress={() => (tab === 'Calendar' ? router.push('/reminder') : router.push({ pathname: '/add', params: { type: tab === 'Timetable' ? 'class' : 'assignment' } }))}
+        />
+      }
     >
-      <Segmented options={['Timetable', 'Coursework'] as Tab[]} value={tab} onChange={setTab} style={{ marginHorizontal: space.xl }} />
-      {tab === 'Timetable' ? <Week /> : <Coursework />}
+      <Segmented options={['Timetable', 'Calendar', 'Coursework'] as Tab[]} value={tab} onChange={setTab} style={{ marginHorizontal: space.xl }} />
+      {tab === 'Timetable' ? <Week /> : tab === 'Calendar' ? <MonthCalendar /> : <Coursework />}
     </Screen>
   );
 }

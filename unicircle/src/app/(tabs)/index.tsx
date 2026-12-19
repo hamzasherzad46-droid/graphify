@@ -218,8 +218,15 @@ function Reminders() {
     showToast({ title: 'Reminder added', body: 'For today. Tap it to set a time or another day.' });
   };
   const toggle = (id: string, done: boolean) => {
+    const before = (getState().reminders || []).find((r) => r.id === id);
     actions.toggleReminder(id);
-    if (!done) showToast({ title: 'Ticked off', icon: 'checkmark-circle', quiet: true, action: { label: 'Undo', onPress: () => actions.toggleReminder(id) } }, 3500);
+    if (done || !before) return;
+    const after = (getState().reminders || []).find((r) => r.id === id);
+    if (before.repeat && after && !after.done) {
+      // A repeating reminder moves on to its next day or week.
+      const next = reminderWhen({ ...after, repeat: undefined }, new Date()).label;
+      showToast({ title: 'Done', body: `Next one: ${next}.`, icon: 'checkmark-circle', quiet: true, action: { label: 'Undo', onPress: () => actions.putReminder(before) } }, 4500);
+    } else showToast({ title: 'Ticked off', icon: 'checkmark-circle', quiet: true, action: { label: 'Undo', onPress: () => actions.toggleReminder(id) } }, 3500);
   };
 
   return (

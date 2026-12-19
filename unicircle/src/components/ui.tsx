@@ -701,6 +701,8 @@ export function Segmented<T extends string>({
     }).start();
   }, [idx, x]);
   const seg = width ? (width - 8) / options.length : 0;
+  // Narrow segments (three on a small phone) get slightly smaller text, so no word is cut off.
+  const fontSize = seg && seg < 96 ? 13.5 : 15;
   return (
     <View
       style={[S().segmented, style]}
@@ -733,7 +735,7 @@ export function Segmented<T extends string>({
               type.caption,
               {
                 fontWeight: "700",
-                fontSize: 15,
+                fontSize,
                 color: o === value ? colors.ink : colors.textMuted,
               },
             ]}

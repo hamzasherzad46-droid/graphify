@@ -10,6 +10,7 @@ import { uid } from '@/lib/id';
 import { addDays, isSameDay, startOfDay } from '@/lib/date';
 import { moduleColors } from '@/lib/theme';
 import { calendarKey } from '@/lib/ics';
+import { nextRepeat } from '@/lib/repeat';
 
 const KEY = 'unicircle:v1';
 const DATA_VERSION = 2;
@@ -340,16 +341,27 @@ export const actions = {
   },
 
   // Reminders
-  addReminder(text: string, due?: string, timed?: boolean): string {
+  addReminder(text: string, due?: string, timed?: boolean, repeat?: Reminder['repeat']): string {
     const id = uid('rem');
-    patch('reminders', (l) => [...(l || []), { id, text, due, timed: due ? timed : undefined, done: false, createdAt: new Date().toISOString() }]);
+    patch('reminders', (l) => [...(l || []), { id, text, due, timed: due ? timed : undefined, repeat: due ? repeat : undefined, done: false, createdAt: new Date().toISOString() }]);
     return id;
   },
-  updateReminder(id: string, p: Partial<Pick<Reminder, 'text' | 'due' | 'timed'>>) {
-    patch('reminders', (l) => replaceById(l || [], id, (r) => ({ ...r, ...p })));
+  updateReminder(id: string, p: Partial<Pick<Reminder, 'text' | 'due' | 'timed' | 'repeat'>>) {
+    patch('reminders', (l) => replaceById(l || [], id, (r) => ({ ...r, ...p, repeat: (p.due ?? r.due) ? ('repeat' in p ? p.repeat : r.repeat) : undefined })));
   },
+  /** Ticks a reminder off (or back on). A repeating one moves to its next day or week instead. */
   toggleReminder(id: string) {
-    patch('reminders', (l) => replaceById(l || [], id, (r) => ({ ...r, done: !r.done, doneAt: r.done ? undefined : new Date().toISOString() })));
+    patch('reminders', (l) =>
+      replaceById(l || [], id, (r) =>
+        r.repeat && r.due && !r.done
+          ? { ...r, due: nextRepeat(r), doneAt: new Date().toISOString() }
+          : { ...r, done: !r.done, doneAt: r.done ? undefined : new Date().toISOString() },
+      ),
+    );
+  },
+  /** Puts a reminder back exactly as it was (Undo after ticking off a repeating one). */
+  putReminder(r: Reminder) {
+    patch('reminders', (l) => replaceById(l || [], r.id, () => r));
   },
   removeReminder(id: string) {
     patch('reminders', (l) => (l || []).filter((r) => r.id !== id));

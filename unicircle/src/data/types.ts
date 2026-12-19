@@ -315,11 +315,15 @@ export interface Money {
 }
 
 /** Something the student asked to be reminded about. `due` is a day, or a day and time when `timed`. */
+export type ReminderRepeat = 'daily' | 'weekly';
+
 export interface Reminder {
   id: ID;
   text: string;
   due?: string;
   timed?: boolean;
+  /** Comes back every day or week: ticking it off moves it to the next one. */
+  repeat?: ReminderRepeat;
   done: boolean;
   doneAt?: string;
   createdAt: string;

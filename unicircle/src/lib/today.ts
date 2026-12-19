@@ -212,7 +212,8 @@ export function reminderWhen(r: Reminder, now: Date): ReminderWhen {
   const time = r.timed ? ` at ${fmtTime(d)}` : '';
   const day = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : n < 0 ? `${-n} days ago` : n < 7 ? DAY_NAMES[weekday(d)] : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   const base = startOfDay(d).getTime() + (r.timed ? d.getHours() * 3600e3 + d.getMinutes() * 60e3 : 23.99 * 3600e3);
-  return { label: `${late ? 'Overdue · ' : ''}${day}${time}`, overdue: late, order: n <= 0 ? base : 3e12 + base };
+  const every = r.repeat === 'daily' ? ' · Every day' : r.repeat === 'weekly' ? ' · Every week' : '';
+  return { label: `${late ? 'Overdue · ' : ''}${day}${time}${every}`, overdue: late, order: n <= 0 ? base : 3e12 + base };
 }
 
 /** Reminders for the Today screen: anything overdue, today's, undated, the next two days, and ones ticked off today. */

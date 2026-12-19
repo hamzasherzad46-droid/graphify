@@ -58,7 +58,22 @@ export function upcomingReminders(s: AppState, now = Date.now()): DueReminder[] 
       d.setHours(9, 0, 0, 0);
       at = d.getTime();
     }
-    add({ id: `r:${r.id}`, at, title: 'Reminder', body: r.text, url: '/' });
+    if (!r.repeat) {
+      add({ id: `r:${r.id}`, at, title: 'Reminder', body: r.text, url: '/' });
+      continue;
+    }
+    // A repeating one: each day or week ahead, for the next 8 days (until it's ticked off, it
+    // stays where it is, so the first can be in the past; those are skipped).
+    const step = r.repeat === 'daily' ? 1 : 7;
+    const first = new Date(at);
+    for (let k = 0, n = 0; k < 400 && n < 8; k++) {
+      const d = new Date(first.getFullYear(), first.getMonth(), first.getDate() + k * step, first.getHours(), first.getMinutes());
+      if (d.getTime() > now + 8 * 24 * HOUR) break;
+      if (d.getTime() <= now + 30_000) continue;
+      const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      add({ id: `r:${r.id}:${ymd}`, at: d.getTime(), title: 'Reminder', body: r.text, url: '/' });
+      n++;
+    }
   }
 
   return out.sort((x, y) => x.at - y.at).slice(0, REMINDERS_MAX);

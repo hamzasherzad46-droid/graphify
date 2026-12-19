@@ -33,7 +33,11 @@ export async function ask(): Promise<DevicePermission> {
 
 export function start(onOpen: (url: string) => void) {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+    // The focus timer says so itself while the app is open.
+    handleNotification: async (n) => {
+      const quiet = String(n.request.content.data?.id ?? '').startsWith('focus');
+      return { shouldShowBanner: !quiet, shouldShowList: !quiet, shouldPlaySound: false, shouldSetBadge: false };
+    },
   });
   if (Platform.OS === 'android') {
     Notifications.setNotificationChannelAsync('default', { name: 'UniCircle', importance: Notifications.AndroidImportance.DEFAULT }).catch(() => {});
@@ -73,7 +77,7 @@ export async function scheduleLocal(list: DueReminder[]): Promise<void> {
   await Notifications.cancelAllScheduledNotificationsAsync();
   for (const r of list) {
     await Notifications.scheduleNotificationAsync({
-      content: { title: r.title, body: r.body, data: { url: r.url } },
+      content: { title: r.title, body: r.body, data: { url: r.url, id: r.id }, ...(r.id.startsWith('focus') ? { sound: 'default' } : {}) },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, ...(Platform.OS === 'android' ? { channelId: 'default' } : {}) },
     });
   }

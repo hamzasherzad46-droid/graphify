@@ -10,6 +10,7 @@ import {
   Check,
   Group,
   HeroEyebrow,
+  IconTile,
   HeroText,
   HeroTitle,
   ListItem,
@@ -25,6 +26,7 @@ import { dayName, nextClass, priorities, reminderDue, reminderWhen, todaysRemind
 import { showToast } from '@/lib/toast';
 import { colors, space, type } from '@/lib/theme';
 import { useNow } from '@/lib/useNow';
+import { clock, leftMs, ROUNDS, useSecond } from '@/lib/focus';
 import { DAY_NAMES, fmtDate, greeting, minutesOf, weekday } from '@/lib/date';
 
 const TONE = () => ({ danger: colors.danger, warning: colors.warning, blue: colors.blue, lavender: colors.lavenderInk, muted: colors.textMuted });
@@ -54,6 +56,7 @@ export default function Today() {
       }
     >
       <View style={{ paddingHorizontal: space.xl }}>
+        {s.timer ? <FocusRunning /> : null}
         <NextClassHero next={next} hasClasses={s.sessions.length > 0} />
       </View>
 
@@ -88,7 +91,7 @@ function NextClassHero({ next, hasClasses }: { next: ReturnType<typeof nextClass
     return (
       <Card tone="navy" style={{ padding: space.xl }}>
         <HeroEyebrow>{hasClasses ? 'No classes this week' : 'Your timetable'}</HeroEyebrow>
-        <HeroTitle>{hasClasses ? 'Enjoy the breathing room.' : 'Add your classes and your next one will show here.'}</HeroTitle>
+        <HeroTitle>{hasClasses ? 'Enjoy the breathing room.' : 'Add your classes to see the next one here.'}</HeroTitle>
         {!hasClasses && (
           <Button label="Add your timetable" icon="add" variant="accent" small onPress={() => router.push({ pathname: '/add', params: { type: 'class' } })} style={{ alignSelf: 'flex-start', marginTop: space.xl }} />
         )}
@@ -265,5 +268,29 @@ function Reminders() {
         </Row>
       </Group>
     </Section>
+  );
+}
+
+/** The focus timer, while it's going: time left, and a way back to it. */
+function FocusRunning() {
+  const s = useApp();
+  const now = useSecond();
+  const t = s.timer;
+  if (!t) return null;
+  const m = t.moduleId ? s.modules.find((x) => x.id === t.moduleId) : undefined;
+  const paused = t.pausedLeft != null;
+  const title =
+    t.phase === 'ready'
+      ? `Round ${t.round} of ${ROUNDS} is next`
+      : `${t.phase === 'focus' ? 'Focus' : t.phase === 'long' ? 'Long break' : 'Break'} · ${clock(leftMs(t, now))}${paused ? ' · paused' : ' left'}`;
+  return (
+    <Group style={{ marginHorizontal: 0, marginBottom: space.md }}>
+      <ListItem
+        title={title}
+        subtitle={t.phase === 'ready' ? 'Tap to start it' : m?.name ?? (t.phase === 'focus' ? 'Focus timer' : 'Back to it soon')}
+        left={<IconTile icon={t.phase === 'focus' ? 'timer-outline' : t.phase === 'ready' ? 'play-outline' : 'cafe-outline'} color={t.phase === 'focus' ? colors.blue : colors.success} bg={t.phase === 'focus' ? colors.blueSoft : colors.successSoft} />}
+        onPress={() => router.push('/focus' as never)}
+      />
+    </Group>
   );
 }

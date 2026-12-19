@@ -11,6 +11,8 @@ import { reportError, startSocial } from '@/lib/social';
 import { startBackup } from '@/lib/sync';
 import { startGroups } from '@/lib/groups';
 import { startPush } from '@/lib/push';
+import { startFocusClock } from '@/lib/focus';
+import { checkMockTimes } from '@/lib/mock';
 import { Button } from '@/components/ui';
 import { ScreenEnter } from '@/components/screen-enter';
 
@@ -74,6 +76,8 @@ export default function RootLayout() {
       startGroups();
       startBackup();
       startPush();
+      // The focus timer and mock exams keep time on every screen.
+      startFocusClock(checkMockTimes);
     }
   }, [ready, profile.onboarded]);
   useEffect(() => {
@@ -109,6 +113,8 @@ export default function RootLayout() {
             <Stack.Screen name="reminder" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="group/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="group/info" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="focus" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="mock/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           </Stack>
           <ToastHost />
         </View>

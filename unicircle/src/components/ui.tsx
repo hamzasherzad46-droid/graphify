@@ -550,6 +550,8 @@ export function Button({
       ]}
       accessibilityRole="button"
       accessibilityLabel={label}
+      disabled={!!disabled || !!loading}
+      aria-busy={!!loading}
     >
       {loading ? (
         <ActivityIndicator color={fg} size="small" />

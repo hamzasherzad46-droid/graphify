@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Empty, FadeIn, PressableScale, Ring, Row, SheetHeader } from '@/components/ui';
 import { actions, examReadiness, moduleById, useApp } from '@/store';
 import { ai, AI_WORDS } from '@/ai';
+import { mockStatus, mocksFor, percent } from '@/lib/mock';
 import { colors, radius, space, type } from '@/lib/theme';
 import { daysUntil, fmtDate, fmtTime, isSameDay, relativeDay } from '@/lib/date';
 import { uid } from '@/lib/id';
@@ -161,6 +162,30 @@ export default function ExamScreen() {
               </Row>
             </Card>
           ))}
+          {mocksFor(s, exam.moduleId).slice(0, 3).map((x) => {
+            const st = mockStatus(x);
+            return (
+              <Card key={x.id} onPress={() => router.push(`/mock/${x.id}` as never)} style={{ padding: space.lg }}>
+                <Row gap={space.md}>
+                  <Ionicons name="document-text" size={20} color={m.color} />
+                  <Text style={[type.bodyStrong, { flex: 1 }]} numberOfLines={1}>
+                    Mock exam · {x.minutes} min
+                  </Text>
+                  <Text style={type.caption}>{st === 'done' ? `${percent(x)}%` : st === 'running' ? 'In progress' : st === 'marking' ? 'Marking…' : 'Not started'}</Text>
+                </Row>
+              </Card>
+            );
+          })}
+          <Card onPress={() => router.push({ pathname: '/mock/new', params: { moduleId: exam.moduleId, examId: exam.id } } as never)} style={{ padding: space.lg }}>
+            <Row gap={space.md}>
+              <Ionicons name="timer-outline" size={20} color={m.color} />
+              <View style={{ flex: 1 }}>
+                <Text style={type.bodyStrong}>Sit a timed mock exam</Text>
+                <Text style={[type.caption, { marginTop: 2 }]}>Made from your lecture notes, then marked</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            </Row>
+          </Card>
           <Card
             tone="lavender"
             onPress={() =>

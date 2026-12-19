@@ -8,7 +8,9 @@ import { dueCards, examReadiness, moduleById, useApp } from '@/store';
 import { AI_WORDS } from '@/ai';
 import { continueLecture, journey, nextAction, useStudyStep, type Step } from '@/lib/study';
 import { colors, space, type } from '@/lib/theme';
-import { daysUntil, fmtDate, relativeDay } from '@/lib/date';
+import { daysUntil, fmtDate, fmtTime, relativeDay } from '@/lib/date';
+import { clock, leftMs, useSecond } from '@/lib/focus';
+import { grade, mockStatus, mocksFor, percent } from '@/lib/mock';
 
 /** The path every lecture follows, shown empty before the first one. */
 const EMPTY_PATH: Step[] = [
@@ -27,6 +29,7 @@ export default function Study() {
   const carryOn = continueLecture(s);
   const totalDue = s.decks.reduce((a, d) => a + dueCards(d), 0);
   const mostDue = [...s.decks].sort((a, b) => dueCards(b) - dueCards(a))[0];
+  const mocks = mocksFor(s).slice(0, 6);
 
   return (
     <Screen title="Study" right={<IconButton icon="add" label="Add lecture notes" onPress={() => router.push({ pathname: '/add', params: { type: 'lecture' } })} />}>
@@ -91,6 +94,7 @@ export default function Study() {
         <Row gap={space.sm} style={{ marginTop: space.md, flexWrap: 'wrap' }}>
           {carryOn || s.lectures.length ? <Chip icon="mic-outline" label="Record lecture" onPress={() => router.push('/record')} /> : null}
           <Chip icon="sparkles-outline" label={AI_WORDS.ask} onPress={() => router.push('/ask')} />
+          {s.timer && s.timer.phase !== 'ready' ? <RunningChip /> : <Chip icon="timer-outline" label="Focus timer" onPress={() => router.push('/focus' as never)} />}
         </Row>
       </View>
 
@@ -168,6 +172,44 @@ export default function Study() {
         )}
       </Section>
 
+      <Section title="Mock exams" action="New" onAction={() => router.push('/mock/new' as never)}>
+        {mocks.length ? (
+          <Group>
+            {mocks.map((m) => {
+              const mod = moduleById(s, m.moduleId);
+              const st = mockStatus(m);
+              const sub =
+                st === 'done'
+                  ? `${m.score}/${m.total} · ${grade(percent(m))}`
+                  : st === 'marking'
+                    ? 'Marking…'
+                    : st === 'running'
+                      ? `In progress · ends ${fmtTime(new Date(m.endsAt ?? Date.now()))}`
+                      : `Not started · ${m.minutes} min · ${m.questions.length} questions`;
+              return (
+                <ListItem
+                  key={m.id}
+                  eyebrow={st === 'running' ? 'Timer running' : undefined}
+                  eyebrowColor={colors.blue}
+                  title={m.title}
+                  subtitle={`${sub}`}
+                  left={st === 'done' ? <Ring value={percent(m) / 100} size={44} color={mod.color} /> : <IconTile icon="document-text-outline" color={mod.color} bg={mod.color + '1A'} />}
+                  onPress={() => router.push(`/mock/${m.id}` as never)}
+                />
+              );
+            })}
+          </Group>
+        ) : (
+          <Empty
+            icon="document-text-outline"
+            title="No mock exams yet"
+            body="Sit a timed paper made from your lecture notes, then see your marks and what to go over."
+            action="Make a mock exam"
+            onAction={() => router.push('/mock/new' as never)}
+          />
+        )}
+      </Section>
+
       <Section title="Exams" action="Add" onAction={() => router.push({ pathname: '/add', params: { type: 'exam' } })}>
         {exams.length ? (
           <Group>
@@ -188,4 +230,14 @@ export default function Study() {
       </Section>
     </Screen>
   );
+}
+
+/** The focus timer's shortcut while a round or break is running: shows the time left. */
+function RunningChip() {
+  const s = useApp();
+  const now = useSecond();
+  const t = s.timer;
+  if (!t) return null;
+  const words = t.pausedLeft != null ? 'Paused' : t.phase === 'focus' ? 'Focus' : 'Break';
+  return <Chip icon="timer-outline" label={`${words} ${clock(leftMs(t, now))}`} active onPress={() => router.push('/focus' as never)} />;
 }

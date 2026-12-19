@@ -8,7 +8,7 @@
  * they pick sentences from your own notes and aren't called AI.
  */
 import { router } from 'expo-router';
-import type { Assignment, Exam, Flashcard, LectureSummary, PlanInfo, QuizQuestion, RevisionTask, TranscriptSegment, UsageKind } from '@/data/types';
+import type { Assignment, Exam, Flashcard, LectureSummary, MockMark, MockQuestion, PlanInfo, QuizQuestion, RevisionTask, TranscriptSegment, UsageKind } from '@/data/types';
 import { actions, getState, saveNow } from '@/store';
 import { ask } from '@/lib/confirm';
 import { ApiError, serverCall, setPlan, socialAvailable, uploadRecording } from '@/lib/social';
@@ -37,7 +37,7 @@ export function ensureAiConsent(): Promise<boolean> {
   if (c !== undefined) return Promise.resolve(c);
   asking ??= ask(
     'Use UniCircle AI?',
-    'To make summaries, flashcards, quizzes, answers and transcripts, the notes or recording needed are sent to the UniCircle server and processed by Cloudflare Workers AI. Nothing is kept there or used to train AI. If you say no, your phone’s own study tools are used instead. You can change this in Profile → Plan and AI.',
+    'To make summaries, flashcards, quizzes, mock exams, answers and transcripts, and to mark mock exam answers, the notes, answers or recording needed are sent to the UniCircle server and processed by Cloudflare Workers AI. Nothing is kept there or used to train AI. If you say no, your phone’s own study tools are used instead. You can change this in Profile → Plan and AI.',
     'Use UniCircle AI',
     'Not now',
   ).then((yes) => {
@@ -181,6 +181,26 @@ export const ai = {
         return { plan: r.plan, tips: r.tips, feedback: r.feedback, byAi: true };
       },
       () => local.assignmentGuidance(a),
+    ),
+
+  /** A timed mock exam paper from the module's notes. */
+  mock: (text: string, title: string, minutes: number, mcq: number, written: number, notes = text) =>
+    withFallback<{ questions: Omit<MockQuestion, 'id'>[]; madeBy: 'cloud' | 'device' }>(
+      'quizzes',
+      async () => ({ questions: (await run<{ questions: Omit<MockQuestion, 'id'>[] }>('mock', { text, title, minutes, mcq, written })).questions, madeBy: 'cloud' }),
+      () => ({ questions: local.mock(notes, mcq, written), madeBy: 'device' }),
+    ),
+
+  /** Marks written answers against their mark schemes. */
+  mark: (questions: { prompt: string; marks: number; modelAnswer?: string; markScheme?: string[]; answer: string }[]) =>
+    withFallback<{ results: MockMark[]; markedBy: 'cloud' | 'device' }>(
+      'assistant',
+      async () => {
+        const { results } = await run<{ results: MockMark[] }>('mark', { questions });
+        if (results.length !== questions.length) throw new Error('marking incomplete');
+        return { results, markedBy: 'cloud' };
+      },
+      () => ({ results: local.mark(questions), markedBy: 'device' }),
     ),
 
   /** An AI revision plan is part of Plus; everyone else gets the plan worked out on the phone. */

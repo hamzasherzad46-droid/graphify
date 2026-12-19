@@ -419,12 +419,88 @@ export interface GroupMessage {
   error?: string;
 }
 
+/** A finished focus session (Pomodoro), logged when a focus round ends or is ended early. */
+export interface FocusSession {
+  id: ID;
+  startedAt: string;
+  endedAt: string;
+  /** Minutes actually spent focusing (pauses don't count). */
+  minutes: number;
+  /** How long the round was meant to be. */
+  planned: number;
+  moduleId?: ID;
+  /** Ran to the end, rather than ended early. */
+  completed: boolean;
+}
+
+/** The focus timer while it's running. Times are clock times, so it carries on with the app closed. */
+export interface FocusTimer {
+  phase: 'focus' | 'short' | 'long' | 'ready';
+  /** When the current phase ends (ms since 1970). */
+  endsAt: number;
+  /** Time left when paused (ms), if paused. */
+  pausedLeft?: number;
+  /** Which focus round of the set this is (a long break comes after every 4th). */
+  round: number;
+  focusMin: number;
+  breakMin: number;
+  longBreakMin: number;
+  moduleId?: ID;
+  /** When the current focus round began, and how much of it was spent paused (ms). */
+  roundStart: number;
+  pausedMs: number;
+  pausedAt?: number;
+}
+
+export interface MockQuestion {
+  id: ID;
+  type: 'mcq' | 'written';
+  prompt: string;
+  marks: number;
+  options?: string[];
+  answer?: number;
+  explanation?: string;
+  modelAnswer?: string;
+  markScheme?: string[];
+}
+
+export interface MockMark {
+  score: number;
+  marks: number;
+  feedback?: string;
+}
+
+/** A timed mock exam paper and one sitting of it. */
+export interface MockExam {
+  id: ID;
+  moduleId: ID;
+  examId?: ID;
+  title: string;
+  minutes: number;
+  createdAt: string;
+  /** Written by UniCircle AI, or built on the phone from the student's own notes. */
+  madeBy: 'cloud' | 'device';
+  questions: MockQuestion[];
+  startedAt?: string;
+  /** When time runs out (ms since 1970). */
+  endsAt?: number;
+  answers: Record<ID, { choice?: number; text?: string }>;
+  submittedAt?: string;
+  /** Handed in by the timer rather than by the student. */
+  timedOut?: boolean;
+  marks?: Record<ID, MockMark>;
+  markedBy?: 'cloud' | 'device';
+  score?: number;
+  total?: number;
+}
+
 /** Which notifications to send. Message text can be hidden from the lock screen. */
 export interface NotifyPrefs {
   messages: boolean;
   groups: boolean;
   friends: boolean;
   deadlines: boolean;
+  focus: boolean;
   preview: boolean;
 }
 
@@ -452,6 +528,12 @@ export interface AppState {
   threads: Thread[];
   /** Your groups (university community, course group, societies, study groups), from the server. Their messages aren't kept on the phone. */
   groups?: GroupSummary[];
+  /** Focus sessions done (Pomodoro), newest first. */
+  focus?: FocusSession[];
+  /** The focus timer, while one is running. Only on this phone. */
+  timer?: FocusTimer;
+  /** Mock exams, newest first. */
+  mocks?: MockExam[];
   /** What to send notifications for (kept on the server, a copy here). */
   notify?: NotifyPrefs;
   /** Notifications are switched on for this device. */

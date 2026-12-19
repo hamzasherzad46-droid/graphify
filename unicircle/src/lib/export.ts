@@ -31,6 +31,8 @@ export async function buildExport() {
       flashcards: s.decks,
       quizzes: s.quizzes,
       exams: s.exams,
+      focusSessions: s.focus || [],
+      mockExams: s.mocks || [],
       assistantChat: s.assistant,
       reminders: s.reminders,
       money: s.money,

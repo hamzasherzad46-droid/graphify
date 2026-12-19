@@ -7,7 +7,7 @@
  * When UniCircle AI is available on the server, `src/ai/index.ts` uses it and falls back to
  * this engine when it can't (offline, email not confirmed, or the month's allowance used).
  */
-import type { Assignment, Exam, Flashcard, LectureSummary, QuizQuestion, RevisionTask } from '@/data/types';
+import type { Assignment, Exam, Flashcard, LectureSummary, MockMark, MockQuestion, QuizQuestion, RevisionTask } from '@/data/types';
 import { addDays, daysUntil, startOfDay } from '@/lib/date';
 import { uid } from '@/lib/id';
 
@@ -286,5 +286,80 @@ export function revisionPlan(exam: Exam): Omit<RevisionTask, 'id'>[] {
   return queue.map((topicId, i) => {
     const day = Math.min(days - 1, Math.floor((i / queue.length) * days));
     return { topicId, date: addDays(startOfDay(new Date()), day).toISOString(), task: tasks[Math.floor(i / topics.length) % tasks.length], done: false };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mock exams
+
+const stem = (w: string) => w.slice(0, 5);
+
+/**
+ * A mock exam from your own notes: multiple choice from the quiz maker, and written questions on
+ * the terms and ideas your notes stress most, each with a model answer and the points that earn marks.
+ */
+export function mock(text: string, mcq = 8, written = 2): Omit<MockQuestion, 'id'>[] {
+  const out: Omit<MockQuestion, 'id'>[] = quiz(text, mcq).map((q) => ({ type: 'mcq', prompt: q.prompt, options: q.options, answer: q.answer, explanation: q.explanation, marks: 1 }));
+  const sentences = splitSentences(text);
+  const freq = frequencies(sentences.flatMap(tokens));
+  const about = (word: string) => sentences.filter((s) => s.toLowerCase().includes(word.toLowerCase()));
+  const used = new Set<string>();
+  const add = (topic: string, prompt: string, first?: string) => {
+    if (used.has(topic.toLowerCase())) return;
+    // Leave out sentences that say the same as a point already in (such as where a definition came from).
+    const points: string[] = [];
+    for (const p of [...(first ? [first] : []), ...about(topic)]) {
+      const t = new Set(tokens(p));
+      const same = (x: string) => {
+        const xs = new Set(tokens(x));
+        return [...xs].filter((w) => t.has(w)).length >= 0.8 * Math.min(t.size, xs.size);
+      };
+      if (points.some(same)) continue;
+      points.push(p);
+      if (points.length === 4) break;
+    }
+    if (points.length < 2 && !first) return;
+    used.add(topic.toLowerCase());
+    out.push({ type: 'written', prompt, marks: Math.min(8, Math.max(2, points.length * 2)), modelAnswer: points.join(' '), markScheme: points });
+  };
+  for (const t of extractTerms(text)) {
+    if (out.filter((q) => q.type === 'written').length >= written) break;
+    add(t.term, `Explain what is meant by “${t.term}”, and why it matters in this topic.`, `${t.term}: ${t.definition}`);
+  }
+  for (const { s } of [...scoreSentences(sentences)].sort((a, b) => b.score - a.score)) {
+    if (out.filter((q) => q.type === 'written').length >= written) break;
+    const kw = keywordOf(s, freq);
+    if (kw) add(kw, `Discuss the role of ${kw.toLowerCase()} in this topic. Use points from your lectures.`);
+  }
+  return out;
+}
+
+/**
+ * Marks written answers on the phone by checking which of the mark scheme's points they cover
+ * (shared key words). It can't judge how well an argument is made, and the app says so.
+ */
+export function mark(questions: { marks: number; modelAnswer?: string; markScheme?: string[]; answer: string }[]): MockMark[] {
+  return questions.map((q) => {
+    const marks = Math.max(1, q.marks);
+    const answer = q.answer.trim();
+    if (!answer) return { score: 0, marks, feedback: 'No answer given.' };
+    const have = new Set(tokens(answer).map(stem));
+    const points = (q.markScheme?.length ? q.markScheme : [q.modelAnswer || '']).filter(Boolean);
+    if (!points.length) return { score: 0, marks, feedback: 'Compare your answer with the model answer.' };
+    const missed: string[] = [];
+    let covered = 0;
+    for (const p of points) {
+      const keys = [...new Set(tokens(p).filter((w) => w.length > 3).map(stem))];
+      const hits = keys.filter((k) => have.has(k)).length;
+      if (keys.length && hits >= Math.max(1, Math.ceil(keys.length * 0.4))) covered++;
+      else missed.push(p);
+    }
+    const score = Math.round((marks * covered) / points.length);
+    const short = (p: string) => (p.length > 90 ? `${p.slice(0, 87).trimEnd()}…` : p);
+    const feedback =
+      covered === points.length
+        ? `Covers all ${points.length} key points.`
+        : `Covers ${covered} of ${points.length} key points. Not yet mentioned: “${short(missed[0])}”${missed.length > 1 ? ` and ${missed.length - 1} more` : ''}.`;
+    return { score, marks, feedback };
   });
 }

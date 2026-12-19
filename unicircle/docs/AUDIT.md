@@ -58,7 +58,7 @@ Priority: **P0** blocks a beta, **P1** is needed for a good beta, **P2** can fol
 | Recurring events | Partly | Classes repeat weekly; reminders and other events don't repeat | P2 |
 | Calendar synchronisation | Partly | One-off import from a university iCal link; no ongoing refresh | P1 |
 | Timetable conflict detection | Missing | **Added in stage 1** | P1 |
-| Deadline reminders | Missing | Needs notifications | P1 |
+| Deadline reminders | Works | **Added in stage 6**: the day before and 2 hours before; the phone apps set them on the phone (not yet tried on a real iPhone) | |
 
 ### Study
 
@@ -67,8 +67,8 @@ Priority: **P0** blocks a beta, **P1** is needed for a good beta, **P2** can fol
 | Interactive flashcards | Works | | |
 | Spaced repetition | Works | | |
 | Multiple-choice quizzes | Works | | |
-| Timed mock exams | Missing | | P2 |
-| Study sessions and focus timer | Missing | | P2 |
+| Timed mock exams | Works | **Added in stage 7**: made from a module's notes by UniCircle AI (or on the phone), sat against the clock, handed in when time's up, marked (multiple choice on the phone, written answers by AI against a mark scheme), results with model answers | |
+| Study sessions and focus timer | Works | **Added in stage 7**: rounds with short and long breaks, pause, ending early, keeps time with the app closed, logs minutes per module, counts towards the streak, notifies when a round ends | |
 | Personal progress analytics | Partly | Exam readiness and quiz scores only | P2 |
 | AI study assistant | **Misleading** | Without the AI server, "Ask AI" quotes the student's notes. **Relabelled in stage 1** | P0 |
 | Revision planning | Partly | Day-by-day plan per exam, made by rules on the phone | P1 |

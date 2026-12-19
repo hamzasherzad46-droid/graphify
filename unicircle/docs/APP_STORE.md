@@ -135,7 +135,7 @@ tracking**, purpose **App Functionality** only. This matches `ios.privacyManifes
 | Identifiers → Device ID | The push token for notifications, only if they're turned on (deleted when they're turned off) |
 | User Content → Emails or Text Messages | Messages between friends and in groups |
 | User Content → Audio Data | A recording sent for transcription, only when the student asks (not kept) |
-| User Content → Other User Content | Profile, flatmate listing, notes sent to UniCircle AI, the study backup |
+| User Content → Other User Content | Profile, flatmate listing, notes and mock exam answers sent to UniCircle AI, the study backup |
 | User Content → Customer Support | Contact us messages |
 | Purchases → Purchase History | A Plus subscription (status, price, renewal date) |
 | Usage Data → Product Interaction | How many times each AI tool was used this month (for the allowance) |

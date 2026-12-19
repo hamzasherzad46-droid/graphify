@@ -18,6 +18,7 @@ const CHOICES: { key: keyof NotifyPrefs; title: string; subtitle: string; icon: 
   { key: 'groups', title: 'Groups', subtitle: 'Groups you haven’t muted', icon: 'people-outline' },
   { key: 'friends', title: 'Friend requests', subtitle: 'New requests, and when someone says yes', icon: 'person-add-outline' },
   { key: 'deadlines', title: 'Deadline reminders', subtitle: 'Deadlines, exams and your own reminders', icon: 'alarm-outline' },
+  { key: 'focus', title: 'Focus timer', subtitle: 'When a focus round or break ends', icon: 'timer-outline' },
 ];
 
 /** Notifications: switch them on for this device, choose what they're for, send a test. */

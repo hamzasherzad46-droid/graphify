@@ -155,8 +155,9 @@ push key the first time it's needed and keeps it with the rest of the data, so t
 set up. A notification is queued only for someone who isn't looking at the app (the app tells the
 server when it goes to the background) and only for what they've switched on, never for muted
 groups or blocked people; the Hub's alarm sends the queue, at most 40 requests at a time (the free
-plan allows 50 per run). Devices that have gone are forgotten. The web app's deadline reminders are
-kept until each is sent; the phone apps set their own reminders on the phone. The server only posts
+plan allows 50 per run). Devices that have gone are forgotten. The web app's deadline reminders, and
+the end of a focus round or break (sent only if the app isn't open, and switched off with the
+`focus` setting), are kept until each is sent; the phone apps set their own reminders on the phone. The server only posts
 to the real push services (Apple, Google, Mozilla, Microsoft, Expo). The `push` suite checks all of
 this against a stand-in push service, including decrypting each notification as the device would.
 

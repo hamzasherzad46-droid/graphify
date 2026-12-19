@@ -95,7 +95,7 @@ try {
   const key = view.key;
   const raw = Buffer.from(key || '', 'base64url');
   ok(raw.length === 65 && raw[0] === 4, 'the server has its own push key for the app to use');
-  ok(Object.values(view.prefs).every((v) => v === true) && Object.keys(view.prefs).sort().join() === 'deadlines,friends,groups,messages,preview' && view.devices === 0, 'everything on to begin with, no devices yet');
+  ok(Object.values(view.prefs).every((v) => v === true) && Object.keys(view.prefs).sort().join() === 'deadlines,focus,friends,groups,messages,preview' && view.devices === 0, 'everything on to begin with, no devices yet');
   ok((await api(B.token, '/api/push')).json.key === key, 'the same key for everyone');
 
   // Only real push services, only proper keys.
@@ -254,6 +254,26 @@ try {
   await api(A.token, '/api/push/reminders', 'PUT', { items: [{ id: 'a3', at: Date.now() + 800, title: 'Lab report due' }] });
   ok(await nonePushed(dA.path, 3000), 'deadline reminders switched off: nothing');
   await api(A.token, '/api/push/prefs', 'PUT', { deadlines: true });
+
+  // The focus timer: when a round or break ends, only if they're not looking at the app.
+  await sleep(400);
+  clear();
+  await api(A.token, '/api/push/reminders', 'PUT', { items: [{ id: 'focus:end', at: Date.now() + 800, title: 'Focus round done', body: 'Time for a break', url: '/focus' }] });
+  const fNote = (await pushed(dA.path, 6000)).map((g) => decrypt(dA, g.body).note)[0];
+  ok(fNote?.title === 'Focus round done' && fNote?.url === '/focus' && fNote?.tag === 'focus', 'focus round over: notification, opening the timer');
+  ok(!got.some((g) => g.path === '/expo'), 'focus: not sent to the phone app, which sets its own');
+  const wa3 = await ws(A.token);
+  clear();
+  await api(A.token, '/api/push/reminders', 'PUT', { items: [{ id: 'focus:end', at: Date.now() + 800, title: 'Break’s over', url: '/focus' }] });
+  ok(await nonePushed(dA.path, 3000), 'focus: none while the app is open (it says so itself)');
+  wa3.close();
+  await sleep(400);
+  await api(A.token, '/api/push/prefs', 'PUT', { focus: false });
+  clear();
+  await api(A.token, '/api/push/reminders', 'PUT', { items: [{ id: 'focus:end', at: Date.now() + 800, title: 'Focus round done', url: '/focus' }] });
+  ok(await nonePushed(dA.path, 3000), 'focus timer switched off: nothing');
+  ok((await api(A.token, '/api/push')).json.prefs.deadlines === true, 'switching focus off leaves deadlines on');
+  await api(A.token, '/api/push/prefs', 'PUT', { focus: true });
 
   // "Send a test", and devices that have gone.
   clear();

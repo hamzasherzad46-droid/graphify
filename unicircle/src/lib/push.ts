@@ -9,10 +9,10 @@ import { getState, saveNow, setState, subscribeStore, useApp } from '@/store';
 import { onSocialEvent, serverCall } from '@/lib/social';
 import * as device from './push-device';
 import type { DevicePermission, DeviceSub, DeviceSupport } from './push-device';
-import { upcomingReminders } from './reminders';
+import { timerReminders, upcomingReminders } from './reminders';
 
 export type { DevicePermission, DeviceSupport };
-export const DEFAULT_PREFS: NotifyPrefs = { messages: true, groups: true, friends: true, deadlines: true, preview: true };
+export const DEFAULT_PREFS: NotifyPrefs = { messages: true, groups: true, friends: true, deadlines: true, focus: true, preview: true };
 /** Messages, groups and friend requests can reach this device (always on the web). */
 export const remoteReady = device.remoteReady;
 export const deviceSupport = device.support;
@@ -83,7 +83,7 @@ export async function sendTestPush(): Promise<{ sent: number; failed: number }> 
 }
 
 // ---------------------------------------------------------------------------------------------
-// Deadline reminders
+// Deadline and focus timer reminders
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let lastPlan: string | null = null;
@@ -96,7 +96,7 @@ export function planReminders(soon = false) {
 async function syncReminders() {
   const s = getState();
   const prefs = { ...DEFAULT_PREFS, ...(s.notify || {}) };
-  const list = s.pushOn && prefs.deadlines ? upcomingReminders(s) : [];
+  const list = s.pushOn ? [...(prefs.focus ? timerReminders(s) : []), ...(prefs.deadlines ? upcomingReminders(s) : [])] : [];
   const plan = JSON.stringify(list);
   if (plan === lastPlan) return;
   try {
@@ -138,8 +138,9 @@ export function startPush() {
   let prev: unknown[] = [];
   subscribeStore(() => {
     const s = getState();
-    const cur = [s.assignments, s.exams, s.reminders, s.modules, s.notify, s.pushOn, s.account?.id];
-    if (cur.some((x, i) => x !== prev[i])) planReminders();
+    const cur = [s.assignments, s.exams, s.reminders, s.modules, s.notify, s.pushOn, s.account?.id, s.timer];
+    // The focus timer straight away: it can end in a few minutes, or the app may be closed now.
+    if (cur.some((x, i) => x !== prev[i])) planReminders(s.timer !== prev[7]);
     prev = cur;
   });
   planReminders();

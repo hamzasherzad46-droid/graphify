@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppState, Assignment, ClassSession, Deck, Exam, HomeNation, Lecture, Module, MoneyLine, MyFlatmateProfile, Person, Profile, ProfilePhoto, Quiz, Reminder, ReportReason, SaveEntry, SavedCampus, Spend } from '@/data/types';
+import type { AppState, Assignment, ClassSession, Deck, Exam, FocusSession, FocusTimer, HomeNation, Lecture, MockExam, Module, MoneyLine, MyFlatmateProfile, Person, Profile, ProfilePhoto, Quiz, Reminder, ReportReason, SaveEntry, SavedCampus, Spend } from '@/data/types';
 import { buildSeed } from '@/data/seed';
 import { uid } from '@/lib/id';
 import { addDays, isSameDay, startOfDay } from '@/lib/date';
@@ -306,6 +306,29 @@ export const actions = {
   },
   toggleRevisionTask(examId: string, taskId: string) {
     actions.updateExam(examId, (e) => ({ ...e, plan: e.plan.map((t) => (t.id === taskId ? { ...t, done: !t.done } : t)) }));
+    touchStudy();
+  },
+
+  // Focus timer and mock exams
+  setTimer(t: FocusTimer | undefined) {
+    setState((s) => ({ ...s, timer: t }));
+  },
+  /** Logs a focus session (keeps the latest 500) and counts as studying today. */
+  logFocus(f: FocusSession) {
+    setState((s) => ({ ...s, focus: [f, ...(s.focus || []).filter((x) => x.id !== f.id)].slice(0, 500) }));
+    if (f.minutes >= 1) touchStudy();
+  },
+  addMock(m: MockExam) {
+    setState((s) => ({ ...s, mocks: [m, ...(s.mocks || [])] }));
+  },
+  updateMock(id: string, fn: (m: MockExam) => MockExam) {
+    setState((s) => ({ ...s, mocks: replaceById(s.mocks || [], id, fn) }));
+  },
+  deleteMock(id: string) {
+    setState((s) => ({ ...s, mocks: (s.mocks || []).filter((m) => m.id !== id) }));
+  },
+  /** A mock exam was handed in: counts as studying today. */
+  studied() {
     touchStudy();
   },
 

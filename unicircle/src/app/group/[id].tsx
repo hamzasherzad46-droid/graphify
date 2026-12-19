@@ -406,7 +406,7 @@ function ReportMessage({ groupId, m, name, onDone }: { groupId: string; m: Group
           <Pressable
             onPress={() => setBlock(!block)}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: block }}
+            aria-checked={block}
             style={{ minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: space.sm, borderTopWidth: 1, borderTopColor: colors.border }}
           >
             <Ionicons name={block ? 'checkbox' : 'square-outline'} size={22} color={block ? colors.blue : colors.textFaint} />

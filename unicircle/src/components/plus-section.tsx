@@ -143,7 +143,7 @@ export function PlusSection({ plan }: { plan: PlanInfo }) {
         key={key}
         onPress={() => setChoice(key)}
         accessibilityRole="radio"
-        accessibilityState={{ checked: on }}
+        aria-checked={on}
         accessibilityLabel={`${title}, ${label}`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.md, borderWidth: 2, borderColor: on ? colors.blue : colors.border, backgroundColor: colors.surface }}
       >

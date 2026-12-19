@@ -3,7 +3,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Text, Te
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Empty, FadeIn, PressableScale, Ring, Row, SheetHeader } from '@/components/ui';
+import { Button, Card, chosen, Empty, FadeIn, PressableScale, Ring, Row, SheetHeader } from '@/components/ui';
 import { goBack } from '@/components/doc';
 import { actions, moduleById, useApp } from '@/store';
 import { confirm } from '@/lib/confirm';
@@ -189,7 +189,7 @@ function Choices({ m, q }: { m: MockExam; q: MockQuestion }) {
             key={i}
             onPress={() => answerMock(m.id, q.id, { choice: i })}
             accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
+            {...chosen(on, 'radio')}
             style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: on ? colors.blueSoft : colors.surface, borderWidth: 1.5, borderColor: on ? colors.blue : colors.border }}
           >
             <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: on ? colors.blue : colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>

@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Group, ListItem, PressableScale, Row, SheetHeader } from '@/components/ui';
+import { Button, Card, chosen, Group, ListItem, PressableScale, Row, SheetHeader } from '@/components/ui';
 import { goBack } from '@/components/doc';
 import { dueCards, sampleIds, useApp } from '@/store';
 import { averageScore, cardLevels, focusByDay, focusWeeks, hm, niceTop, results, streakNow, type CardLevels, type DayMinutes, type Result } from '@/lib/progress';
@@ -117,7 +117,7 @@ function Stat({ label, value, note, delta }: { label: string; value: string; not
 /** "Show the numbers": the chart's values as a plain list. */
 function NumbersToggle({ open, onPress }: { open: boolean; onPress: () => void }) {
   return (
-    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ alignSelf: 'flex-start', paddingVertical: 10, marginTop: space.sm }}>
+    <PressableScale onPress={onPress} accessibilityRole="button" aria-expanded={open} style={{ alignSelf: 'flex-start', paddingVertical: 10, marginTop: space.sm }}>
       <Row gap={6}>
         <Ionicons name={open ? 'chevron-up' : 'list-outline'} size={16} color={colors.blue} />
         <Text style={[type.caption, { color: colors.blue, fontWeight: '600' }]}>{open ? 'Hide the numbers' : 'Show the numbers'}</Text>
@@ -166,7 +166,7 @@ function FocusChart({ days, now }: { days: DayMinutes[]; now: Date }) {
                     onPress={() => setPicked(i)}
                     accessibilityRole="button"
                     accessibilityLabel={`${DAY_NAMES[weekday(x.date)]} ${x.date.getDate()}: ${x.minutes ? hm(x.minutes) : 'no focus'}`}
-                    accessibilityState={{ selected: on }}
+                    {...chosen(on)}
                     style={{ flex: 1, height: H, justifyContent: 'flex-end', alignItems: 'center' }}
                   >
                     <View

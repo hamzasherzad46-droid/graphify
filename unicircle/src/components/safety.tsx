@@ -139,7 +139,7 @@ export function ReportCard({ id, name, onDone }: { id: string; name: string; onD
       <Pressable
         onPress={() => setBlock(!block)}
         accessibilityRole="checkbox"
-        accessibilityState={{ checked: block }}
+        aria-checked={block}
         style={{ minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs, borderTopWidth: 1, borderTopColor: colors.border }}
       >
         <Ionicons name={block ? 'checkbox' : 'square-outline'} size={22} color={block ? colors.blue : colors.textFaint} />

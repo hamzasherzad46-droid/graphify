@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import type { Ionicons } from '@expo/vector-icons';
-import { Button, Chip, FadeIn, Group, IconButton, IconTile, ListItem, PressableScale, Row } from '@/components/ui';
+import { Button, Chip, chosen, FadeIn, Group, IconButton, IconTile, ListItem, PressableScale, Row } from '@/components/ui';
 import { useApp } from '@/store';
 import { agendaOn, marksOn, type AgendaKind } from '@/lib/agenda';
 import { useNow } from '@/lib/useNow';
@@ -86,7 +86,7 @@ export function MonthCalendar() {
                 onPress={() => choose(d)}
                 accessibilityRole="button"
                 accessibilityLabel={label}
-                accessibilityState={{ selected: isPicked }}
+                {...chosen(isPicked)}
                 style={{ width: `${100 / 7}%`, height: 52, alignItems: 'center', paddingTop: 4, opacity: inMonth ? 1 : 0.4 }}
               >
                 <View

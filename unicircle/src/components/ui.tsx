@@ -678,6 +678,16 @@ export function Tag({
 }
 
 /** Segmented control with a sliding indicator. */
+/**
+ * Marks which of a set of options is chosen. On a phone this is accessibilityState, so VoiceOver
+ * says "selected". React Native Web ignores accessibilityState, so the web build gets the ARIA
+ * attribute that fits the element's role instead.
+ */
+export function chosen(on: boolean, role: 'button' | 'tab' | 'radio' = 'button'): object {
+  if (Platform.OS !== 'web') return { accessibilityState: { selected: on } };
+  return role === 'button' ? { 'aria-pressed': on } : role === 'tab' ? { 'aria-selected': on } : { 'aria-checked': on };
+}
+
 export function Segmented<T extends string>({
   options,
   value,
@@ -728,7 +738,7 @@ export function Segmented<T extends string>({
             onChange(o);
           }}
           accessibilityRole="tab"
-          accessibilityState={{ selected: o === value }}
+          {...chosen(o === value, 'tab')}
         >
           <Text
             style={[
@@ -1385,7 +1395,7 @@ export function Check({
       onPress={press}
       hitSlop={10}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: done }}
+      aria-checked={done}
       accessibilityLabel={label}
     >
       <Animated.View

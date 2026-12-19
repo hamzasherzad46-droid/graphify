@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, useWindowD
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Chip, PressableScale, Row, SheetHeader } from '@/components/ui';
+import { Button, Chip, chosen, PressableScale, Row, SheetHeader } from '@/components/ui';
 import { actions, useApp } from '@/store';
 import { showToast } from '@/lib/toast';
 import { colors, radius, space, type } from '@/lib/theme';
@@ -115,7 +115,7 @@ export default function AddSpending() {
                   borderColor: on ? colors.navy : colors.border,
                 }}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
+                {...chosen(on, 'radio')}
                 accessibilityLabel={c.key}
               >
                 <Ionicons name={c.icon as never} size={22} color={on ? colors.white : c.color} />

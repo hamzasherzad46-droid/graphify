@@ -547,6 +547,10 @@ export interface AppState {
   /** Today's priorities ticked off on the Today screen, so they stay listed (ticked) until tomorrow. */
   ticks?: { day: string; keys: string[] };
   calendarUrl?: string;
+  /** The last automatic or manual sync of the university timetable link. */
+  calendarSync?: { at?: string; error?: string; errorAt?: string; added?: number; removed?: number; changed?: number };
+  /** Classes from the university timetable the student deleted, so a sync doesn't bring them back. */
+  calendarHidden?: string[];
   appearance?: 'system' | 'light' | 'dark';
   /** Backup bookkeeping: which account, how far this phone has synced, and a fingerprint of each item as last synced. */
   backup?: BackupState;

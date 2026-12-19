@@ -33,6 +33,7 @@
  *   POST   /api/admin/suspend     { id, suspended }   admin only
  *   GET    /api/admin/reports     admin only: the latest reports
  *   /api/push…                     notifications: settings, devices, reminders, a test (push.js)
+ *   POST   /api/calendar/fetch    { url }   fetches a university timetable link for the web app; nothing kept (calendar.js)
  *
  * Safety (what Apple asks of apps where people chat): names, courses and flatmate listings can't
  * contain swearing, sexual words or slurs, and slurs are starred out of messages (moderation.js).
@@ -70,6 +71,7 @@ import { SYNC_SCHEMA, syncMethods } from './sync.js';
 import { GROUPS_SCHEMA, groupMethods } from './groups.js';
 import { retentionMethods } from './retention.js';
 import { PUSH_SCHEMA, pushMethods } from './push.js';
+import { calendarMethods } from './calendar.js';
 import { UNI_DOMAINS, universityOfEmail } from './universities.js';
 import { CODE_MINUTES, sendCode, sendMail } from './email.js';
 import { anyNotAllowed, notAllowed, withoutSlurs } from './moderation.js';
@@ -1297,6 +1299,7 @@ export class Hub extends DurableObject {
       if (path === '/api/admin/reports' && method === 'GET') return reply(200, this.adminReports(u));
       if (path === '/api/admin/errors' && method === 'GET') return reply(200, this.adminErrors(u));
       if (path === '/api/plan' && method === 'GET') return reply(200, this.planInfo(u));
+      if (path === '/api/calendar/fetch' && method === 'POST') return reply(200, await this.fetchCalendar(u, body));
       if (path === '/api/push' && method === 'GET') return reply(200, await this.pushView(u));
       if (path === '/api/push/subscribe' && method === 'POST') return reply(200, await this.pushSubscribe(u, body));
       if (path === '/api/push/unsubscribe' && method === 'POST') return reply(200, await this.pushUnsubscribe(u, body));
@@ -1393,4 +1396,4 @@ export class Hub extends DurableObject {
   }
 }
 
-Object.assign(Hub.prototype, aiMethods, billingMethods, syncMethods, groupMethods, retentionMethods, pushMethods);
+Object.assign(Hub.prototype, aiMethods, billingMethods, syncMethods, groupMethods, retentionMethods, pushMethods, calendarMethods);

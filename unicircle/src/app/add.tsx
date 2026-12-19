@@ -7,12 +7,13 @@ import { Button, Card, Chip, Input, PressableScale, Row, SheetHeader } from '@/c
 import { actions, getState, useApp } from '@/store';
 import { ai } from '@/ai';
 import { buildStudySet } from '@/lib/study';
-import { parseIcs } from '@/lib/ics';
+import { CalendarError, isLink, stopCalendarSync, syncCalendar } from '@/lib/calendar-sync';
 import { colors, radius, space, type } from '@/lib/theme';
 import { addDays, DAY_NAMES, DAY_SHORT, startOfDay, weekday } from '@/lib/date';
 import { uid } from '@/lib/id';
 import { markAdded, showToast } from '@/lib/toast';
 import { clashesFor } from '@/lib/clashes';
+import { ask, confirm } from '@/lib/confirm';
 import type { AssignmentKind, SessionKind } from '@/data/types';
 
 type Kind = 'class' | 'assignment' | 'calendar' | 'module' | 'exam' | 'lecture';
@@ -270,32 +271,15 @@ export default function Add() {
     }
     if (kind === 'calendar') {
       setBusy(true);
+      setMsg('');
       try {
-        let text = icsText.trim();
-        if (!text) {
-          const res = await fetch(url.trim().replace(/^webcal:/, 'https:'));
-          text = await res.text();
-        }
-        const { sessions, unknownCodes } = parseIcs(text, getState().modules);
-        if (!sessions.length) throw new Error('No events found');
-        unknownCodes.forEach((c) => actions.addModule(c, c));
-        const mods = getState().modules;
-        const fixed = sessions.map((x) => {
-          if (x.moduleId !== 'mod_other') return x;
-          const m = mods.find((mm) => x.title.includes(mm.code));
-          return m ? { ...x, moduleId: m.id } : x;
-        });
-        actions.importCalendar(url.trim() || 'pasted', fixed);
+        const r = await syncCalendar(icsText.trim() ? { text: icsText } : { url });
         setBusy(false);
-        setMsg(`Imported ${fixed.length} classes.`);
-        setTimeout(() => router.back(), 900);
+        setMsg(`Imported ${r.total} classes.${isLink(url) && !icsText.trim() ? ' It’ll stay in sync by itself.' : ''}`);
+        setTimeout(() => router.back(), 1200);
       } catch (e) {
         setBusy(false);
-        setMsg(
-          Platform.OS === 'web'
-            ? 'Couldn’t fetch that link from the browser (CORS). Paste the .ics contents below, or use the mobile app.'
-            : 'Couldn’t read that calendar. Check the link is your iCal/ICS feed.',
-        );
+        setMsg(e instanceof CalendarError ? e.message : 'Couldn’t read that calendar. Check the link is your iCal/ICS feed.');
       }
     }
   };
@@ -433,7 +417,7 @@ export default function Add() {
             <Card tone="blue" style={{ marginBottom: space.xl }}>
               <Text style={type.bodyStrong}>Where to find your link</Text>
               <Text style={[type.caption, { marginTop: 6, lineHeight: 21 }]}>
-                Open your university’s online timetable, look for “Subscribe”, “Export” or “iCal”, and copy the link (it usually ends in .ics). Weekly classes repeat automatically, and each class is matched to the right module.
+                Open your university’s online timetable, look for “Subscribe”, “Export” or “iCal”, and copy the link (it usually ends in .ics). Each class is matched to the right module, and your timetable stays in sync with the link by itself.
               </Text>
             </Card>
             <Input label="Calendar link" placeholder="https://timetable.youruni.ac.uk/…/calendar.ics" value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" />
@@ -449,6 +433,21 @@ export default function Add() {
           onPress={save}
           style={{ marginTop: space.sm }}
         />
+        {kind === 'calendar' && s.calendarUrl ? (
+          <Button
+            label="Stop syncing"
+            variant="ghost"
+            onPress={() =>
+              confirm('Stop syncing your timetable?', 'UniCircle will stop checking your university timetable for changes.', 'Stop syncing', async () => {
+                const remove = await ask('Remove its classes too?', Platform.OS === 'web' ? 'Choose OK to remove the classes it added, or Cancel to keep them.' : 'Remove the classes it added, or keep them on your timetable?', 'Remove classes', 'Keep classes');
+                stopCalendarSync(remove);
+                showToast({ title: 'Stopped syncing', body: remove ? 'Its classes were removed.' : 'Your classes are still on your timetable.' });
+                router.canGoBack() ? router.back() : router.replace('/plan');
+              })
+            }
+            style={{ marginTop: space.sm }}
+          />
+        ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );

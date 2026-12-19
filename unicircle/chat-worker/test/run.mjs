@@ -22,6 +22,8 @@ const SUITES = [
   { name: 'groups', file: 'groups.test.mjs', vars: ['DEV_CODES:1', ...OWNER] },
   // A stand-in push service on this computer (port 12113) takes the place of Apple's, Google's and Expo's.
   { name: 'push', file: 'push.test.mjs', vars: ['DEV_CODES:1', 'PUSH_TEST_ORIGINS:http://localhost:12113', 'EXPO_PUSH_URL:http://localhost:12113/expo'], env: { PUSH_PORT: '12113' } },
+  // A stand-in university timetable server on this computer (port 12115).
+  { name: 'calendar', file: 'calendar.test.mjs', vars: ['CALENDAR_TEST_ORIGINS:http://localhost:12115'], env: { CAL_PORT: '12115' } },
   // Two years, a year and 90 days become a few seconds.
   { name: 'retention', file: 'retention.test.mjs', vars: ['DEV_CODES:1', ...OWNER, 'INACTIVE_DAYS:0.00005', 'REPORT_DAYS:0.00005', 'ERROR_DAYS:0.00005', 'PURGE_EVERY_MS:500'] },
   {

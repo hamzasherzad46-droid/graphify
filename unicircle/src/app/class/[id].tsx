@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Empty, FadeIn, PressableScale, Row, SheetHeader } from '@/components/ui';
 import { actions, moduleById, useApp } from '@/store';
 import { confirm } from '@/lib/confirm';
+import { isLink } from '@/lib/calendar-sync';
 import { showToast } from '@/lib/toast';
 import { colors, radius, space, type } from '@/lib/theme';
 import { DAY_NAMES, fmtDate, minutesOf } from '@/lib/date';
@@ -38,7 +39,7 @@ export default function ClassDetail() {
   const when = c.day !== undefined ? `Every ${DAY_NAMES[c.day]}` : c.date ? fmtDate(c.date) : '';
 
   const remove = () =>
-    confirm('Delete this class?', c.day !== undefined ? `It will be removed from every ${DAY_NAMES[c.day]} on your timetable.` : 'It will be removed from your timetable.', 'Delete', () => {
+    confirm('Delete this class?', `${c.day !== undefined ? `It will be removed from every ${DAY_NAMES[c.day]} on your timetable.` : 'It will be removed from your timetable.'}${c.source === 'calendar' ? ' It won’t come back when your timetable syncs.' : ''}`, 'Delete', () => {
       const copy = { ...c };
       actions.removeSession(c.id);
       close();
@@ -48,7 +49,7 @@ export default function ClassDetail() {
   const facts = [
     { icon: 'time-outline' as const, title: `${c.start} – ${c.end}`, sub: `${when} · ${length(c.start, c.end)}` },
     { icon: 'location-outline' as const, title: c.room || 'Room to be confirmed' },
-    ...(c.source === 'calendar' ? [{ icon: 'sync-outline' as const, title: 'From your university timetable', sub: 'Changes there appear here when you re-sync' }] : []),
+    ...(c.source === 'calendar' ? [{ icon: 'sync-outline' as const, title: 'From your university timetable', sub: isLink(s.calendarUrl) ? 'Changes your university makes appear here by themselves' : 'Changes there appear here when you sync again' }] : []),
   ];
 
   return (

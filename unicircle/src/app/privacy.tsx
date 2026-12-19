@@ -98,6 +98,13 @@ export default function Privacy() {
         server.
       </P>
 
+      <H>Your university timetable link</H>
+      <P>
+        If you link your university timetable, the link is saved on your phone (it isn’t backed up) and UniCircle checks it every few hours to keep your classes up to date. The iPhone app downloads it
+        directly from your university. Web browsers can’t download another website’s calendar, so in the web version our server downloads it for you and passes it straight back; we don’t keep the
+        link or the timetable. To stop, remove the link in <B>Add → Calendar</B> or delete the classes it added.
+      </P>
+
       <H>Who handles it for us</H>
       <P>These companies process data for us, only on our instructions and under contracts that protect it:</P>
       <Bullets

@@ -12,6 +12,7 @@ import { startBackup } from '@/lib/sync';
 import { startGroups } from '@/lib/groups';
 import { startPush } from '@/lib/push';
 import { startFocusClock } from '@/lib/focus';
+import { startCalendarSync } from '@/lib/calendar-sync';
 import { checkMockTimes } from '@/lib/mock';
 import { Button } from '@/components/ui';
 import { ScreenEnter } from '@/components/screen-enter';
@@ -78,6 +79,8 @@ export default function RootLayout() {
       startPush();
       // The focus timer and mock exams keep time on every screen.
       startFocusClock(checkMockTimes);
+      // A linked university timetable keeps itself up to date.
+      startCalendarSync();
     }
   }, [ready, profile.onboarded]);
   useEffect(() => {

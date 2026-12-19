@@ -9,6 +9,7 @@ import { buildSeed } from '@/data/seed';
 import { uid } from '@/lib/id';
 import { addDays, isSameDay, startOfDay } from '@/lib/date';
 import { moduleColors } from '@/lib/theme';
+import { calendarKey } from '@/lib/ics';
 
 const KEY = 'unicircle:v1';
 const DATA_VERSION = 2;
@@ -217,15 +218,21 @@ export const actions = {
     return id;
   },
   removeSession(id: string) {
-    patch('sessions', (l) => l.filter((x) => x.id !== id));
+    setState((s) => {
+      const gone = s.sessions.find((x) => x.id === id);
+      const hidden = gone?.source === 'calendar' ? [...new Set([...(s.calendarHidden || []), calendarKey(gone)])].slice(-500) : s.calendarHidden;
+      return { ...s, sessions: s.sessions.filter((x) => x.id !== id), calendarHidden: hidden };
+    });
   },
   /** Put back a class that was just deleted (Undo). */
-  restoreSession(s: ClassSession) {
-    patch('sessions', (l) => (l.some((x) => x.id === s.id) ? l : [...l, s]));
+  restoreSession(c: ClassSession) {
+    setState((s) => ({
+      ...s,
+      sessions: s.sessions.some((x) => x.id === c.id) ? s.sessions : [...s.sessions, c],
+      calendarHidden: c.source === 'calendar' ? (s.calendarHidden || []).filter((k) => k !== calendarKey(c)) : s.calendarHidden,
+    }));
   },
-  importCalendar(url: string, sessions: ClassSession[]) {
-    setState((s) => ({ ...s, calendarUrl: url, sessions: [...s.sessions.filter((x) => x.source !== 'calendar'), ...sessions] }));
-  },
+
 
   // Assignments
   addAssignment(a: Omit<Assignment, 'id'>): string {

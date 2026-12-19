@@ -37,7 +37,22 @@ function kindOf(summary: string): SessionKind {
   return 'Other';
 }
 
-export function parseIcs(text: string, modules: Module[]): { sessions: ClassSession[]; unknownCodes: string[] } {
+/** The same class in two versions of a feed: name, day (or date) and start time. */
+export const calendarKey = (x: Pick<ClassSession, 'title' | 'day' | 'date' | 'start'>) =>
+  x.day != null ? `w|${x.title.trim().toLowerCase()}|${x.day}|${x.start}` : `d|${x.title.trim().toLowerCase()}|${(x.date || '').slice(0, 10)}|${x.start}`;
+
+/** A weekly class whose last week has passed (UNTIL or COUNT in its rule). */
+function weeklyOver(rule: string, start: Date, now: number): boolean {
+  const until = rule.match(/UNTIL=([0-9TZ]+)/)?.[1];
+  if (until) {
+    const d = parseDate(until);
+    if (d && d.getTime() < now) return true;
+  }
+  const count = Number(rule.match(/COUNT=(\d+)/)?.[1]);
+  return count > 0 && start.getTime() + (count - 1) * 7 * 86_400_000 + 86_400_000 < now;
+}
+
+export function parseIcs(text: string, modules: Module[], now = Date.now()): { sessions: ClassSession[]; unknownCodes: string[] } {
   const lines = unfold(text);
   const events: RawEvent[] = [];
   let cur: RawEvent | null = null;
@@ -69,6 +84,7 @@ export function parseIcs(text: string, modules: Module[]): { sessions: ClassSess
     const mod = modules.find((m) => code && m.code.replace(/\s/, '') === code) || modules.find((m) => summary.toLowerCase().includes(m.name.toLowerCase()));
     if (!mod && code) unknown.add(code);
     const weekly = /FREQ=WEEKLY/.test(e.RRULE || '');
+    if (weekly && weeklyOver(e.RRULE, start, now)) continue;
     const base = {
       id: uid('ses'),
       moduleId: mod?.id || 'mod_other',

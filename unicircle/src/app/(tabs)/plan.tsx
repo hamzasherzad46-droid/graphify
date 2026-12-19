@@ -2,15 +2,16 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Chip, DateTile, Empty, FadeIn, Group, IconButton, ListItem, PressableScale, Row, Screen, Section, Segmented, Tag } from '@/components/ui';
+import { Button, Chip, DateTile, Empty, FadeIn, Group, IconButton, ListItem, PressableScale, Row, Screen, Section, Segmented, Tag } from '@/components/ui';
 import { AssignmentCard } from '@/components/items';
 import { Timetable, TimetableRow, weekHours } from '@/components/timetable';
 import { moduleById, sessionsOn, useApp } from '@/store';
 import { useNow } from '@/lib/useNow';
 import { weekClashes } from '@/lib/clashes';
-import { useJustAdded } from '@/lib/toast';
+import { showToast, useJustAdded } from '@/lib/toast';
+import { changeWords, isLink, syncCalendar } from '@/lib/calendar-sync';
 import { colors, space, type } from '@/lib/theme';
-import { addDays, DAY_NAMES, DAY_SHORT, daysUntil, fmtTime, isSameDay, minutesOf, startOfWeek, weekday } from '@/lib/date';
+import { addDays, DAY_NAMES, DAY_SHORT, daysUntil, fmtTime, isSameDay, minutesOf, startOfWeek, timeAgo, weekday } from '@/lib/date';
 import type { ClassSession } from '@/data/types';
 
 type Tab = 'Timetable' | 'Coursework';
@@ -175,13 +176,47 @@ function Week() {
 
 function SyncLink() {
   const s = useApp();
+  const [busy, setBusy] = useState(false);
+  const linked = isLink(s.calendarUrl);
+  const sync = s.calendarSync;
+  const open = () => router.push({ pathname: '/add', params: { type: 'calendar' } });
+  if (!linked)
+    return (
+      <PressableScale onPress={open} style={{ alignSelf: 'center', marginTop: space.xxl, padding: space.sm }}>
+        <Row gap={6}>
+          <Ionicons name="sync-outline" size={15} color={colors.blue} />
+          <Text style={[type.caption, { color: colors.blue, fontWeight: '600' }]}>{s.calendarUrl ? 'Re-sync university timetable' : 'Sync from your university timetable'}</Text>
+        </Row>
+      </PressableScale>
+    );
+  const now = async () => {
+    setBusy(true);
+    try {
+      const r = await syncCalendar();
+      const words = changeWords(r);
+      showToast({ title: words ? 'Timetable updated' : 'Timetable up to date', body: words ? `From your university: ${words}.` : `${r.total} classes, nothing new.`, icon: 'sync-outline', quiet: true });
+    } catch {
+      // The reason is shown below.
+    } finally {
+      setBusy(false);
+    }
+  };
+  const failed = !!sync?.error && (!sync.at || (sync.errorAt || '') > sync.at);
   return (
-    <PressableScale onPress={() => router.push({ pathname: '/add', params: { type: 'calendar' } })} style={{ alignSelf: 'center', marginTop: space.xxl, padding: space.sm }}>
-      <Row gap={6}>
-        <Ionicons name="sync-outline" size={15} color={colors.blue} />
-        <Text style={[type.caption, { color: colors.blue, fontWeight: '600' }]}>{s.calendarUrl ? 'Re-sync university timetable' : 'Sync from your university timetable'}</Text>
+    <View style={{ alignItems: 'center', marginTop: space.xxl, paddingHorizontal: space.xl, gap: space.sm }}>
+      <Text style={[type.caption, { textAlign: 'center' }]}>
+        {sync?.at ? `University timetable synced ${timeAgo(sync.at) === 'now' ? 'just now' : `${timeAgo(sync.at)} ago`}` : 'University timetable linked'}
+      </Text>
+      {failed ? (
+        <Text style={[type.caption, { color: colors.danger, textAlign: 'center', lineHeight: 21 }]} accessibilityRole="alert">
+          {sync!.error}
+        </Text>
+      ) : null}
+      <Row gap={space.sm}>
+        <Button label="Sync now" icon="sync-outline" small variant="secondary" loading={busy} onPress={now} />
+        <Button label="Change link" small variant="ghost" onPress={open} />
       </Row>
-    </PressableScale>
+    </View>
   );
 }
 

@@ -3,10 +3,10 @@
  * before each deadline you haven't handed in, the day before each exam, and your own reminders
  * when they're due. The phone apps set these on the phone; the web app asks the server to send them.
  * The made-up example semester never gets reminders. The focus timer adds one for the end of the
- * round or break that's running.
+ * round or break that's running, and classes get one shortly before each starts (the next 8 days).
  */
 import type { AppState } from '@/data/types';
-import { sampleIds } from '@/store';
+import { sampleIds, sessionsOn } from '@/store';
 
 export interface DueReminder {
   id: string;
@@ -79,4 +79,43 @@ export function timerReminders(s: AppState, now = Date.now()): DueReminder[] {
       url: '/focus',
     },
   ];
+}
+
+/** How long before a class its reminder comes, in minutes. */
+export const CLASS_LEADS = [10, 15, 30, 60];
+export const DEFAULT_CLASS_LEAD = 15;
+const CLASS_DAYS = 8;
+const CLASS_MAX = 40;
+
+const leadWords = (min: number) => (min >= 60 ? `${min / 60} hour${min === 60 ? '' : 's'}` : `${min} minutes`);
+
+/** A reminder shortly before each class in the next 8 days (weekly ones and one-off dated ones). */
+export function classReminders(s: AppState, now = Date.now()): DueReminder[] {
+  samples ??= sampleIds();
+  const lead = CLASS_LEADS.includes(s.classLead ?? 0) ? s.classLead! : DEFAULT_CLASS_LEAD;
+  const moduleName = (id: string) => s.modules.find((m) => m.id === id)?.name;
+  const out: DueReminder[] = [];
+  const day = new Date(now);
+  day.setHours(0, 0, 0, 0);
+  for (let i = 0; i < CLASS_DAYS && out.length < CLASS_MAX; i++) {
+    const date = new Date(day.getFullYear(), day.getMonth(), day.getDate() + i);
+    for (const c of sessionsOn(s, date)) {
+      if (samples.has(c.id)) continue;
+      const [h, m] = c.start.split(':').map(Number);
+      if (!Number.isFinite(h) || !Number.isFinite(m)) continue;
+      const starts = new Date(date.getFullYear(), date.getMonth(), date.getDate(), h, m).getTime();
+      const at = starts - lead * 60_000;
+      if (at <= now + 30_000 || at >= now + CLASS_DAYS * 24 * HOUR) continue;
+      const ymd = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      out.push({
+        id: `c:${c.id}:${ymd}`,
+        at,
+        title: `${c.kind} in ${leadWords(lead)}`,
+        body: [c.title, moduleName(c.moduleId) !== c.title ? moduleName(c.moduleId) : '', c.room].filter(Boolean).join(' · '),
+        url: `/class/${c.id}`,
+      });
+      if (out.length >= CLASS_MAX) break;
+    }
+  }
+  return out;
 }

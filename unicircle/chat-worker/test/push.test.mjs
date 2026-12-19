@@ -95,7 +95,7 @@ try {
   const key = view.key;
   const raw = Buffer.from(key || '', 'base64url');
   ok(raw.length === 65 && raw[0] === 4, 'the server has its own push key for the app to use');
-  ok(Object.values(view.prefs).every((v) => v === true) && Object.keys(view.prefs).sort().join() === 'deadlines,focus,friends,groups,messages,preview' && view.devices === 0, 'everything on to begin with, no devices yet');
+  ok(Object.values(view.prefs).every((v) => v === true) && Object.keys(view.prefs).sort().join() === 'classes,deadlines,focus,friends,groups,messages,preview' && view.devices === 0, 'everything on to begin with, no devices yet');
   ok((await api(B.token, '/api/push')).json.key === key, 'the same key for everyone');
 
   // Only real push services, only proper keys.
@@ -228,8 +228,8 @@ try {
   // Deadline reminders (the web app's; the phone app sets its own on the phone).
   const wa2 = await ws(A.token);
   const t = Date.now();
-  const tooMany = Array.from({ length: 61 }, (_, i) => ({ id: `x${i}`, at: t + 60_000, title: 'x' }));
-  ok((await api(A.token, '/api/push/reminders', 'PUT', { items: tooMany })).status === 400, 'no more than 60 reminders');
+  const tooMany = Array.from({ length: 101 }, (_, i) => ({ id: `x${i}`, at: t + 60_000, title: 'x' }));
+  ok((await api(A.token, '/api/push/reminders', 'PUT', { items: tooMany })).status === 400, 'no more than 100 reminders');
   clear();
   const saved = await api(A.token, '/api/push/reminders', 'PUT', {
     items: [
@@ -274,6 +274,24 @@ try {
   ok(await nonePushed(dA.path, 3000), 'focus timer switched off: nothing');
   ok((await api(A.token, '/api/push')).json.prefs.deadlines === true, 'switching focus off leaves deadlines on');
   await api(A.token, '/api/push/prefs', 'PUT', { focus: true });
+
+  // Next class: shortly before it starts, even with the app open (it's about to begin).
+  const wa4 = await ws(A.token);
+  await sleep(300);
+  clear();
+  await api(A.token, '/api/push/reminders', 'PUT', { items: [{ id: 'c:ses1:2026-12-21', at: Date.now() + 800, title: 'Lecture in 15 minutes', body: 'Cognitive Psychology · Room 9', url: '/class/ses1' }] });
+  const cNote = (await pushed(dA.path, 6000)).map((g) => decrypt(dA, g.body).note)[0];
+  ok(cNote?.title === 'Lecture in 15 minutes' && cNote?.body === 'Cognitive Psychology · Room 9' && cNote?.url === '/class/ses1' && cNote?.tag === 'class', 'next class: arrives on time, opening the class, even with the app open');
+  ok(!got.some((g) => g.path === '/expo'), 'next class: not sent to the phone app, which sets its own');
+  wa4.close();
+  await sleep(300);
+  await api(A.token, '/api/push/prefs', 'PUT', { classes: false });
+  clear();
+  await api(A.token, '/api/push/reminders', 'PUT', { items: [{ id: 'c:ses1:2026-12-28', at: Date.now() + 800, title: 'Lecture in 15 minutes', url: '/class/ses1' }] });
+  ok(await nonePushed(dA.path, 3000), 'next class switched off: nothing');
+  const pv = (await api(A.token, '/api/push')).json.prefs;
+  ok(pv.classes === false && pv.deadlines === true && pv.focus === true, 'switching classes off leaves the others on');
+  await api(A.token, '/api/push/prefs', 'PUT', { classes: true });
 
   // "Send a test", and devices that have gone.
   clear();

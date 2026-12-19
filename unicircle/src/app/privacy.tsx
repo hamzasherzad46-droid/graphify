@@ -56,7 +56,7 @@ export default function Privacy() {
           <><B>A fingerprint of your university email.</B> We use your email once to send your 6-digit code and don’t store the address. We keep only a one-way fingerprint of it, so one email can confirm only one account and the address can’t be worked out from it.</>,
           <><B>Your study backup,</B> once you’ve confirmed your university email: modules, timetable, deadlines, reminders, exams and revision plans, lecture transcripts and summaries, flashcards, quizzes, focus sessions and mock exam results. Recordings, Money and photos aren’t backed up.</>,
           <><B>Your plan:</B> how many times you’ve used each AI tool this month (just the numbers, not what you asked), and, if you buy Plus, its status, price and renewal date and Stripe’s customer number for you. We never see or store your card details.</>,
-          <><B>Notifications, if you turn them on:</B> what you want to be told about, an address for each device from its push service (what lets a notification reach it), and in the web version the titles and times of your next deadline reminders and when your focus timer ends, until each is sent.</>,
+          <><B>Notifications, if you turn them on:</B> what you want to be told about, an address for each device from its push service (what lets a notification reach it), and in the web version the titles and times of your next deadline and class reminders and when your focus timer ends, until each is sent.</>,
           <><B>Which phones are signed in,</B> as a random sign-in key for each (stored scrambled), and when you last opened UniCircle.</>,
           <><B>Reports</B> you make or that are made about you, with the messages they’re about, so we can check them.</>,
           <><B>Crash reports:</B> if the app goes wrong, the error and the screen it happened on (never what you typed).</>,
@@ -149,7 +149,7 @@ export default function Privacy() {
           <><B>Crash reports:</B> 90 days.</>,
           <><B>Reports:</B> 1 year, or until either account is deleted. Report and Contact us emails to our team are deleted within a year of being dealt with.</>,
           <><B>AI usage counts:</B> this month and the 12 before it.</>,
-          <><B>Notification addresses:</B> until you turn notifications off, delete your account, or the device stops accepting them. Deadline and focus timer reminders are deleted as each is sent.</>,
+          <><B>Notification addresses:</B> until you turn notifications off, delete your account, or the device stops accepting them. Deadline, class and focus timer reminders are deleted as each is sent.</>,
           <><B>Suspended accounts:</B> the email fingerprint is kept for 2 years after a suspension for breaking the <L to="/terms">Community rules</L>, so the same email can’t simply sign up again.</>,
         ]}
       />

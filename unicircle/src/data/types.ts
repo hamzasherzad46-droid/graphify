@@ -500,6 +500,8 @@ export interface NotifyPrefs {
   groups: boolean;
   friends: boolean;
   deadlines: boolean;
+  /** A reminder shortly before each class. */
+  classes: boolean;
   focus: boolean;
   preview: boolean;
 }
@@ -536,6 +538,8 @@ export interface AppState {
   mocks?: MockExam[];
   /** What to send notifications for (kept on the server, a copy here). */
   notify?: NotifyPrefs;
+  /** How many minutes before a class its reminder comes (this device). */
+  classLead?: number;
   /** Notifications are switched on for this device. */
   pushOn?: boolean;
   campus?: SavedCampus;

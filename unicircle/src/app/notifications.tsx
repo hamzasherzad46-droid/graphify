@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, ScrollView, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Group, IconTile, ListItem, Row, SheetHeader } from '@/components/ui';
+import { Button, Card, Group, IconTile, ListItem, Row, Segmented, SheetHeader } from '@/components/ui';
 import { goBack } from '@/components/doc';
 import { showToast } from '@/lib/toast';
-import { useApp } from '@/store';
+import { setState, useApp } from '@/store';
+import { CLASS_LEADS, DEFAULT_CLASS_LEAD } from '@/lib/reminders';
 import { deviceSupport, devicePermission, disablePush, enablePush, remoteReady, sendTestPush, setPref, usePrefs, type DevicePermission } from '@/lib/push';
 import type { NotifyPrefs } from '@/data/types';
 import { colors, space, type } from '@/lib/theme';
@@ -13,11 +14,15 @@ import { colors, space, type } from '@/lib/theme';
 const isIPhone = () => Platform.OS === 'ios' || (Platform.OS === 'web' && typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent));
 const here = Platform.OS === 'web' ? 'this device' : 'this phone';
 
+const leadLabel = (m: number) => (m >= 60 ? '1 hour' : `${m} min`);
+const LEAD_LABELS = CLASS_LEADS.map(leadLabel);
+
 const CHOICES: { key: keyof NotifyPrefs; title: string; subtitle: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
   { key: 'messages', title: 'Messages', subtitle: 'When someone messages you', icon: 'chatbubble-outline' },
   { key: 'groups', title: 'Groups', subtitle: 'Groups you haven’t muted', icon: 'people-outline' },
   { key: 'friends', title: 'Friend requests', subtitle: 'New requests, and when someone says yes', icon: 'person-add-outline' },
   { key: 'deadlines', title: 'Deadline reminders', subtitle: 'Deadlines, exams and your own reminders', icon: 'alarm-outline' },
+  { key: 'classes', title: 'Next class', subtitle: 'Shortly before each class starts', icon: 'school-outline' },
   { key: 'focus', title: 'Focus timer', subtitle: 'When a focus round or break ends', icon: 'timer-outline' },
 ];
 
@@ -140,7 +145,7 @@ export default function Notifications() {
               <IconTile icon="notifications-outline" />
               <View style={{ flex: 1 }}>
                 <Text style={type.bodyStrong}>Get notified</Text>
-                <Text style={[type.caption, { marginTop: 4, lineHeight: 21 }]}>Messages, groups, friend requests and deadline reminders, only while you’re not using the app.</Text>
+                <Text style={[type.caption, { marginTop: 4, lineHeight: 21 }]}>Messages, groups, friend requests, classes and deadline reminders.</Text>
               </View>
             </Row>
             <Button label="Turn on notifications" icon="notifications-outline" style={{ marginTop: space.lg }} loading={busy === 'on'} disabled={perm === null || !!busy} onPress={turnOn} />
@@ -165,6 +170,16 @@ export default function Notifications() {
             />
           ))}
         </Group>
+        {prefs.classes ? (
+          <View style={{ marginTop: space.lg }}>
+            <Text style={[type.caption, { marginBottom: space.sm, fontWeight: '600' }]}>Remind me before a class</Text>
+            <Segmented
+              options={LEAD_LABELS}
+              value={leadLabel(CLASS_LEADS.includes(s.classLead ?? 0) ? s.classLead! : DEFAULT_CLASS_LEAD)}
+              onChange={(label) => setState((x) => ({ ...x, classLead: CLASS_LEADS[LEAD_LABELS.indexOf(label)] }))}
+            />
+          </View>
+        ) : null}
 
         <Text style={[type.heading, { marginTop: space.xxl, marginBottom: space.lg }]}>On the lock screen</Text>
         <Group style={{ marginHorizontal: 0 }}>
@@ -177,7 +192,7 @@ export default function Notifications() {
         </Group>
 
         <Text style={[type.caption, { marginTop: space.lg, lineHeight: 21 }]}>
-          These choices apply on all your devices. University and course groups start muted. To change one group, open it and tap its name.
+          These choices apply on all your devices, apart from how long before a class, which is just for {here}. University and course groups start muted. To change one group, open it and tap its name.
         </Text>
       </ScrollView>
     </View>

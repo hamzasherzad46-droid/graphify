@@ -11,8 +11,8 @@
  *   GET  /api/push               -> { key, prefs, devices }
  *   POST /api/push/subscribe     { kind: 'web', endpoint, keys: { p256dh, auth } } | { kind: 'expo', token }
  *   POST /api/push/unsubscribe   { endpoint } | { token }
- *   PUT  /api/push/prefs         { messages?, groups?, friends?, deadlines?, focus?, preview? }
- *   PUT  /api/push/reminders     { items: [{ id, at, title, body?, url? }] }   (the web app's deadline and focus timer reminders)
+ *   PUT  /api/push/prefs         { messages?, groups?, friends?, deadlines?, classes?, focus?, preview? }
+ *   PUT  /api/push/reminders     { items: [{ id, at, title, body?, url? }] }   (the web app's deadline, class and focus timer reminders)
  *   POST /api/push/test          -> { sent, failed }
  *
  * Sending happens in the Hub's alarm, at most BATCH requests at a time, so a busy group never
@@ -29,9 +29,9 @@ export const PUSH_SCHEMA = `
   CREATE TABLE IF NOT EXISTS push_out (n INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL);
 `;
 
-export const PUSH_PREFS = ['messages', 'groups', 'friends', 'deadlines', 'focus', 'preview'];
+export const PUSH_PREFS = ['messages', 'groups', 'friends', 'deadlines', 'classes', 'focus', 'preview'];
 const DEVICES_MAX = 10;
-const REMINDERS_MAX = 60;
+const REMINDERS_MAX = 100;
 const BATCH = 40;
 const DAY = 86_400_000;
 // Who the push services can contact if something goes wrong (required by Apple and others).
@@ -205,7 +205,7 @@ export const pushMethods = {
     return this.pushView(u);
   },
 
-  /** The web app's next deadline reminders (the phone apps set their own reminders on the phone). */
+  /** The web app's next deadline, class and focus timer reminders (the phone apps set their own on the phone). */
   setPushReminders(u, body) {
     if (!this.allow(`prem:${u.id}`, 120, 3_600_000)) throw new HttpError(429, 'Too many changes. Try again later.');
     const items = Array.isArray(body?.items) ? body.items : null;
@@ -294,10 +294,15 @@ export const pushMethods = {
     for (const r of this.sql.exec('SELECT * FROM push_due WHERE at <= ? ORDER BY at LIMIT 100', t).toArray()) {
       this.sql.exec('DELETE FROM push_due WHERE uid = ? AND id = ?', r.uid, r.id);
       // The focus timer: only worth sending on time, and not while they're looking at the app
-      // (it says so itself). Deadlines: even then, as a reminder can come from another device.
-      const focus = r.id.startsWith('focus');
-      if (focus && t - r.at < 10 * 60_000) this.notify(r.uid, 'focus', { title: r.title, body: r.body, url: r.url, tag: 'focus' }, { web: true, urgent: true, ttl: 15 * 60 });
-      else if (!focus && t - r.at < 6 * 3_600_000) this.notify(r.uid, 'deadlines', { title: r.title, body: r.body, url: r.url, tag: `r-${r.id}` }, { always: true, web: true, ttl: 6 * 3600 });
+      // (it says so itself). A class: only on time, as it's started soon after. Deadlines: even
+      // hours late, and even while they're using the app, as a reminder can come from another device.
+      const note = { title: r.title, body: r.body, url: r.url };
+      const late = t - r.at;
+      if (r.id.startsWith('focus')) {
+        if (late < 10 * 60_000) this.notify(r.uid, 'focus', { ...note, tag: 'focus' }, { web: true, urgent: true, ttl: 15 * 60 });
+      } else if (r.id.startsWith('c:')) {
+        if (late < 10 * 60_000) this.notify(r.uid, 'classes', { ...note, tag: 'class' }, { always: true, web: true, urgent: true, ttl: 20 * 60 });
+      } else if (late < 6 * 3_600_000) this.notify(r.uid, 'deadlines', { ...note, tag: `r-${r.id}` }, { always: true, web: true, ttl: 6 * 3600 });
     }
     let budget = BATCH;
     const jobs = [];

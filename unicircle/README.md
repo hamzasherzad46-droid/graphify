@@ -17,13 +17,15 @@ npx expo start            # press i (iOS simulator), a (Android) or w (web)
 Recording lectures uses `expo-audio`, which is included in Expo Go. For store builds use EAS
 (`npx eas-cli@latest build`).
 
-AI features work offline straight away in **on-device mode**. For Claude-powered AI, run the
-server in [`server/`](server/README.md) and set `EXPO_PUBLIC_UNICIRCLE_API_URL` (see `.env.example`).
+Accounts, friends, messages, groups, backup and sync, notifications, UniCircle AI and Plus all
+run on the server in [`chat-worker/`](chat-worker/README.md) (Cloudflare Workers with a SQLite
+Durable Object). Point the app at it with `EXPO_PUBLIC_UNICIRCLE_CHAT_URL`. Its tests run with
+`cd chat-worker && npm test`. Without a server the study tools still work on the phone, and the
+app says they aren't AI.
 
-Friends, messages and flatmate listings use real accounts on the chat server in
-[`chat-worker/`](chat-worker/README.md), which runs on Cloudflare's free plan. Point the app at it
-with `EXPO_PUBLIC_UNICIRCLE_CHAT_URL`. [`chat-server/`](chat-server/README.md) is the earlier Node
-version of the same server, with the same API.
+[`server/`](server/README.md) is an earlier AI server, not deployed; profile photo checks use it
+when `EXPO_PUBLIC_UNICIRCLE_API_URL` is set. [`chat-server/`](chat-server/README.md) is the earlier
+Node chat server, no longer used.
 
 ```bash
 npm run typecheck
@@ -38,11 +40,11 @@ rather than a set of separate tools.
 | Tab | What it's for | Core features |
 |---|---|---|
 | **Today** | What matters right now | Next class with room and countdown, one-tap **Record**, cards due, deadlines this week, study streak, exam readiness, unread messages, your next campus event |
-| **Plan** | Time | **Smart Timetable**: week view, iCal sync, deadlines and exams on the calendar. **Assignment Manager**: coursework with steps, progress and AI guidance |
-| **Study** | Learning | **AI Lecture Assistant** (record → transcript → summary, key points, flagged-important items, key terms, highlights), **Smart Study Tools** (flashcards with spaced repetition, quizzes), **Exam Preparation** (topics, confidence, revision plan, practice), **AI Study Assistant** |
-| **Circle** | People | **Messages** and **Friends**, nothing else: no feed, no posts. Real accounts; messages arrive instantly over a live connection and still send after a dropped connection. Find students by name, course or university; friendships are mutual (both say yes), shown as friends in common. **Profiles** show name, university and course only. **Find flatmates** sits under Friends |
-| **Money** | Student finance | Budget calculator: money coming in (Student Finance by term, job, family) against rent, groceries, bills, travel and other costs, plus a monthly saving. Shows what's **left each week for eating out and going out**, and lets you log that spending. Week, month and term views. Shows when the next Student Finance payment is roughly due |
-| **Campus** | Place | **Campus Life**: events with RSVP, study spaces ranked by how busy they are, societies, key info and support. **Find flatmates**: match with students by budget, area, move-in date and lifestyle |
+| **Plan** | Time | **Timetable** week grid with clash warnings, a university timetable link (iCal) kept in sync by itself. **Calendar**: a month view with classes, deadlines, exams and reminders on each day. **Coursework** with steps and progress. Reminders that can repeat every day or every week |
+| **Study** | Learning | **Lectures**: record, transcript, summary, key points, key terms, starred lines, and sharing the notes. **Flashcards** with spaced repetition, **quizzes**, **exam prep**, **UniCircle AI** (Ask), a **focus timer** (Pomodoro), **timed mock exams** with marking, and a **Progress** screen (streak, focus time, scores, cards known) |
+| **Circle** | People | **Messages**, **Groups** (university community, course and year groups, societies, private study groups) and **Friends**. Real accounts, verified by a university email code; messages arrive instantly. Profiles show name, university and course only. No feed, followers or popularity counts. **Find flatmates** sits under Friends |
+| **Money** | Student finance | A weekly budget, spending added in two taps, a savings pot, money tips, links to railcards, student discounts and Student Finance, and **Month by month**: the last six months and where each month's money went |
+| **Campus** | Place | Your university's campus on UniCircle's own map, with walking directions and the nearest café, food, shop and cash machine |
 
 Global surfaces:
 
@@ -73,24 +75,31 @@ Tokens live in `src/lib/theme.ts` and components in `src/components/ui.tsx`.
 
 ```
 src/app/                 Expo Router screens (tabs + modals + detail screens)
-src/components/          UI kit, list items, timetable grid, friends panel
+src/components/          UI kit, list items, timetable grid, month calendar, friends panel
 src/store/               Single persisted store (AsyncStorage) + actions + selectors
-src/ai/index.ts          AI client: cloud server if configured, otherwise on-device
-src/ai/local.ts          On-device engine: extractive summaries, terms, flashcards, quizzes,
-                         retrieval Q&A, coursework guidance, revision planning
-src/lib/ics.ts           iCalendar parser for university timetable feeds
-src/lib/social.ts        Live connection to the chat server: account, friends, messages, listings
-src/lib/money.ts         Budget maths: everything converted to monthly, then shown per week, month or term
+src/ai/index.ts          AI client: UniCircle AI on the server, otherwise the on-device tools
+src/ai/local.ts          On-device tools: extractive summaries, terms, flashcards, quizzes, Q&A
+src/lib/ics.ts           iCalendar parser; calendar-sync.ts keeps a linked timetable up to date
+src/lib/social.ts        Live connection to the server: account, friends, messages, groups
+src/lib/sync.ts          Backup and sync of study data
+src/lib/push.ts          Notifications; reminders.ts plans deadline, class and focus reminders
+src/lib/focus.ts         Focus timer; mock.ts marks timed mock exams
+src/lib/progress.ts      Progress maths: streak, focus by day, scores, flashcard levels
+src/lib/money.ts         Budget and spending maths, including month by month
 src/lib/flatmates.ts     Flatmate matching: transparent score with reasons and clashes
-src/data/                Types, sample semester, UK university list
-server/                  Claude-backed AI server (keeps API keys off devices)
-chat-worker/             Chat server on Cloudflare: accounts, friends, real-time messages, listings
-chat-server/             The earlier Node version of the chat server (same API)
+src/data/                Types, UK university list, campus locations, sample semester
+chat-worker/             The server: accounts, messages, groups, AI, Plus (Stripe), sync, push
+docs/                    Audit, App Store notes, UK GDPR record of processing
 ```
 
 ## What's real and what's still to do
 
-- **Works now, on device:** timetable (manual entry and iCal), coursework, recording, the summaries, flashcards, quizzes and Q&A from the on-device engine, exam plans, and saving everything locally.
-- **Needs the server:** Claude-quality summaries and explanations, plus transcription of native recordings, which also needs a speech-to-text provider (see `server/README.md`). The web build transcribes live using the browser's speech recognition.
-- **Real accounts:** friends, messages and flatmate listings, through `chat-worker/`. An account lives on the device that made it (no password or sign-in yet), so clearing the browser's data loses it.
-- **Demo data for now:** campus content (events, study-space busyness). A production version needs university sign-in, message moderation and reporting on the server, and campus data feeds for each university.
+- **Works now** (on the test site, with tests): everything in the table above, sign-in on a new
+  phone, backup and sync, notifications on the web, Download my data and Delete account.
+- **Test mode only:** Plus payments through Stripe. Live payments stay off until the owner says so.
+- **Needs the Apple Developer Program:** the App Store build, in-app purchase on iPhone, and
+  notifications in the iPhone app.
+- **Not built yet:** campus events, photo and file sharing in chats, and term dates (weekly classes
+  still remind during the holidays).
+
+See [`docs/AUDIT.md`](docs/AUDIT.md) for the full picture, risks and owner actions.

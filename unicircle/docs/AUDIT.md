@@ -1,6 +1,6 @@
 # UniCircle: technical audit against the master brief
 
-18 December 2026, updated 19 December after stage 7. Covers the app (`src/`), the chat server (`chat-worker/`, Cloudflare Workers and a
+18 December 2026, updated 19 December after stage 8. Covers the app (`src/`), the chat server (`chat-worker/`, Cloudflare Workers and a
 SQLite Durable Object), the AI server (`server/`, written but not deployed) and the old Node chat
 server (`chat-server/`, no longer used).
 
@@ -11,9 +11,9 @@ Status words used below:
 - **Missing**: not built.
 - **Misleading**: built, but it claims more than it does. These are fixed first.
 
-## 0. Where things stand after stage 7 (19 December 2026)
+## 0. Where things stand after stage 8 (19 December 2026)
 
-All seven stages are built, tested and live on the test site, with payments in Stripe test mode
+All eight stages are built, tested and live on the test site, with payments in Stripe test mode
 only. The six blockers in the summary below are fixed: honest AI labels (stage 1), start fresh by
 default (stage 1), the photo setting hidden (stage 1), sign-in on a new phone (stage 1), backup and
 sync (stage 4), and real AI with Plus subscriptions (stages 2 and 3).
@@ -28,6 +28,7 @@ sync (stage 4), and real AI with Plus subscriptions (stages 2 and 3).
 | — | Strict privacy policy, automatic clean-up of old data, Apple privacy details |
 | 6 | Notifications: messages, groups, friend requests, deadline reminders |
 | 7 | Focus timer (Pomodoro) and timed mock exams with marking and results |
+| 8 | Timetable link kept in sync by itself, "next class" notifications, a month calendar and repeating reminders, a Progress screen, sharing lecture notes, Money month by month, a UK GDPR record of processing (`docs/RECORD_OF_PROCESSING.md`) |
 
 **Still to do**
 
@@ -35,11 +36,11 @@ sync (stage 4), and real AI with Plus subscriptions (stages 2 and 3).
   That build also turns on message notifications in the iPhone app.
 - Try on a real iPhone: notifications, recording and transcription.
 - Move the in-app (Playwright) checks into the repo.
-- Progress over time (charts), a month calendar, events, a "next class" notification, photo and
-  file sharing, location sharing.
+- Events, photo and file sharing in chats, location sharing.
+- Term dates, so weekly classes stop reminding during the holidays.
 - Owner actions: the Stripe test key in Cloudflare, the Workers AI paid plan before real students
-  use AI, the ICO fee, a name for "Who we are" in the privacy policy, data processing agreements
-  with Cloudflare and Brevo.
+  use AI, the ICO fee, a name for "Who we are" in the privacy policy and the record of processing,
+  and saved copies of each processor's data processing agreement (listed in the record).
 
 **Risks**
 
@@ -50,6 +51,10 @@ sync (stage 4), and real AI with Plus subscriptions (stages 2 and 3).
 - Accounts inactive for 2 years are deleted automatically (as the privacy policy says).
 - One Durable Object holds all social data: fine for a beta, shard by university later.
 - The Stripe account is shared with another project; its webhook also receives UniCircle events.
+- Class and repeating-reminder notifications are planned 8 days ahead and refreshed each time the
+  app opens, so someone who doesn't open the app for over a week stops getting them.
+- A linked university timetable is fetched by the server for the web app only (phones fetch it
+  themselves). The link isn't stored on the server, but it passes through it.
 
 ## 1. Summary
 
@@ -216,8 +221,8 @@ Live payments are off. Apple in-app purchase for the iPhone app isn't built (dec
 | 6 | Notifications: deadline reminders, messages, next class | Apple Developer account for iPhone |
 | 7 | Focus timer, timed mock exams, progress analytics, month view, events | — |
 
-All seven stages are done (section 0). Left over from this plan: progress over time, the month
-view and events (stage 7), and a "next class" notification (stage 6).
+All seven stages are done, and stage 8 added progress over time, the month view and the "next
+class" notification (section 0). Left over from this plan: events.
 
 ## 7. Known risks
 

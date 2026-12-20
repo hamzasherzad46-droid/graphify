@@ -236,5 +236,5 @@ class" notification (section 0). Left over from this plan: events.
   purchase there (decision B).
 - **AI cost.** Workers AI's free allowance is daily. Monthly limits are enforced on the server
   (stage 2), but real use needs the Workers AI paid plan.
-- **Old services.** The old Render chat service and Key Value store are still running; delete them
-  once the owner confirms.
+- **Old services.** The old Render chat service and its Key Value store were deleted on
+  20 December 2026, with the owner's OK. Render now only hosts the web version.

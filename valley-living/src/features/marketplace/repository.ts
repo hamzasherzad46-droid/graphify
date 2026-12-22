@@ -20,14 +20,16 @@ export function propertiesInCategory(category: CategoryId): Property[] {
 }
 
 export function featuredProperties(): Property[] {
-  const slugs = ["stoke-park-road-stoke-bishop-bristol", "clerkenwell-close-london", "lauriston-penthouse-edinburgh", "fernhill-house-harrogate"];
-  return slugs.map((s) => propertyBySlug(s)).filter((p): p is Property => Boolean(p));
+  return demoProperties.slice(0, 4);
 }
 
 export function knownTowns(): string[] {
   return [...new Set(demoProperties.map((p) => p.location.town))].sort();
 }
 
-export function relatedProperties(p: Property, n = 3): Property[] {
-  return demoProperties.filter((q) => q.id !== p.id && q.category === p.category).slice(0, n);
+/** Other listings in the same category or, when there are none, from the rest of the site. */
+export function relatedProperties(p: Property, n = 3): { sameCategory: boolean; items: Property[] } {
+  const others = demoProperties.filter((q) => q.id !== p.id);
+  const same = others.filter((q) => q.category === p.category);
+  return { sameCategory: same.length > 0, items: (same.length ? same : others).slice(0, n) };
 }

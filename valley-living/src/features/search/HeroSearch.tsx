@@ -3,14 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-
-/** One tap runs the full brief. */
-const QUICK: [label: string, brief: string][] = [
-  ["Family house", "Four-bedroom family house with a garden, parking and good schools"],
-  ["Student studio", "Student studio in Edinburgh, bills included, under £300 a week"],
-  ["London flat", "Two-bedroom flat near a station in London with a lift"],
-  ["Warehouse", "Warehouse of at least 15,000 sq ft near Manchester"],
-];
+import { QUICK } from "./examples";
 
 export function HeroSearch() {
   const router = useRouter();

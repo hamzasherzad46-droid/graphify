@@ -25,6 +25,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
   const p = propertyBySlug((await params).slug);
   if (!p) notFound();
   const cat = categoryById(p.category)!;
+  const related = relatedProperties(p);
   const residential = p.category !== "commercial";
 
   const facts: [string, string][] = [
@@ -182,11 +183,11 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
       <section aria-labelledby="related" className="border-t border-line bg-parchment py-8 md:py-12">
         <div className="container-site">
           <div className="flex items-baseline justify-between gap-4">
-            <h2 id="related" className="display-m">More in {cat.name}</h2>
-            <Link href={`/properties/?category=${p.category}`} className="link-rule text-[0.875rem]">View all</Link>
+            <h2 id="related" className="display-m">{related.sameCategory ? `More in ${cat.name}` : "Other properties"}</h2>
+            <Link href={related.sameCategory ? `/properties/?category=${p.category}` : "/properties/"} className="link-rule text-[0.875rem]">View all</Link>
           </div>
           <div className="rail mt-4 md:grid-cols-3 md:gap-6">
-            {relatedProperties(p).map((r) => <PropertyCard key={r.id} property={r} />)}
+            {related.items.map((r) => <PropertyCard key={r.id} property={r} />)}
           </div>
         </div>
       </section>

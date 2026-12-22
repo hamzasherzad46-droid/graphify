@@ -6,16 +6,9 @@ import { useMemo, useState } from "react";
 import type { Property } from "@/features/marketplace/types";
 import { categoryById } from "@/data/categories";
 import { formatGBP, formatPrice, specLine } from "@/lib/format";
+import { EXAMPLES } from "./examples";
 import { interpret, type Criteria, type CriteriaKey } from "./interpret";
 import { assumptionsFor, search, type MatchResult } from "./match";
-
-const EXAMPLES = [
-  "We are a family of four looking for a four-bedroom house with three bathrooms, a garden, parking and good schools nearby.",
-  "Postgraduate studio in Edinburgh near the university, bills included, up to £300 a week",
-  "Two-bedroom flat to buy in London near a station, under £1.2m",
-  "Office for 40 people in Leeds with parking",
-  "Penthouse with a roof terrace and concierge",
-];
 
 function chips(c: Criteria): { key: CriteriaKey; label: string }[] {
   const out: { key: CriteriaKey; label: string }[] = [];

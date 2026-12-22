@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { properties } from "@/data/properties";
 import { interpret } from "./interpret";
 import { search } from "./match";
+import { EXAMPLES, QUICK } from "./examples";
 
 const towns = [...new Set(properties.map((p) => p.location.town))];
 const run = (q: string) => search(interpret(q, towns), properties);
@@ -28,12 +29,14 @@ describe("search", () => {
     expect(r.matches[0].compromises).toEqual([]);
   });
   it("reports compromises honestly", () => {
-    const r = run("four-bedroom house with three bathrooms, a garden, parking and good schools");
-    const bath = r.matches.find((m) => m.property.slug === "lansdown-place-bath");
-    expect(bath?.compromises.join(" ")).toMatch(/fewer than the three/);
+    const r = run("five-bedroom house with three bathrooms, a garden, parking and good schools");
+    expect(r.matches[0].property.slug).toBe("stoke-park-road-stoke-bishop-bristol");
+    expect(r.matches[0].compromises.join(" ")).toMatch(/fewer than the five/);
   });
   it("keeps sponsored listings separate from organic matches", () => {
-    const r = run("detached house with a garden and parking");
+    const house = properties.find((p) => p.category === "homes")!;
+    const r = search(interpret("house with a garden and parking", towns), [house, { ...house, id: "sponsored-copy", sponsored: true }]);
+    expect(r.matches.length).toBe(1);
     expect(r.matches.every((m) => !m.property.sponsored)).toBe(true);
     expect(r.sponsored.every((m) => m.property.sponsored)).toBe(true);
     expect(r.sponsored.length).toBeGreaterThan(0);
@@ -42,6 +45,19 @@ describe("search", () => {
     const r = run("apartment in Edinburgh");
     expect([...r.matches, ...r.sponsored].every((m) => m.property.location.town === "Edinburgh")).toBe(true);
   });
+  it("does not offer another town when nothing is listed in the one named", () => {
+    for (const q of ["flat in Manchester", "house in Bath", "student studio in Cardiff", "office in Birmingham"]) {
+      const r = run(q);
+      expect(r.matches.length + r.sponsored.length, q).toBe(0);
+    }
+  });
+  it("does not mistake a bath for the city of Bath", () => {
+    expect(interpret("4 bed 3 bath house", towns).towns).toBeUndefined();
+    expect(run("4 bed 3 bath house").matches.length).toBe(1);
+  });
+  it("finds a listing for every one-tap search and example", () => {
+    for (const q of [...QUICK.map(([, brief]) => brief), ...EXAMPLES]) expect(run(q).matches.length, q).toBeGreaterThan(0);
+  });
   it("returns nothing rather than inventing a match", () => {
     const r = run("ten-bedroom castle in Cardiff");
     expect(r.matches.length + r.sponsored.length).toBe(0);
@@ -49,6 +65,9 @@ describe("search", () => {
 });
 
 describe("demo data", () => {
+  it("has one listing in each category", () => {
+    expect(properties.map((p) => p.category).sort()).toEqual(["academic", "apartments", "commercial", "homes"]);
+  });
   it("is labelled as demonstration data", () => {
     expect(properties.every((p) => p.demo)).toBe(true);
   });

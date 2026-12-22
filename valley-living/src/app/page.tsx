@@ -55,7 +55,7 @@ export default function HomePage() {
                 </div>
                 <div className="flex min-h-[4.25rem] min-w-0 flex-1 flex-col justify-center px-2.5 py-2 lg:min-h-[5.5rem] lg:px-5">
                   <span className="font-serif text-[1rem] leading-snug sm:text-[1.1875rem]">{c.name}</span>
-                  <span className="figure text-[0.8125rem] body-muted">{propertiesInCategory(c.id).length} listings</span>
+                  <span className="figure text-[0.8125rem] body-muted">{listingCount(propertiesInCategory(c.id).length)}</span>
                 </div>
               </Link>
             </li>
@@ -137,6 +137,10 @@ export default function HomePage() {
       </section>
     </>
   );
+}
+
+function listingCount(n: number) {
+  return `${n} ${n === 1 ? "listing" : "listings"}`;
 }
 
 function BusinessActions() {

@@ -65,6 +65,26 @@ function parseMoney(raw: string): number | undefined {
   return Math.round(n);
 }
 
+/**
+ * Places recognised even when nothing is listed there, so that a search for one
+ * returns "no match" instead of a property somewhere else.
+ */
+const UK_TOWNS = [
+  "Aberdeen", "Bath", "Belfast", "Birmingham", "Bournemouth", "Bradford", "Brighton", "Bristol", "Cambridge", "Canterbury",
+  "Cardiff", "Cheltenham", "Chester", "Coventry", "Derby", "Dundee", "Durham", "Edinburgh", "Exeter", "Glasgow", "Gloucester",
+  "Harrogate", "Hull", "Leeds", "Leicester", "Lincoln", "Liverpool", "London", "Manchester", "Milton Keynes", "Newcastle",
+  "Norwich", "Nottingham", "Oxford", "Plymouth", "Portsmouth", "Preston", "Reading", "Salford", "Sheffield", "Southampton",
+  "Stoke-on-Trent", "Sunderland", "Swansea", "Swindon", "Winchester", "Wolverhampton", "Worcester", "York",
+];
+
+/** Everyday words as well as places: only read as a town after "in", "near" and similar. */
+const AMBIGUOUS_TOWNS = new Set(["Bath", "Reading"]);
+
+function mentionsTown(text: string, town: string): boolean {
+  const before = AMBIGUOUS_TOWNS.has(town) ? "\\b(?:in|near|around|to|central) " : "\\b";
+  return new RegExp(`${before}${town.toLowerCase()}\\b`).test(text);
+}
+
 export function interpret(input: string, knownTowns: string[] = []): Criteria {
   const text = ` ${input.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ")} `;
   const c: Criteria = {};
@@ -141,7 +161,7 @@ export function interpret(input: string, knownTowns: string[] = []): Criteria {
   if (size) c.minAreaSqFt = parseInt(size[1].replace(/,/g, ""), 10);
 
   // ── Location ────────────────────────────────────────────────────────
-  const towns = knownTowns.filter((t) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(text));
+  const towns = [...new Set([...knownTowns, ...UK_TOWNS])].filter((t) => mentionsTown(text, t));
   if (towns.length) c.towns = towns;
 
   // ── Features ────────────────────────────────────────────────────────

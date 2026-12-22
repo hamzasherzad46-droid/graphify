@@ -9,6 +9,6 @@ export const primaryNav = [
 
 export const experienceNav = [
   { href: "/search/", label: "Property search" },
-  { href: "/experience/", label: "3D property viewer" },
+  { href: "/experience/", label: "3D viewer" },
   { href: "/studio/", label: "Transformation studio" },
 ] as const;

@@ -55,9 +55,9 @@ export function ContactForm() {
     );
 
   return (
-    <form onSubmit={onSubmit} noValidate className="grid gap-x-10 gap-y-8 md:grid-cols-2">
+    <form onSubmit={onSubmit} noValidate className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
       {property && (
-        <p className="border-l-2 border-olive pl-4 text-[0.875rem] md:col-span-2">
+        <p className="border-l-2 border-olive pl-4 text-[0.875rem] sm:col-span-2">
           Regarding <strong className="font-medium">{property.title}</strong>, {property.location.area}, {property.location.town}. Reference {property.id}, demonstration listing.
         </p>
       )}
@@ -68,11 +68,11 @@ export function ContactForm() {
         <option value="">Select…</option>
         {SUBJECTS.map((x) => <option key={x}>{x}</option>)}
       </SelectField>
-      <div className="md:col-span-2">
-        <TextField label="Message" name="message" value={s.message} onChange={set("message")} error={errors.message} required textarea rows={6} />
+      <div className="sm:col-span-2">
+        <TextField label="Message" name="message" value={s.message} onChange={set("message")} error={errors.message} required textarea rows={3} />
       </div>
-      <div className="flex justify-end md:col-span-2">
-        <button type="submit" className="btn btn-primary md:min-w-[12rem]" disabled={sending}>{sending ? "Sending…" : "Send message"}</button>
+      <div className="flex justify-end sm:col-span-2">
+        <button type="submit" className="btn btn-primary w-full sm:w-auto sm:min-w-[12rem]" disabled={sending}>{sending ? "Sending…" : "Send message"}</button>
       </div>
     </form>
   );

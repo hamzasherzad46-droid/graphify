@@ -31,21 +31,37 @@ export function Gallery({ photos, title }: { photos: Photo[]; title: string }) {
 
   return (
     <>
-      <div className="grid gap-2 md:grid-cols-12 md:gap-3">
-        <button type="button" onClick={() => show(0)} className="group relative md:col-span-8" aria-label={`Open gallery: ${main.alt}`}>
-          <div className="photo-frame aspect-[4/3] md:aspect-[16/11]">
+      {/* Phones: swipe */}
+      <ul aria-label="Photographs" className="rail md:!hidden [&>*]:!max-w-none [&>*]:!basis-[90%]">
+        {photos.map((p, i) => (
+          <li key={p.src}>
+            <button type="button" onClick={() => show(i)} className="relative block w-full" aria-label={`Enlarge: ${p.alt}`}>
+              <div className="photo-frame aspect-[3/2]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.src} alt={p.alt} fetchPriority={i === 0 ? "high" : undefined} />
+              </div>
+              <span className="figure absolute bottom-2 right-2 bg-paper px-2 py-0.5 text-[0.75rem]">{i + 1} / {photos.length}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {/* Tablet and desktop: all photographs at once, short enough to leave the details in view */}
+      <div className="hidden h-[clamp(20rem,46vh,30rem)] grid-cols-12 gap-3 md:grid">
+        <button type="button" onClick={() => show(0)} className="group relative col-span-8 h-full min-h-0" aria-label={`Open gallery: ${main.alt}`}>
+          <div className="photo-frame h-full">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={main.src} alt={main.alt} fetchPriority="high" />
+            <img src={main.src} alt={main.alt} />
           </div>
         </button>
-        <div className="grid grid-cols-2 gap-2 md:col-span-4 md:grid-cols-1 md:gap-3">
-          {rest.slice(0, 2).map((p, i) => (
-            <button key={p.src} type="button" onClick={() => show(i + 1)} className="group relative" aria-label={`Open gallery: ${p.alt}`}>
-              <div className="photo-frame aspect-[4/3] md:aspect-auto md:h-full">
+        <div className={`col-span-4 grid min-h-0 gap-3 ${rest.length > 1 ? "grid-rows-2" : ""}`}>
+          {rest.slice(0, 2).map((p, i, shown) => (
+            <button key={p.src} type="button" onClick={() => show(i + 1)} className="group relative min-h-0" aria-label={`Open gallery: ${p.alt}`}>
+              <div className="photo-frame h-full">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.src} alt={p.alt} loading="lazy" />
               </div>
-              {i === 1 && (
+              {i === shown.length - 1 && (
                 <span className="absolute bottom-3 right-3 bg-paper px-3 py-1.5 text-[0.75rem] font-medium">View all {photos.length} photographs</span>
               )}
             </button>

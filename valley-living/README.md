@@ -23,10 +23,21 @@ British heritage with modern architectural minimalism.
 | Architectural white | `#F5F5F1` | Page background |
 
 - **Type**: Libre Caslon Display and Libre Caslon Text (an English serif tradition) for headings; Instrument Sans for interface and body text.
-- **Form**: square corners, 1px hairlines, a 12-column grid, numbered editorial section headers. No gradients, glows or rounded cards.
+- **Form**: square corners, 1px hairlines, a 12-column grid, hairline section headers. No gradients, glows or rounded cards.
 - **Motion**: content rises gently into view where the browser supports scroll timelines; photographs zoom slowly on hover; camera moves in the 3D viewer ease over 900 ms. All motion respects `prefers-reduced-motion`.
 
 Tokens live in `src/app/globals.css` (`@theme`), and the shared components are in `src/components/`.
+
+## Getting around
+
+Short pages, with everything one or two taps away.
+
+- **Phones and tablets** have a fixed tab bar (`BottomNav.tsx`): Home, Search, Browse, 3D, Studio. A listing swaps it for its price and "Arrange a viewing".
+- **Tabs** (`Tabs.tsx`) replace long stacked sections. The open tab follows the URL hash, so `/properties/<slug>/#plans` or `/services/#web` can be linked directly. Every panel stays in the HTML.
+- **Swipe rows** (`.rail` in `globals.css`) become grids from tablet width up. The next card always peeks in.
+- **Marketplace filters** sit in one row on desktop and open as a bottom sheet on phones.
+
+Keep phone pages under about five screens (4,200px at 390px wide). If a page grows past that, add a tab or a swipe row before adding another section.
 
 ## Structure
 
@@ -35,7 +46,7 @@ Each product area is an independent feature module, so it can be developed, test
 ```
 src/
   app/                    Routes (Next.js App Router, statically exported)
-  components/             Header, footer, wordmark, section and page headers
+  components/             Header, tab bar, tabs, footer, wordmark, section and page headers
   data/                   Demonstration listings, floor plans, categories, photo credits
   features/
     marketplace/          Types, repository (data access), cards, gallery, filters

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
-import { Section, SectionHeader } from "@/components/Section";
+import { Section } from "@/components/Section";
 import { sitePhoto } from "@/data/media";
 
 export const metadata: Metadata = {
@@ -13,62 +13,57 @@ export default function AboutPage() {
   const photo = sitePhoto("about.jpg", "Stone cottages above a mill pond in the Derbyshire Dales");
   return (
     <>
-      <PageHeader eyebrow="About" title="Property, technology and design." lede="We are a UK company that photographs, measures, models and presents property, for buyers and tenants and for the businesses that build and manage it." />
-      <div className="container-site pt-12">
-        <div className="photo-frame aspect-[16/7]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photo.src} alt={photo.alt} />
-        </div>
-      </div>
-      <Section labelledBy="belief">
-        <div className="grid gap-12 md:grid-cols-12">
-          <h2 id="belief" className="display-m md:col-span-5">Property deserves better information.</h2>
-          <div className="space-y-5 text-[1.0625rem] leading-relaxed body-muted md:col-span-6 md:col-start-7">
-            <p>Most people decide whether to view a property from a handful of photographs and a floor plan that may not be to scale. Businesses spend heavily on marketing that goes out of date as soon as the first unit is let.</p>
-            <p>We think the answer is careful production and honest presentation: properties photographed properly, measured accurately, modelled from those measurements, and described plainly. Technology should make a property easier to understand, not harder.</p>
+      <PageHeader eyebrow="About" title="Property, technology and design." lede="We photograph, measure, model and present property, for the people looking and the businesses that build and manage it." />
+      <Section labelledBy="belief" className="!pt-5 md:!pt-8">
+        <div className="grid gap-5 md:grid-cols-12 md:items-center md:gap-10">
+          <div className="photo-frame aspect-[2/1] md:col-span-6 md:aspect-[3/2]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo.src} alt={photo.alt} />
+          </div>
+          <div className="md:col-span-6">
+            <h2 id="belief" className="display-l">Property deserves better information.</h2>
+            <p className="mt-3 text-[1rem] leading-relaxed body-muted">Most people decide whether to view a place from a handful of photographs and a plan that may not be to scale. We photograph it properly, measure it accurately, model it from those measurements and describe it plainly.</p>
           </div>
         </div>
       </Section>
       <Section tone="parchment" labelledBy="disciplines">
-        <SectionHeader index="01" label="Disciplines" id="disciplines" title="One team, four disciplines." />
-        <div className="grid gap-px border-y border-line bg-line md:grid-cols-4">
+        <h2 id="disciplines" className="display-m">One team, four disciplines</h2>
+        <ul className="rail mt-4 md:grid-cols-2 md:gap-6 lg:grid-cols-4">
           {[
             ["Photography", "Architectural photographers working in natural light."],
             ["Survey and drawing", "Laser measurement and consistent architectural plans."],
             ["3D and software", "Engineers who build the viewer, search and websites."],
             ["Property marketing", "Writers and account managers who keep listings current."],
           ].map(([t, d]) => (
-            <div key={t} className="bg-parchment p-7">
+            <li key={t} className="border border-line-strong p-4 md:border-0 md:border-t md:px-0">
               <p className="heading-s">{t}</p>
-              <p className="mt-3 text-[0.9375rem] body-muted">{d}</p>
+              <p className="mt-1 text-[0.9375rem] leading-normal body-muted">{d}</p>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      <Section labelledBy="standards">
+        <h2 id="standards" className="display-m">Our standards</h2>
+        <div className="mt-4 grid gap-x-10 gap-y-6 md:grid-cols-2">
+          {[
+            ["We will", ["Photograph the property that is for sale or to let", "Measure before we draw, and draw before we model", "Label sponsored listings wherever they appear", "Say where a search result falls short"]],
+            ["We will never", ["Present virtual staging or concepts as real", "Make up availability, prices or specifications", "Charge commission on sales or lettings", "Rank paid placements among organic results"]],
+          ].map(([t, list]) => (
+            <div key={t as string}>
+              <h3 className="font-medium">{t}</h3>
+              <ul className="mt-1.5 border-t border-line-strong">
+                {(list as string[]).map((x) => <li key={x} className="border-b border-line py-2.5 text-[0.9375rem] leading-snug">{x}</li>)}
+              </ul>
             </div>
           ))}
         </div>
       </Section>
-      <Section labelledBy="standards">
-        <SectionHeader index="02" label="Standards" id="standards" title="What we will and will not do." />
-        <div className="grid gap-12 md:grid-cols-2">
-          <ul className="border-t border-graphite">
-            {["Show every listing with real photography of that property", "Measure before we draw, and draw before we model", "Label sponsored listings wherever they appear", "Explain why a search result matches, and where it falls short"].map((t) => (
-              <li key={t} className="border-b border-line py-4 text-[1rem]">{t}</li>
-            ))}
-          </ul>
-          <ul className="border-t border-graphite">
-            {["Present virtual staging or concepts as the real property", "Generate availability, prices or specifications", "Charge commission on sales or lettings", "Rank paid placements among organic results"].map((t) => (
-              <li key={t} className="border-b border-line py-4 text-[1rem] body-muted"><span className="mr-3 text-concrete">Never</span>{t.charAt(0).toLowerCase() + t.slice(1)}</li>
-            ))}
-          </ul>
+      <section className="bg-olive py-7 text-paper md:py-9">
+        <div className="container-site flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="display-m">Working on a development or a portfolio?</p>
+          <Link href="/for-businesses/" className="btn btn-inverse">For businesses</Link>
         </div>
-      </Section>
-      <Section tone="olive" className="!py-20">
-        <div className="flex flex-col justify-between gap-8 md:flex-row md:items-center">
-          <p className="display-m max-w-xl">Working on a development or a portfolio?</p>
-          <div className="flex gap-3">
-            <Link href="/for-businesses/" className="btn btn-inverse">For Businesses</Link>
-            <Link href="/contact/" className="btn btn-ghost-inverse">Contact</Link>
-          </div>
-        </div>
-      </Section>
+      </section>
     </>
   );
 }

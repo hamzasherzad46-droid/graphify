@@ -49,7 +49,7 @@ export default function LegalPage() {
         </nav>
         <div className="space-y-16 lg:col-span-7">
           {sections.map((s) => (
-            <section key={s.id} id={s.id} className="scroll-mt-24 border-t border-line-strong pt-6">
+            <section key={s.id} id={s.id} className=" border-t border-line-strong pt-6">
               <h2 className="display-m">{s.title}</h2>
               <div className="mt-6 space-y-4 text-[1rem] leading-relaxed body-muted">
                 {s.body.map((b) => <p key={b.slice(0, 30)}>{b}</p>)}

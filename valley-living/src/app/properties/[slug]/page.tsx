@@ -9,6 +9,7 @@ import { LazyViewer } from "@/features/viewer3d/LazyViewer";
 import { categoryById } from "@/data/categories";
 import { formatArea, formatPrice, priceBasisLabel } from "@/lib/format";
 import { DemoNotice } from "@/components/Section";
+import { Tabs, type TabItem } from "@/components/Tabs";
 
 export function generateStaticParams() {
   return allProperties().map((p) => ({ slug: p.slug }));
@@ -58,167 +59,148 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
     Concierge: p.features.concierge,
   }).filter(([, v]) => v);
 
-  return (
-    <article>
-      <div className="container-site pt-8 md:pt-10">
-        <nav aria-label="Breadcrumb" className="text-[0.8125rem] text-concrete-dark">
-          <ol className="flex flex-wrap gap-2">
-            <li><Link href="/properties/" className="hover:text-graphite">Properties</Link></li>
-            <li aria-hidden>/</li>
-            <li><Link href={`/properties/?category=${p.category}`} className="hover:text-graphite">{cat.name}</Link></li>
-            <li aria-hidden>/</li>
-            <li aria-current="page" className="text-graphite">{p.title}</li>
-          </ol>
-        </nav>
+  const viewingHref = `/contact/?property=${p.slug}&intent=viewing`;
+  const viewingLabel = p.category === "commercial" ? "Arrange an inspection" : "Arrange a viewing";
+  const osm = `https://www.openstreetmap.org/?mlat=${p.location.lat}&mlon=${p.location.lng}#map=15/${p.location.lat}/${p.location.lng}`;
 
-        <header className="mt-8 grid gap-6 border-b border-line pb-10 md:grid-cols-12 md:items-end">
-          <div className="md:col-span-8">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="eyebrow text-concrete-dark">{p.type}</span>
-              {p.sponsored && <span className="tag">Sponsored</span>}
-              <span className="tag">Demonstration listing</span>
-            </div>
-            <h1 className="display-l mt-4">{p.title}</h1>
-            <p className="mt-3 text-[1.0625rem] body-muted">{p.location.area}, {p.location.town} {p.location.postcodeDistrict}</p>
+  const tabs: TabItem[] = [
+    {
+      id: "overview",
+      label: "Overview",
+      content: (
+        <div className="grid gap-8 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <p className="font-display text-[1.375rem] leading-snug md:text-[1.625rem]">{p.summary}</p>
+            <ul className="mt-5 grid border-t border-line sm:grid-cols-2 sm:gap-x-8">
+              {p.highlights.map((h) => (
+                <li key={h} className="border-b border-line py-2.5 text-[0.9375rem]">{h}</li>
+              ))}
+            </ul>
+            <details className="group mt-5">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-[0.9375rem] font-medium [&::-webkit-details-marker]:hidden">
+                <span className="link-rule group-open:hidden">Read the full description</span>
+                <span className="link-rule hidden group-open:inline">Hide the full description</span>
+              </summary>
+              <div className="mt-2 space-y-4 text-[1rem] leading-relaxed body-muted">
+                {p.description.map((para) => <p key={para.slice(0, 24)}>{para}</p>)}
+              </div>
+            </details>
           </div>
-          <div className="md:col-span-4 md:text-right">
-            <p className="eyebrow text-concrete-dark">{priceBasisLabel(p)}</p>
-            <p className="figure mt-2 font-display text-[2.25rem] leading-none">{formatPrice(p)}</p>
-          </div>
-        </header>
-
-        <div className="mt-8">
-          <Gallery photos={p.photos} title={p.title} />
-        </div>
-
-        <dl className="mt-10 grid grid-cols-2 border-l border-t border-line sm:grid-cols-3 lg:grid-cols-6">
-          {facts.slice(0, 6).map(([k, v]) => (
-            <div key={k} className="border-b border-r border-line p-4 md:p-5">
-              <dt className="label">{k}</dt>
-              <dd className="figure mt-2 text-[0.9375rem]">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-
-      <div className="container-site grid gap-14 py-16 md:py-20 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <p className="font-display text-[1.75rem] leading-snug md:text-[2rem]">{p.summary}</p>
-          <div className="mt-8 space-y-5 text-[1.0313rem] leading-relaxed body-muted">
-            {p.description.map((para) => <p key={para.slice(0, 24)}>{para}</p>)}
-          </div>
-          <h2 className="label mt-12">Key points</h2>
-          <ul className="mt-4 grid gap-x-8 border-t border-line sm:grid-cols-2">
-            {p.highlights.map((h) => (
-              <li key={h} className="border-b border-line py-3 text-[0.9375rem]">{h}</li>
-            ))}
-          </ul>
-          {facts.length > 6 && (
-            <dl className="mt-8 grid gap-x-8 sm:grid-cols-2">
-              {facts.slice(6).map(([k, v]) => (
-                <div key={k} className="flex justify-between border-b border-line py-3 text-[0.9375rem]">
+          <aside className="lg:col-span-4 lg:col-start-9">
+            <dl className="border-t border-line text-[0.9375rem]">
+              {[["Marketed by", p.marketedBy], ...facts.slice(6), ["Reference", p.id]].map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4 border-b border-line py-2.5">
                   <dt className="text-concrete-dark">{k}</dt>
-                  <dd>{v}</dd>
+                  <dd className="figure text-right">{v}</dd>
                 </div>
               ))}
             </dl>
-          )}
-        </div>
-
-        <aside className="lg:col-span-4 lg:col-start-9">
-          <div className="border border-line-strong p-6 lg:sticky lg:top-24">
-            <p className="eyebrow text-concrete-dark">Marketed by</p>
-            <p className="mt-2 text-[0.9375rem]">{p.marketedBy}</p>
-            <div className="mt-6 grid gap-3">
-              <Link href={`/contact/?property=${p.slug}&intent=viewing`} className="btn btn-primary">{p.category === "commercial" ? "Arrange an inspection" : "Arrange a viewing"}</Link>
-              <Link href={`/contact/?property=${p.slug}`} className="btn btn-secondary">Ask a question</Link>
-              {p.has3D && <a href="#model" className="btn btn-secondary">Explore in 3D</a>}
-            </div>
-            <p className="figure mt-6 border-t border-line pt-4 text-[0.75rem] text-concrete-dark">Reference {p.id}</p>
-            <DemoNotice className="mt-3" />
-          </div>
-        </aside>
-      </div>
-
-      <section aria-labelledby="plans" className="bg-parchment py-16 md:py-24">
-        <div className="container-site">
-          <div className="flex items-center gap-4 border-t border-line-strong pt-4">
-            <span className="eyebrow">Floor plans</span>
-          </div>
-          <h2 id="plans" className="display-m mt-6">Measured plans</h2>
-          <div className="mt-10">
-            <FloorPlans plans={p.floorPlans} />
-          </div>
-        </div>
-      </section>
-
-      <section id="model" aria-labelledby="model-title" className="py-16 md:py-24">
-        <div className="container-site">
-          <div className="flex items-center gap-4 border-t border-line-strong pt-4">
-            <span className="eyebrow">Interactive 3D</span>
-          </div>
-          <h2 id="model-title" className="display-m mt-6">{p.has3D ? "Explore the model" : "3D model"}</h2>
-          <div className="mt-10">
-            {p.has3D ? (
-              <LazyViewer title={p.title} plans={p.floorPlans} variant="full" />
-            ) : (
-              <p className="max-w-xl border-l-2 border-line-strong pl-5 text-[0.9375rem] body-muted">
-                A 3D model has not been produced for this property yet. The measured floor plan above is available in full.
-              </p>
+            {p.category === "homes" && (
+              <Link href="/studio/" className="mt-4 flex items-center justify-between gap-4 bg-olive px-5 py-4 text-paper transition-colors hover:bg-graphite">
+                <span className="font-serif text-[1.0625rem] leading-snug">Thinking of extending? See what a house could become.</span>
+                <span aria-hidden>→</span>
+              </Link>
             )}
-          </div>
+            <DemoNotice className="mt-4" />
+          </aside>
         </div>
-      </section>
-
-      <section aria-labelledby="location-title" className="border-t border-line py-16 md:py-24">
-        <div className="container-site grid gap-12 md:grid-cols-12">
+      ),
+    },
+    { id: "plans", label: "Floor plan", content: <FloorPlans plans={p.floorPlans} /> },
+    ...(p.has3D ? [{ id: "model", label: "3D model", content: <LazyViewer title={p.title} plans={p.floorPlans} variant="full" /> }] : []),
+    {
+      id: "location",
+      label: "Location",
+      content: (
+        <div className="grid gap-5 md:grid-cols-12">
           <div className="md:col-span-5">
-            <div className="flex items-center gap-4 border-t border-line-strong pt-4">
-              <span className="eyebrow">Location</span>
-            </div>
-            <h2 id="location-title" className="display-m mt-6">{p.location.area}, {p.location.town}</h2>
-            <p className="mt-3 body-muted">{p.location.region} · {p.location.postcodeDistrict}</p>
-            <a href={`https://www.openstreetmap.org/?mlat=${p.location.lat}&mlon=${p.location.lng}#map=15/${p.location.lat}/${p.location.lng}`} target="_blank" rel="noreferrer" className="link-rule mt-6 inline-block text-[0.9375rem]">
-              View the area on OpenStreetMap ↗
-            </a>
+            <h2 className="display-m">{p.location.area}, {p.location.town}</h2>
+            <p className="mt-1 body-muted">{p.location.region} · {p.location.postcodeDistrict}</p>
+            <a href={osm} target="_blank" rel="noreferrer" className="btn btn-secondary mt-4">Open the map ↗</a>
           </div>
-          <dl className="md:col-span-7">
-            {nearby.map(([k, v]) => (
-              <div key={k} className="grid grid-cols-3 gap-4 border-b border-line py-4 text-[0.9375rem]">
+          <dl className="border-t border-line md:col-span-7">
+            {[...nearby, ...(yesNo.length ? [["Includes", yesNo.map(([k]) => k).join(" · ")]] : [])].map(([k, v]) => (
+              <div key={k} className="grid grid-cols-3 gap-4 border-b border-line py-3 text-[0.9375rem]">
                 <dt className="text-concrete-dark">{k}</dt>
                 <dd className="col-span-2">{v}</dd>
               </div>
             ))}
-            {yesNo.length > 0 && (
-              <div className="grid grid-cols-3 gap-4 border-b border-line py-4 text-[0.9375rem]">
-                <dt className="text-concrete-dark">Includes</dt>
-                <dd className="col-span-2">{yesNo.map(([k]) => k).join(" · ")}</dd>
-              </div>
-            )}
           </dl>
         </div>
-      </section>
+      ),
+    },
+  ];
 
-      {p.category === "homes" && (
-        <section className="bg-olive py-14 text-paper">
-          <div className="container-site flex flex-col justify-between gap-6 md:flex-row md:items-center">
-            <p className="font-display text-[1.75rem] leading-tight">Thinking about an extension or a loft conversion?</p>
-            <Link href="/studio/" className="btn btn-inverse">Open the transformation studio</Link>
+  return (
+    <article>
+      <div className="container-site pt-3 md:pt-5">
+        <nav aria-label="Breadcrumb" className="text-[0.8125rem] text-concrete-dark">
+          <ol className="flex flex-wrap items-center gap-2">
+            <li><Link href="/properties/" className="inline-flex min-h-8 items-center hover:text-graphite">Properties</Link></li>
+            <li aria-hidden>/</li>
+            <li><Link href={`/properties/?category=${p.category}`} className="inline-flex min-h-8 items-center hover:text-graphite">{cat.name}</Link></li>
+          </ol>
+        </nav>
+
+        <header className="mt-1 flex flex-col gap-2 md:mt-2 md:flex-row md:items-end md:justify-between md:gap-8">
+          <div>
+            <h1 className="display-l">{p.title}</h1>
+            <p className="mt-1 text-[0.9375rem] body-muted">{p.type} in {p.location.area}, {p.location.town} {p.location.postcodeDistrict}</p>
+            <p className="mt-2 flex flex-wrap gap-2">
+              <span className="tag">Demonstration listing</span>
+              {p.sponsored && <span className="tag">Sponsored</span>}
+            </p>
           </div>
-        </section>
-      )}
+          <div className="hidden shrink-0 items-end gap-6 lg:flex">
+            <div className="text-right">
+              <p className="text-[0.8125rem] text-concrete-dark">{priceBasisLabel(p)}</p>
+              <p className="figure font-display text-[2rem] leading-tight">{formatPrice(p)}</p>
+            </div>
+            <Link href={`/contact/?property=${p.slug}`} className="btn btn-secondary">Ask a question</Link>
+            <Link href={viewingHref} className="btn btn-primary">{viewingLabel}</Link>
+          </div>
+        </header>
 
-      <section aria-labelledby="related" className="py-16 md:py-24">
+        <div className="mt-4 md:mt-5">
+          <Gallery photos={p.photos} title={p.title} />
+        </div>
+
+        <dl className="mt-3 grid grid-cols-3 border-l border-t border-line md:mt-4 lg:grid-cols-6">
+          {facts.slice(0, 6).map(([k, v]) => (
+            <div key={k} className="border-b border-r border-line px-3 py-2.5 md:px-4">
+              <dt className="text-[0.75rem] text-concrete-dark">{k}</dt>
+              <dd className="figure text-[0.875rem] leading-snug md:text-[0.9375rem]">{v}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className="mt-4 pb-10 md:mt-6 md:pb-14">
+          <Tabs label={`${p.title} details`} items={tabs} sticky />
+        </div>
+      </div>
+
+      <section aria-labelledby="related" className="border-t border-line bg-parchment py-8 md:py-12">
         <div className="container-site">
-          <div className="flex items-baseline justify-between border-t border-line-strong pt-4">
-            <h2 id="related" className="eyebrow">More in {cat.name}</h2>
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 id="related" className="display-m">More in {cat.name}</h2>
             <Link href={`/properties/?category=${p.category}`} className="link-rule text-[0.875rem]">View all</Link>
           </div>
-          <div className="mt-10 grid gap-x-8 gap-y-14 md:grid-cols-3">
+          <div className="rail mt-4 md:grid-cols-3 md:gap-6">
             {relatedProperties(p).map((r) => <PropertyCard key={r.id} property={r} />)}
           </div>
         </div>
       </section>
+
+      {/* Phones and tablets: price and next step stay on screen. */}
+      <div role="group" aria-label="Enquire" className="fixed inset-x-0 bottom-0 z-40 border-t border-line-strong bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <div className="container-site flex h-(--tabbar) items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="figure truncate text-[1.0625rem] font-medium leading-tight">{formatPrice(p)}</p>
+            <Link href={`/contact/?property=${p.slug}`} className="inline-flex min-h-6 items-center text-[0.8125rem] underline decoration-line-strong underline-offset-4">Ask a question</Link>
+          </div>
+          <Link href={viewingHref} className="btn btn-primary !min-h-11 !px-4">{viewingLabel}</Link>
+        </div>
+      </div>
     </article>
   );
 }

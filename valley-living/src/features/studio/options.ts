@@ -14,6 +14,8 @@ export type StudioView = "front" | "rear" | "plan";
 export interface StudioOption {
   id: StudioOptionId;
   label: string;
+  /** Fits a third of a phone screen. */
+  short: string;
   description: string;
   /** Indicative gross internal area added, in m², derived from the drawing. */
   addsArea: number;
@@ -29,6 +31,7 @@ export const STUDIO_OPTIONS: StudioOption[] = [
   {
     id: "singleStorey",
     label: "Single-storey side extension",
+    short: "Side, 1 storey",
     description: "A flat-roofed side extension with a parapet, set back from the front wall.",
     addsArea: 23,
     bestView: "front",
@@ -37,6 +40,7 @@ export const STUDIO_OPTIONS: StudioOption[] = [
   {
     id: "doubleStorey",
     label: "Double-storey side extension",
+    short: "Side, 2 storey",
     description: "Two storeys on the opposite side, with a lowered ridge so the original house still reads first.",
     addsArea: 40,
     bestView: "front",
@@ -45,6 +49,7 @@ export const STUDIO_OPTIONS: StudioOption[] = [
   {
     id: "kitchen",
     label: "Kitchen extension",
+    short: "Kitchen",
     description: "A full-width rear extension with steel-framed glazing and a roof lantern over the kitchen.",
     addsArea: 32,
     excludes: ["conservatory"],
@@ -54,6 +59,7 @@ export const STUDIO_OPTIONS: StudioOption[] = [
   {
     id: "conservatory",
     label: "Conservatory",
+    short: "Conservatory",
     description: "A glazed lean-to on part of the rear elevation, opening from the dining room.",
     addsArea: 12,
     excludes: ["kitchen"],
@@ -63,6 +69,7 @@ export const STUDIO_OPTIONS: StudioOption[] = [
   {
     id: "bedroom",
     label: "Additional bedroom",
+    short: "Bedroom",
     description: "A first-floor bedroom built over the single-storey side extension.",
     addsArea: 18,
     requires: ["singleStorey"],
@@ -72,6 +79,7 @@ export const STUDIO_OPTIONS: StudioOption[] = [
   {
     id: "garage",
     label: "Garage",
+    short: "Garage",
     description: "A single attached garage with a pitched roof and timber doors.",
     addsArea: 17,
     bestView: "front",
@@ -80,6 +88,7 @@ export const STUDIO_OPTIONS: StudioOption[] = [
   {
     id: "loft",
     label: "Loft conversion",
+    short: "Loft",
     description: "Rooflights to the front slope and a rear dormer, adding a bedroom and shower room.",
     addsArea: 28,
     bestView: "rear",
@@ -88,6 +97,7 @@ export const STUDIO_OPTIONS: StudioOption[] = [
   {
     id: "interior",
     label: "Interior renovation",
+    short: "Interior",
     description: "The wall between kitchen and dining removed to make one room, with an island.",
     addsArea: 0,
     bestView: "plan",
@@ -96,6 +106,7 @@ export const STUDIO_OPTIONS: StudioOption[] = [
   {
     id: "windows",
     label: "Window and door changes",
+    short: "Windows",
     description: "Replacement timber sash windows and a painted front door with a fanlight.",
     addsArea: 0,
     bestView: "front",

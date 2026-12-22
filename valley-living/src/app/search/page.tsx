@@ -15,9 +15,9 @@ export default function SearchPage() {
       <PageHeader
         eyebrow="Property search"
         title="Describe it in your own words."
-        lede="Tell us who it is for and what matters. We read the brief, search our listings and explain each match, including where it falls short."
+        lede="We explain every match, including where it falls short."
       />
-      <div className="container-site py-14 pb-28">
+      <div className="container-site pb-12 pt-4 md:pb-16 md:pt-6">
         <Suspense fallback={null}>
           <SearchResults listings={allProperties()} towns={knownTowns()} />
         </Suspense>

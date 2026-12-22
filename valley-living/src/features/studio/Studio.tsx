@@ -4,10 +4,10 @@ import { useId, useMemo, useState } from "react";
 import { Drawing } from "./Drawing";
 import { STUDIO_OPTIONS, toggleOption, type StudioOptionId, type StudioView } from "./options";
 
-const VIEWS: { id: StudioView; label: string }[] = [
-  { id: "front", label: "Front elevation" },
-  { id: "rear", label: "Rear elevation" },
-  { id: "plan", label: "Ground floor plan" },
+const VIEWS: { id: StudioView; label: string; suffix: string }[] = [
+  { id: "front", label: "Front", suffix: " elevation" },
+  { id: "rear", label: "Rear", suffix: " elevation" },
+  { id: "plan", label: "Plan", suffix: ", ground floor" },
 ];
 
 const BASE_AREA = 142;
@@ -30,38 +30,37 @@ export function Studio({ initial = ["kitchen", "loft"], variant = "full" }: { in
     if (next.has(id)) setView(STUDIO_OPTIONS.find((o) => o.id === id)!.bestView);
   };
 
-  const options = variant === "preview" ? STUDIO_OPTIONS.filter((o) => ["singleStorey", "doubleStorey", "kitchen", "loft", "garage", "windows"].includes(o.id)) : STUDIO_OPTIONS;
-
   return (
-    <div className="grid border border-line bg-paper lg:grid-cols-[20rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] border border-line bg-paper lg:grid-cols-[19rem_minmax(0,1fr)]">
       {/* Options */}
-      <fieldset className="border-b border-line p-5 lg:border-b-0 lg:border-r md:p-6">
+      <fieldset className="min-w-0 border-b border-line py-3 lg:border-b-0 lg:border-r lg:p-5">
         <legend className="sr-only">Proposed changes</legend>
-        <p className="label">Proposed changes</p>
-        <ul className="mt-4 border-t border-line">
-          {options.map((o) => {
+        <p className="px-4 text-[0.875rem] font-medium lg:px-0">Add or remove changes</p>
+        <ul className="mt-2 grid grid-cols-3 gap-1.5 px-4 lg:block lg:border-t lg:border-line lg:px-0">
+          {STUDIO_OPTIONS.map((o) => {
             const on = selected.has(o.id);
             return (
-              <li key={o.id} className="border-b border-line">
-                <label className="flex cursor-pointer gap-3 py-3">
+              <li key={o.id} className={`relative border has-[:focus-visible]:outline has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-2 lg:border-x-0 lg:border-t-0 lg:border-line lg:bg-transparent lg:text-graphite lg:has-[:focus-visible]:outline-0 ${on ? "border-olive bg-olive text-paper" : "border-line-strong"}`}>
+                <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2.5 px-1 text-center lg:items-start lg:justify-start lg:px-0 lg:py-2.5 lg:text-left">
                   <input type="checkbox" checked={on} onChange={() => toggle(o.id)} className="peer sr-only" />
-                  <span aria-hidden className={`mt-[0.2rem] flex h-4 w-4 shrink-0 items-center justify-center border transition-colors peer-focus-visible:outline peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 ${on ? "border-olive bg-olive" : "border-line-strong"}`}>
+                  <span aria-hidden className={`hidden h-4 w-4 shrink-0 lg:mt-[0.2rem] lg:flex items-center justify-center border transition-colors peer-focus-visible:outline peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 ${on ? "border-olive bg-olive" : "border-line-strong"}`}>
                     {on && (
                       <svg width="9" height="7" viewBox="0 0 9 7"><path d="M1 3.5 L3.4 6 L8 1" fill="none" stroke="#f5f5f1" strokeWidth="1.2" /></svg>
                     )}
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[0.875rem] font-medium">{o.label}</span>
-                    {variant === "full" && <span className="mt-0.5 block text-[0.8125rem] leading-snug body-muted">{o.description}</span>}
-                    {o.requires && <span className="mt-0.5 block text-[0.75rem] text-concrete-dark">Includes the single-storey side extension</span>}
+                    <span className="block text-[0.8125rem] font-medium leading-tight lg:hidden">{o.short}</span>
+                    <span className="hidden text-[0.875rem] font-medium lg:block">{o.label}</span>
+                    {variant === "full" && <span className="mt-0.5 hidden text-[0.8125rem] leading-snug body-muted lg:block">{o.description}</span>}
+                    {o.requires && <span className="hidden text-[0.75rem] text-concrete-dark lg:block">Includes the single-storey side extension</span>}
                   </span>
                 </label>
               </li>
             );
           })}
         </ul>
-        <div className="mt-5 flex items-center justify-between text-[0.8125rem]">
-          <button type="button" onClick={() => setSelected(new Set())} className="underline decoration-line-strong underline-offset-4 hover:decoration-graphite disabled:opacity-40" disabled={!selected.size}>
+        <div className="mt-2 flex items-center justify-between px-4 text-[0.8125rem] lg:mt-4 lg:px-0">
+          <button type="button" onClick={() => setSelected(new Set())} className="min-h-9 underline decoration-line-strong underline-offset-4 hover:decoration-graphite disabled:opacity-40" disabled={!selected.size}>
             Clear all
           </button>
           <label className="flex cursor-pointer items-center gap-2">
@@ -73,18 +72,18 @@ export function Studio({ initial = ["kitchen", "loft"], variant = "full" }: { in
 
       {/* Drawing */}
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-x-6 border-b border-line px-5 md:px-6">
-        <div role="tablist" aria-label="Drawing" className="flex gap-6 overflow-x-auto">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 border-b border-line px-4 md:px-6">
+        <div role="tablist" aria-label="Drawing" className="flex gap-5">
           {VIEWS.map((v) => (
             <button key={v.id} role="tab" aria-selected={view === v.id} onClick={() => setView(v.id)} className={`relative -mb-px whitespace-nowrap py-3.5 text-[0.8125rem] ${view === v.id ? "text-graphite" : "text-graphite/55 hover:text-graphite"}`}>
-              {v.label}
+              {v.label}<span className="hidden sm:inline">{v.suffix}</span>
               <span className={`absolute inset-x-0 bottom-0 h-px bg-graphite transition-transform ${view === v.id ? "scale-x-100" : "scale-x-0"}`} />
             </button>
           ))}
         </div>
           <div className="flex py-2 text-[0.75rem]" role="group" aria-label="Comparison">
             {(["compare", "existing", "proposed"] as const).map((m) => (
-              <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={`-ml-px border px-2.5 py-1 first:ml-0 ${mode === m ? "relative z-10 border-graphite bg-graphite text-paper" : "border-line-strong hover:border-graphite"}`}>
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={`-ml-px min-h-8 border px-2.5 first:ml-0 ${mode === m ? "relative z-10 border-graphite bg-graphite text-paper" : "border-line-strong hover:border-graphite"}`}>
                 {m === "compare" ? "Compare" : m === "existing" ? "Existing" : "Proposed"}
               </button>
             ))}
@@ -124,10 +123,10 @@ export function Studio({ initial = ["kitchen", "loft"], variant = "full" }: { in
           </div>
         </div>
 
-        <div className="grid gap-6 border-t border-line p-5 md:grid-cols-3 md:p-6">
+        <div className="grid gap-4 border-t border-line p-4 md:grid-cols-3 md:gap-6 md:px-6">
           <div>
             <p className="label">Indicative floor area</p>
-            <p className="figure mt-2 font-display text-[1.75rem] leading-none">
+            <p className="figure mt-1 font-display text-[1.75rem] leading-none">
               {BASE_AREA + added} m²
             </p>
             <p className="figure mt-1 text-[0.8125rem] body-muted">{added ? `+${added} m² on the existing ${BASE_AREA} m²` : `Existing ${BASE_AREA} m²`}</p>
@@ -148,8 +147,8 @@ export function Studio({ initial = ["kitchen", "loft"], variant = "full" }: { in
             )}
           </div>
         </div>
-        <p className="border-t border-line bg-parchment px-5 py-3 text-[0.8125rem] leading-snug md:px-6">
-          <strong className="font-medium">Conceptual visualisation only.</strong> These drawings illustrate possibilities. They are not approved architectural or structural plans and do not indicate that planning permission, listed building consent or Building Regulations approval would be granted. Consult an architect, a structural engineer and your local planning authority before making decisions.
+        <p className="border-t border-line bg-parchment px-4 py-3 text-[0.8125rem] leading-snug md:px-6">
+          <strong className="font-medium">Conceptual visualisation only.</strong> These are not approved architectural or structural plans, and do not mean that planning permission, listed building consent or Building Regulations approval would be granted. Speak to an architect, a structural engineer and your local planning authority first.
         </p>
       </div>
     </div>

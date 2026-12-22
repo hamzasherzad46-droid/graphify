@@ -188,7 +188,9 @@ export class PropertyScene {
     const b = planBounds(this.plan);
     const span = Math.max(b.w, b.d);
     const target = new THREE.Vector3(0, 0, 0);
-    const pos = new THREE.Vector3(span * 0.42, span * 1.25 + 4, span * 0.95 + 3);
+    // Narrow (phone) canvases need more distance to fit the full width of the plan.
+    const fit = Math.max(1, 1.22 / this.camera.aspect);
+    const pos = new THREE.Vector3(span * 0.42, span * 1.25 + 4, span * 0.95 + 3).multiplyScalar(fit);
     this.moveCamera(pos, target, animate);
     this.cb.onRoomFocus?.(null);
   }

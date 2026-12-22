@@ -17,9 +17,9 @@ export default function ExperiencePage() {
       <PageHeader
         eyebrow="Interactive 3D"
         title="Every room, at your own pace."
-        lede="Built from measured floor plans. Orbit the whole property, stand in any room at eye level, rearrange the furniture and try different finishes."
+        lede="Stand in any room, move the furniture and change the finishes."
       />
-      <div className="container-site py-12 pb-28">
+      <div className="container-site pb-12 pt-3 md:pb-16 md:pt-5">
         <ExperienceChooser models={models} />
       </div>
     </>

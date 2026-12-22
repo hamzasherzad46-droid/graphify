@@ -189,38 +189,37 @@ export default function Viewer({ title, plans, variant = "full" }: ViewerProps) 
   };
 
   const addable = useMemo(() => Object.values(CATALOGUE).filter((s) => s.addable), []);
-  const canvasHeight = variant === "full" ? "h-[56vh] min-h-[420px] lg:h-[calc(100vh-13rem)] lg:min-h-[560px]" : "h-[440px] md:h-[520px]";
+  const canvasHeight = variant === "full" ? "h-[46svh] min-h-[320px] lg:h-[calc(100vh-15rem)] lg:min-h-[440px] lg:max-h-[720px]" : "h-[46svh] min-h-[320px] md:h-[480px]";
 
   return (
     <div className="border border-line bg-paper" onKeyDown={onKeyDown}>
       <p className="sr-only" aria-live="polite">{announce}</p>
 
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line px-4 py-3 md:px-5">
-        <div className="mr-auto min-w-0">
-          <p className="eyebrow text-concrete-dark">Interactive model</p>
+      <div className="no-scrollbar flex items-center gap-x-3 overflow-x-auto border-b border-line px-3 py-2 lg:gap-x-6 lg:px-5">
+        <div className="mr-auto hidden min-w-0 lg:block">
           <p className="truncate font-serif text-[1.0625rem]">{title}</p>
         </div>
         {plans.length > 1 && (
           <Segmented label="Floor" value={String(floorIndex)} onChange={(v) => changeFloor(Number(v))} options={plans.map((p, i) => ({ value: String(i), label: p.label }))} />
         )}
-        <label className="flex items-center gap-2 text-[0.8125rem]">
+        <label className="order-last flex shrink-0 items-center gap-2 text-[0.8125rem] lg:order-none">
           <span className="text-concrete-dark">Layout</span>
-          <select value={config} onChange={(e) => applyConfiguration(e.target.value as ConfigurationId)} className="field-box py-1.5 pr-8 text-[0.8125rem]">
+          <select value={config} onChange={(e) => applyConfiguration(e.target.value as ConfigurationId)} className="field-box py-1 pr-8 text-[1rem] lg:text-[0.8125rem]">
             {CONFIGURATIONS.map((c) => (
               <option key={c.id} value={c.id}>{c.label}</option>
             ))}
           </select>
         </label>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <ToolButton onClick={() => { setEye(false); sceneRef.current?.overview(); }} pressed={!activeRoom && !eye}>Overview</ToolButton>
           <ToolButton onClick={() => focusRoom(activeRoom ?? plan.rooms[0].id, true)} pressed={eye}>Eye level</ToolButton>
-          <ToolButton onClick={() => setCutaway((c) => !c)} pressed={cutaway}>Cut-away walls</ToolButton>
+          <ToolButton onClick={() => setCutaway((c) => !c)} pressed={cutaway}>Cut-away</ToolButton>
           <ToolButton onClick={undo} disabled={!history.length} aria-label="Undo last change">Undo</ToolButton>
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_21rem]">
         {/* Canvas */}
         <div className={`relative ${canvasHeight} bg-parchment`}>
           <div ref={canvasRef} className="absolute inset-0" aria-label={`3D model of ${title}. Drag to orbit, scroll or pinch to zoom, drag furniture to move it.`} role="application" tabIndex={0} />
@@ -237,7 +236,7 @@ export default function Viewer({ title, plans, variant = "full" }: ViewerProps) 
           )}
           {ready && (
             <>
-              <div className="absolute bottom-4 left-4 flex flex-col border border-line bg-paper/95">
+              <div className="absolute bottom-3 left-3 flex flex-col border border-line bg-paper/95">
                 <IconButton label="Zoom in" onClick={() => sceneRef.current?.zoom(0.8)}>+</IconButton>
                 <IconButton label="Zoom out" onClick={() => sceneRef.current?.zoom(1.25)}>−</IconButton>
                 <IconButton label="Rotate view left" onClick={() => sceneRef.current?.rotate(-45)}>⟲</IconButton>
@@ -260,7 +259,7 @@ export default function Viewer({ title, plans, variant = "full" }: ViewerProps) 
             ))}
           </div>
 
-          <div className="max-h-[none] p-5 lg:max-h-[calc(100vh-17rem)] lg:overflow-y-auto">
+          <div className="p-4 lg:max-h-[calc(100vh-18rem)] lg:min-h-[24rem] lg:overflow-y-auto lg:p-5">
             {panel === "furniture" &&
               (selectedItem ? (
                 <SelectedPanel
@@ -272,27 +271,26 @@ export default function Viewer({ title, plans, variant = "full" }: ViewerProps) 
                 />
               ) : (
                 <div>
-                  <p className="text-[0.875rem] body-muted">Select a piece in the model to restyle, rotate or remove it, or add a new piece to the room in view.</p>
-                  <p className="label mt-6">Add furniture</p>
-                  <ul className="mt-3 grid grid-cols-2 border-l border-t border-line">
+                  <p className="text-[0.875rem] body-muted">Tap a piece in the model to change it, or add one to the room in view.</p>
+                  <ul aria-label="Add furniture" className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:grid lg:grid-cols-2 lg:gap-0 lg:border-l lg:border-t lg:border-line lg:px-0">
                     {addable.map((s) => (
-                      <li key={s.type} className="border-b border-r border-line">
-                        <button onClick={() => add(s.type)} className="flex w-full items-center justify-between px-3 py-2.5 text-left text-[0.8125rem] transition-colors hover:bg-parchment">
+                      <li key={s.type} className="shrink-0 border border-line-strong lg:border-l-0 lg:border-t-0 lg:border-line">
+                        <button onClick={() => add(s.type)} className="flex min-h-11 w-full items-center justify-between gap-3 whitespace-nowrap px-3 lg:whitespace-normal text-left text-[0.8125rem] transition-colors hover:bg-parchment">
                           {s.label}
                           <span aria-hidden className="text-concrete">+</span>
                         </button>
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-4 text-[0.75rem] text-concrete-dark">{items.length} pieces in this layout. Keyboard: R rotates, Delete removes, Ctrl+Z undoes.</p>
+                  <p className="mt-4 hidden text-[0.75rem] text-concrete-dark lg:block">{items.length} pieces in this layout. Keyboard: R rotates, Delete removes, Ctrl+Z undoes.</p>
                 </div>
               ))}
 
             {panel === "finishes" && (
-              <div className="space-y-7">
+              <div className="space-y-4 lg:space-y-6">
                 <div>
                   <p className="label">Furniture style, all pieces</p>
-                  <div className="mt-3 grid gap-1">
+                  <div className="mt-2 grid grid-cols-3 gap-1 lg:grid-cols-1">
                     {STYLES.map((s) => (
                       <OptionRow key={s.id} selected={style === s.id} onClick={() => restyleAll(s.id)}>{s.label}</OptionRow>
                     ))}
@@ -300,7 +298,7 @@ export default function Viewer({ title, plans, variant = "full" }: ViewerProps) 
                 </div>
                 <div>
                   <p className="label">Floor</p>
-                  <div className="mt-3 grid gap-1">
+                  <div className="mt-2 grid grid-cols-2 gap-1 lg:grid-cols-1">
                     {FLOORS.map((f) => (
                       <OptionRow key={f.id} selected={floor === f.id} onClick={() => setFloor(f.id)}>{f.label}</OptionRow>
                     ))}
@@ -321,8 +319,8 @@ export default function Viewer({ title, plans, variant = "full" }: ViewerProps) 
             {panel === "plan" && (
               <div>
                 <p className="text-[0.875rem] body-muted">Select a room to move to it.</p>
-                <FloorPlanSvg plan={plan} items={items} selectedItem={selected} activeRoom={activeRoom} onRoomClick={(id) => focusRoom(id)} className="mt-4 w-full" showDimensions={false} />
-                <ul className="mt-5 border-t border-line text-[0.8125rem]">
+                <FloorPlanSvg plan={plan} items={items} selectedItem={selected} activeRoom={activeRoom} onRoomClick={(id) => focusRoom(id)} className="mt-3 max-h-[20rem] w-full" showDimensions={false} />
+                <ul className="mt-3 border-t border-line text-[0.8125rem]">
                   {plan.rooms.map((r) => (
                     <li key={r.id} className="flex items-center justify-between border-b border-line py-2">
                       <button onClick={() => focusRoom(r.id, false)} className={`text-left hover:underline ${activeRoom === r.id ? "font-medium" : ""}`}>{r.name}</button>
@@ -341,7 +339,7 @@ export default function Viewer({ title, plans, variant = "full" }: ViewerProps) 
         </aside>
       </div>
       <p className="border-t border-line px-4 py-3 text-[0.75rem] text-concrete-dark md:px-5">
-        Model generated from the measured floor plan. Furniture, finishes and layouts are illustrative; verify dimensions before purchasing furniture.
+        Built from the measured floor plan. Furniture and finishes are illustrative; check dimensions before buying furniture.
       </p>
     </div>
   );
@@ -358,11 +356,16 @@ function SelectedPanel({ item, onChange, onRotate, onRemove, onDone }: { item: P
       <p className="figure mt-1 text-[0.8125rem] text-concrete-dark">
         {Math.round(spec.w * 100)} × {Math.round(spec.d * 100)} × {Math.round(spec.h * 100)} cm
       </p>
+      <div className="mt-3 grid grid-cols-3 gap-1.5">
+        <button className="btn btn-secondary !min-h-11 px-3 text-[0.8125rem]" aria-label="Rotate left" onClick={() => onRotate(-90)}>⟲ Left</button>
+        <button className="btn btn-secondary !min-h-11 px-3 text-[0.8125rem]" aria-label="Rotate right" onClick={() => onRotate(90)}>Right ⟳</button>
+        <button className="btn btn-secondary !min-h-11 px-3 text-[0.8125rem]" onClick={onRemove}>Remove</button>
+      </div>
 
       {!spec.fixture && (
-        <div className="mt-6">
+        <div className="mt-4 lg:mt-6">
           <p className="label">Style</p>
-          <div className="mt-2 grid gap-1">
+          <div className="mt-2 grid grid-cols-3 gap-1 lg:grid-cols-1">
             {STYLES.map((s) => (
               <OptionRow key={s.id} selected={item.style === s.id} onClick={() => onChange({ style: s.id })}>{s.label}</OptionRow>
             ))}
@@ -370,7 +373,7 @@ function SelectedPanel({ item, onChange, onRotate, onRemove, onDone }: { item: P
         </div>
       )}
       {spec.usesFabric && (
-        <div className="mt-6">
+        <div className="mt-4 lg:mt-6">
           <p className="label">Upholstery</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {FABRICS.map((f) => (
@@ -381,7 +384,7 @@ function SelectedPanel({ item, onChange, onRotate, onRemove, onDone }: { item: P
         </div>
       )}
       {spec.usesTimber && (
-        <div className="mt-6">
+        <div className="mt-4 lg:mt-6">
           <p className="label">Timber</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {TIMBERS.map((t) => (
@@ -391,11 +394,6 @@ function SelectedPanel({ item, onChange, onRotate, onRemove, onDone }: { item: P
           <p className="mt-2 text-[0.8125rem] body-muted">{TIMBERS.find((t) => t.id === item.timber)?.label}</p>
         </div>
       )}
-      <div className="mt-7 grid grid-cols-2 gap-2">
-        <button className="btn btn-secondary min-h-[2.5rem] px-3 text-[0.8125rem]" onClick={() => onRotate(-90)}>Rotate left</button>
-        <button className="btn btn-secondary min-h-[2.5rem] px-3 text-[0.8125rem]" onClick={() => onRotate(90)}>Rotate right</button>
-        <button className="btn btn-secondary col-span-2 min-h-[2.5rem] text-[0.8125rem]" onClick={onRemove}>Remove from room</button>
-      </div>
       <p className="mt-4 text-[0.75rem] text-concrete-dark">Drag the piece in the model to move it. Positions snap to 5 cm.</p>
     </div>
   );
@@ -406,7 +404,7 @@ function ToolButton({ children, pressed, ...rest }: React.ButtonHTMLAttributes<H
     <button
       type="button"
       aria-pressed={pressed}
-      className={`border px-3 py-1.5 text-[0.8125rem] transition-colors disabled:opacity-40 ${pressed ? "border-graphite bg-graphite text-paper" : "border-line-strong hover:border-graphite"}`}
+      className={`min-h-9 whitespace-nowrap border px-3 text-[0.8125rem] transition-colors disabled:opacity-40 ${pressed ? "border-graphite bg-graphite text-paper" : "border-line-strong hover:border-graphite"}`}
       {...rest}
     >
       {children}
@@ -416,7 +414,7 @@ function ToolButton({ children, pressed, ...rest }: React.ButtonHTMLAttributes<H
 
 function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className="flex h-9 w-9 items-center justify-center border-b border-line text-[1rem] last:border-b-0 hover:bg-parchment">
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="flex h-10 w-10 items-center justify-center border-b border-line text-[1rem] last:border-b-0 hover:bg-parchment">
       {children}
     </button>
   );
@@ -424,11 +422,11 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
 
 function Segmented({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
   return (
-    <div className="flex items-center gap-2 text-[0.8125rem]" role="group" aria-label={label}>
+    <div className="flex shrink-0 items-center gap-2 text-[0.8125rem]" role="group" aria-label={label}>
       <span className="text-concrete-dark">{label}</span>
       <div className="flex">
         {options.map((o) => (
-          <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)} className={`-ml-px border px-3 py-1.5 first:ml-0 ${value === o.value ? "relative z-10 border-graphite bg-graphite text-paper" : "border-line-strong hover:border-graphite"}`}>
+          <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)} className={`-ml-px min-h-9 whitespace-nowrap border px-3 first:ml-0 ${value === o.value ? "relative z-10 border-graphite bg-graphite text-paper" : "border-line-strong hover:border-graphite"}`}>
             {o.label}
           </button>
         ))}

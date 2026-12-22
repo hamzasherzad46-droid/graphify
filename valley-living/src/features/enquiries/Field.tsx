@@ -41,7 +41,7 @@ export function SelectField({ label, name, value, onChange, error, required = fa
 
 export function Confirmation({ reference, mode, title, children, onReset }: { reference: string; mode: "live" | "demo"; title: string; children: ReactNode; onReset: () => void }) {
   return (
-    <div role="status" className="border border-line-strong p-8 md:p-10">
+    <div role="status" className="border border-line-strong p-5 md:p-8">
       <p className="eyebrow text-concrete-dark">Reference {reference}</p>
       <p className="display-m mt-4">{title}</p>
       <div className="mt-4 max-w-xl text-[0.9375rem] body-muted">{children}</div>

@@ -1,6 +1,6 @@
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", css: "text/css", json: "application/json", txt: "text/plain; charset=utf-8", svg: "image/svg+xml", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", woff2: "font/woff2", ico: "image/x-icon" };
 const ext = (k) => (k.split(".").pop() || "").toLowerCase();
-export default {
+const worker = {
   async fetch(req, env) {
     const url = new URL(req.url);
     let key = decodeURIComponent(url.pathname).replace(/^\/+/, "");
@@ -19,3 +19,5 @@ export default {
     } });
   },
 };
+
+export default worker;

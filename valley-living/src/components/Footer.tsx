@@ -6,11 +6,11 @@ import { categories } from "@/data/categories";
 export function Footer() {
   return (
     <footer className="bg-olive text-paper">
-      <div className="container-site pb-10 pt-20 md:pt-24">
-        <div className="grid gap-14 border-b border-line-inverse pb-16 md:grid-cols-12">
-          <div className="md:col-span-5">
+      <div className="container-site pb-6 pt-7 md:pt-12">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-6 border-b border-line-inverse pb-6 md:pb-8 md:grid-cols-12">
+          <div className="col-span-2 md:col-span-5">
             <Wordmark inverse />
-            <p className="mt-8 max-w-sm font-display text-[1.75rem] leading-[1.15]">
+            <p className="mt-4 hidden max-w-sm text-balance md:block font-display text-[1.375rem] leading-[1.2]">
               Property, technology and design, under one roof.
             </p>
           </div>
@@ -29,14 +29,14 @@ export function Footer() {
             <li><Link href="/contact/" className="hover:text-paper">Contact</Link></li>
           </FooterColumn>
 
-          <FooterColumn title="Experiences" className="md:col-span-3">
+          <FooterColumn title="Explore" className="hidden md:col-span-3 md:block">
             {experienceNav.map((i) => (
               <li key={i.href}><Link href={i.href} className="hover:text-paper">{i.label}</Link></li>
             ))}
           </FooterColumn>
         </div>
 
-        <div className="grid gap-6 pt-8 text-[0.8125rem] text-paper/60 md:grid-cols-12">
+        <div className="grid gap-4 pt-5 text-[0.8125rem] text-paper/70 md:grid-cols-12">
           <p className="md:col-span-5">
             Valley Living. Registered in England and Wales.
             <br />
@@ -57,8 +57,8 @@ export function Footer() {
 function FooterColumn({ title, className = "", children }: { title: string; className?: string; children: React.ReactNode }) {
   return (
     <div className={className}>
-      <p className="eyebrow mb-5 text-paper/50">{title}</p>
-      <ul className="space-y-3 text-[0.9375rem] text-paper/80">{children}</ul>
+      <p className="eyebrow mb-3 text-paper/65">{title}</p>
+      <ul className="space-y-2 text-[0.9375rem] text-paper/80">{children}</ul>
     </div>
   );
 }

@@ -28,12 +28,12 @@ export function Header() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-paper/95 backdrop-blur-[6px]">
-      <div className="container-site flex h-[4.5rem] items-center justify-between gap-8">
+    <header className="sticky top-0 z-50 border-b border-line bg-paper">
+      <div className="container-site flex h-(--header) items-center justify-between gap-6">
         <Wordmark />
 
         <nav aria-label="Primary" className="hidden lg:block">
-          <ul className="flex items-center gap-8 text-[0.875rem]">
+          <ul className="flex items-center gap-6 text-[0.875rem] xl:gap-7">
             {primaryNav.slice(1).map((item) => {
               const active = isActive(pathname, item.href);
               return (
@@ -53,16 +53,25 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-3">
-          <Link href="/search/" className="hidden items-center gap-2 text-[0.875rem] text-graphite/80 hover:text-graphite sm:inline-flex">
-            <SearchIcon />
-            Search
-          </Link>
+          <ul className="hidden items-center gap-5 pr-2 text-[0.875rem] lg:flex">
+            {[["/experience/", "3D"], ["/studio/", "Studio"]].map(([href, label]) => (
+              <li key={href} className="hidden xl:block">
+                <Link href={href} aria-current={isActive(pathname, href) ? "page" : undefined} className={`hover:text-graphite ${isActive(pathname, href) ? "text-graphite underline underline-offset-8" : "text-graphite/70"}`}>{label}</Link>
+              </li>
+            ))}
+            <li>
+              <Link href="/search/" aria-current={isActive(pathname, "/search/") ? "page" : undefined} className={`inline-flex items-center gap-2 hover:text-graphite ${isActive(pathname, "/search/") ? "text-graphite underline underline-offset-8" : "text-graphite/70"}`}>
+                <SearchIcon />
+                Search
+              </Link>
+            </li>
+          </ul>
           <Link href="/for-businesses/#proposal" className="btn btn-primary hidden min-h-[2.5rem] px-4 text-[0.8125rem] md:inline-flex">
             Request a proposal
           </Link>
           <button
             type="button"
-            className="inline-flex h-10 w-10 items-center justify-center lg:hidden"
+            className="-mr-2.5 inline-flex h-11 w-11 items-center justify-center lg:hidden"
             aria-expanded={open}
             aria-controls="mobile-menu"
             aria-label={open ? "Close menu" : "Open menu"}
@@ -78,30 +87,29 @@ export function Header() {
 
       <div
         id="mobile-menu"
-        className={`fixed inset-x-0 bottom-0 top-[4.5rem] overflow-y-auto bg-paper transition-opacity duration-300 lg:hidden ${open ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        className={`fixed inset-x-0 bottom-0 top-(--header) overflow-y-auto bg-paper transition-opacity duration-300 lg:hidden ${open ? "opacity-100" : "pointer-events-none opacity-0"}`}
         hidden={!open}
       >
-        <nav aria-label="Mobile" className="container-site flex min-h-full flex-col justify-between py-8">
+        <nav aria-label="Mobile" className="container-site flex min-h-full flex-col justify-between py-4">
           <ul className="border-t border-line">
             {primaryNav.map((item) => (
               <li key={item.href} className="border-b border-line">
-                <Link href={item.href} className="flex items-baseline justify-between py-4 font-display text-[1.75rem] leading-tight">
+                <Link href={item.href} className="flex items-baseline justify-between py-3 font-display text-[1.5rem] leading-tight">
                   {item.label}
                   <span aria-hidden className="text-sm text-concrete">→</span>
                 </Link>
               </li>
             ))}
           </ul>
-          <div className="mt-10">
-            <p className="eyebrow mb-3 text-concrete-dark">Experiences</p>
-            <ul className="space-y-2 text-[0.95rem]">
+          <div className="mt-6 pb-[env(safe-area-inset-bottom)]">
+            <ul className="grid grid-cols-3 gap-2 text-center text-[0.8125rem] leading-tight">
               {experienceNav.map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="link-rule">{item.label}</Link>
+                  <Link href={item.href} className="flex min-h-14 items-center justify-center border border-line-strong px-2">{item.label}</Link>
                 </li>
               ))}
             </ul>
-            <Link href="/for-businesses/#proposal" className="btn btn-primary mt-8 w-full">Request a proposal</Link>
+            <Link href="/for-businesses/#proposal" className="btn btn-primary mt-3 w-full">Request a proposal</Link>
           </div>
         </nav>
       </div>

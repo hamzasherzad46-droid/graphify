@@ -29,8 +29,20 @@
   --ease-quiet: cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
+/* Fixed furniture heights, shared by the header, sticky strips and scroll offsets. */
+:root {
+  --header: 3.5rem;
+  --tabbar: 3.75rem;
+}
+@media (min-width: 64rem) {
+  :root {
+    --header: 4rem;
+  }
+}
+
 @layer base {
   html {
+    scroll-padding-top: var(--header);
     background: var(--color-paper);
     color: var(--color-graphite);
     -webkit-font-smoothing: antialiased;
@@ -84,6 +96,66 @@
     padding-inline: clamp(1.25rem, 4vw, 3.5rem);
   }
 
+  /* Runs to the screen edge on phones; sits on the grid from tablet up. */
+  .bleed {
+    margin-inline: calc(-1 * clamp(1.25rem, 4vw, 3.5rem));
+  }
+  .bleed > * {
+    padding-inline: clamp(1.25rem, 4vw, 3.5rem);
+  }
+  @media (min-width: 64rem) {
+    .bleed {
+      margin-inline: 0;
+    }
+    .bleed > * {
+      padding-inline: 0;
+    }
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Swipe row on phones: the next card always peeks in. Becomes a grid from tablet up. */
+  .rail {
+    display: flex;
+    gap: 0.75rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: clamp(1.25rem, 4vw, 3.5rem);
+    margin-inline: calc(-1 * clamp(1.25rem, 4vw, 3.5rem));
+    padding-inline: clamp(1.25rem, 4vw, 3.5rem);
+    scrollbar-width: none;
+  }
+  .rail::-webkit-scrollbar {
+    display: none;
+  }
+  .rail > * {
+    flex: 0 0 72%;
+    max-width: 20rem;
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+  @media (min-width: 48rem) {
+    .rail {
+      display: grid;
+      overflow: visible;
+      margin-inline: 0;
+      padding-inline: 0;
+    }
+    .rail > * {
+      max-width: none;
+    }
+  }
+
+  .sheet[open] {
+    animation: vl-sheet 0.28s var(--ease-quiet);
+  }
+
   /* Small-caps label used for section indices and metadata. */
   .eyebrow {
     font-family: var(--font-sans);
@@ -96,32 +168,32 @@
   .display-xl {
     font-family: var(--font-display);
     font-weight: 400;
-    font-size: clamp(2.75rem, 6.4vw, 6rem);
-    line-height: 0.98;
+    font-size: clamp(2.375rem, 4.6vw, 4.25rem);
+    line-height: 1;
     letter-spacing: -0.02em;
   }
   .display-l {
     font-family: var(--font-display);
     font-weight: 400;
-    font-size: clamp(2.25rem, 4.4vw, 4rem);
+    font-size: clamp(1.875rem, 3.2vw, 2.875rem);
     line-height: 1.04;
     letter-spacing: -0.015em;
   }
   .display-m {
     font-family: var(--font-display);
     font-weight: 400;
-    font-size: clamp(1.75rem, 2.8vw, 2.625rem);
+    font-size: clamp(1.5rem, 2.3vw, 2.125rem);
     line-height: 1.1;
     letter-spacing: -0.01em;
   }
   .heading-s {
     font-family: var(--font-serif);
-    font-size: 1.3125rem;
+    font-size: clamp(1.0625rem, 1.4vw, 1.1875rem);
     line-height: 1.3;
   }
   .lede {
-    font-size: clamp(1.0625rem, 1.3vw, 1.25rem);
-    line-height: 1.55;
+    font-size: clamp(0.9688rem, 1.1vw, 1.0938rem);
+    line-height: 1.5;
     color: color-mix(in srgb, currentColor 82%, transparent);
   }
   .body-muted {
@@ -297,5 +369,11 @@
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@keyframes vl-sheet {
+  from {
+    transform: translateY(100%);
   }
 }

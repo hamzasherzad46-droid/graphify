@@ -18,12 +18,11 @@ export default function PropertiesPage() {
         title="The marketplace."
         lede={
           <>
-            A small collection, each one photographed and measured by our team. Prefer to explain what you need?{" "}
-            <Link href="/search/" className="link-rule text-graphite">Search in your own words</Link>.
+            Every one with a measured plan. Or <Link href="/search/" className="link-rule text-graphite">describe what you need</Link>.
           </>
         }
       />
-      <div className="container-site pb-28">
+      <div className="container-site pb-12 md:pb-16">
         <Suspense fallback={<p className="py-16 text-concrete-dark">Loading properties…</p>}>
           <Marketplace listings={allProperties()} towns={knownTowns()} />
         </Suspense>

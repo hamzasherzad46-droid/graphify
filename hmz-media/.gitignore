@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.astro/
+.env
+room/__pycache__/
+room/.cache/
+room/textures/
+room/models/
+room/bed.blend

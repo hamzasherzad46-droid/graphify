@@ -1,0 +1,34 @@
+---
+/* The architect's plan, drawn from the same measurements as the 3D room. */
+import { ROOM, WALLS, WINDOW } from "../viewer/plan";
+const inner = { fill: "none", stroke: "#111", "stroke-width": 0.016, "stroke-linejoin": "round" } as const;
+---
+<svg class="plan" viewBox="-0.62 -0.8 6.84 4.98" role="img" aria-labelledby="plan-t" preserveAspectRatio="xMidYMid meet">
+  <title id="plan-t">Floor plan of a student studio, 5.6 by 3.6 metres, with a shower room, kitchenette, wardrobe, bed and desk</title>
+  <rect width={ROOM.w} height={ROOM.d} fill="#fff" />
+  <g {...inner}>
+    {/* bed */}
+    <rect x="3.5" y=".03" width="2.03" height="1.21" /><rect x="5.0" y=".1" width=".42" height=".5" rx=".07" /><rect x="5.0" y=".67" width=".42" height=".5" rx=".07" /><path d="M4.86 .03V1.24" />
+    {/* wardrobe, bedside table */}
+    <rect x="2.13" y=".02" width=".9" height=".58" /><path d="M2.13 .31H3.03M2.3 .2V.42M2.45 .18V.4M2.6 .2V.42M2.75 .19V.41M2.88 .2V.42" /><rect x="5.1" y="1.29" width=".4" height=".38" /><circle cx="5.34" cy="1.52" r=".09" />
+    {/* desk and chair */}
+    <rect x="3.62" y="2.98" width="1.4" height=".6" /><rect x="4.07" y="3.1" width=".31" height=".22" /><g transform="rotate(24 4.27 2.64)"><rect x="4.05" y="2.43" width=".43" height=".42" rx=".05" /><path d="M4.05 2.4H4.48" stroke-width=".05" /></g>
+    {/* kitchenette */}
+    <rect x=".35" y="3" width="2" height=".6" /><rect x="1.02" y="3.1" width=".4" height=".36" rx=".05" /><rect x="1.52" y="3.07" width=".3" height=".48" /><circle cx="1.67" cy="3.2" r=".075" /><circle cx="1.67" cy="3.42" r=".075" />
+    {/* shower room */}
+    <rect x=".02" y=".02" width=".78" height="1.46" /><path d="M.02 .02L.8 1.48M.8 .02L.02 1.48" stroke-width=".008" /><rect x="1.03" y=".01" width=".36" height=".17" /><ellipse cx="1.21" cy=".43" rx=".18" ry=".24" /><rect x="1.51" y=".01" width=".48" height=".37" /><ellipse cx="1.75" cy=".22" rx=".17" ry=".11" />
+    <circle cx="5.28" cy="3.28" r=".17" />
+    {/* doors */}
+    <path d="M1.05 1.5V.78A.72 .72 0 0 1 1.77 1.5M0 2.62H.84A.84 .84 0 0 0 0 1.78" />
+  </g>
+  <g fill="#0b0b0b">{WALLS.map(([x, y, w, h]) => <rect x={x} y={y} width={w} height={h} />)}</g>
+  <g fill="#fff" stroke="#0b0b0b" stroke-width=".02"><rect x={WINDOW[0] + 0.01} y={WINDOW[1]} width=".18" height={WINDOW[3]} /><path d="M5.7 .75V2.85" /></g>
+  <g class="dims" stroke="#0b0b0b" stroke-width=".012" fill="none">
+    <path d="M0 -.42H5.6M0 -.52V-.32M5.6 -.52V-.32M-.4 0V3.6M-.5 0H-.3M-.5 3.6H-.3" />
+  </g>
+  <g fill="#0b0b0b" font-weight="600" text-anchor="middle">
+    <g fill="#E7E9EB"><rect x="2.33" y="-.56" width=".94" height=".28" /><rect x="-.54" y="1.33" width=".28" height=".94" /></g>
+    <text x="2.8" y="-.35">5.60 m</text><text transform="translate(-.33 1.8) rotate(-90)">3.60 m</text>
+    <text x="3.3" y="1.86">Studio, 20.2 m²</text>
+  </g>
+</svg>

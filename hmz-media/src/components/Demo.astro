@@ -1,0 +1,68 @@
+---
+import Plan from "./Plan.astro";
+---
+<div class="demo" id="demo" data-state="plan">
+  <div class="stage">
+    <Plan />
+    <img class="still" data-src="/room/still.webp" alt="The example studio: a bed with a blue throw on the left, a window onto a park, and a desk with a laptop on the right" width="1600" height="1200" hidden />
+    <div class="view"></div>
+  </div>
+  <div class="under">
+    <p>Example room, not a real property</p>
+    <button class="start" type="button"><span>Tap to see the room</span></button>
+    <div class="ctl" hidden>
+      <button type="button" data-go="plan">Plan</button><button type="button" data-go="above">From above</button><button type="button" data-go="inside">Inside</button>
+    </div>
+  </div>
+  <p class="sr" role="status" aria-live="polite"></p>
+  <noscript><style>.start{display:none}</style></noscript>
+</div>
+<script>
+  import type { RoomScene } from "../viewer/scene";
+  const demo = document.querySelector<HTMLElement>(".demo")!, $ = <T extends Element>(s: string) => demo.querySelector<T>(s)!;
+  const view = $<HTMLElement>(".view"), start = $<HTMLButtonElement>(".start"), label = $<HTMLElement>(".start span"), plan = $<SVGSVGElement>(".plan"), ctl = $<HTMLElement>(".ctl"), say = $<HTMLElement>("[role=status]"), still = $<HTMLImageElement>(".still");
+  let room: RoomScene | null = null, busy = false;
+  const state = (s: string) => { demo.dataset.state = s; ctl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.go === s))); };
+  const has3d = () => { if (new URLSearchParams(location.search).has("no3d")) return false; try { const c = document.createElement("canvas"); return !!c.getContext("webgl2"); } catch { return false; } };
+  /** Where the drawn plan sits, so the model can start exactly on top of it. */
+  const flat = () => {
+    const m = plan.getScreenCTM()!, b = view.getBoundingClientRect();
+    return room!.flat(m.a, (b.left + b.width / 2 - m.e) / m.a, (b.top + b.height / 2 - m.f) / m.d);
+  };
+  const picture = () => {
+    still.src = still.dataset.src!; still.hidden = false; ctl.hidden = false; $<HTMLElement>('[data-go="above"]').hidden = true; state("photo");
+    ctl.querySelector('[data-go="inside"]')!.setAttribute("aria-pressed", "true");
+    say.textContent = "This device can't show the 3D room, so here is a picture of it.";
+    start.hidden = true;
+  };
+  async function open() {
+    if (busy) return; busy = true;
+    if (room) { state("inside"); ctl.hidden = false; await room.rise(flat()); busy = false; return; }
+    if (!has3d()) { busy = false; return picture(); }
+    demo.dataset.state = "loading"; label.textContent = "Building the room"; start.style.setProperty("--k", "0");
+    try {
+      const { RoomScene } = await import("../viewer/scene");
+      const r = new RoomScene(view); room = r;
+      r.canvas.setAttribute("role", "application"); r.canvas.setAttribute("aria-label", "3D room. Drag to look round. Tap the floor to walk. Arrow keys work too.");
+      await r.load((k) => start.style.setProperty("--k", String(k)));
+      r.onMode = state; r.canvas.addEventListener("webglcontextlost", () => { r.dispose(); room = null; picture(); });
+      if (import.meta.env.DEV) (window as unknown as { room: RoomScene }).room = r;
+      ctl.hidden = false; say.textContent = "The room is ready. Drag to look round, tap the floor to walk.";
+      await r.rise(flat()); r.canvas.focus({ preventScroll: true });
+    } catch (e) { console.error(e); room?.dispose(); room = null; picture(); }
+    busy = false;
+  }
+  start.addEventListener("click", open);
+  $<HTMLElement>(".stage").addEventListener("click", () => { if (!start.hidden && demo.dataset.state === "plan") open(); });
+  // fetch the viewer code, not the room, once someone reaches for the plan
+  start.addEventListener("pointerenter", () => void import("../viewer/scene"), { once: true });
+  ctl.addEventListener("click", async (e) => {
+    const go = (e.target as HTMLElement).dataset.go; if (!go) return;
+    if (!room) { still.hidden = go === "plan"; ctl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.go === go))); return; }
+    if (busy || go === room.mode) return; busy = true;
+    if (go === "plan") { await room.lower(flat()); label.textContent = "Tap to see the room"; start.style.removeProperty("--k"); ctl.hidden = true; }
+    else if (room.mode === "plan") { state("inside"); await room.rise(flat()); }
+    else await room[go as "above" | "inside"]();
+    busy = false;
+  });
+</script>

@@ -1,0 +1,5 @@
+---
+import { site, tel } from "../site";
+const { class: c, short } = Astro.props;
+---
+{site.phone ? <a class:list={["phone", c]} href={tel(site.phone)}>{site.phone}</a> : <span class:list={["gap", c]}>{short ? "Phone needed" : "Phone number needed"}</span>}

@@ -1,0 +1,19 @@
+---
+import Logo from "./Logo.astro"; import Phone from "./Phone.astro";
+const links = [["/#demo", "Demo"], ["/#how", "How it works"], ["/#contact", "Contact"]];
+---
+<header class="top">
+  <a href="/" class="mark" aria-label="HMZ Media, home"><Logo /></a>
+  <nav aria-label="Main">
+    <button type="button" class="menu" aria-expanded="false" aria-controls="links">Menu</button>
+    <ul id="links">{links.map(([h, t]) => <li><a href={h}>{t}</a></li>)}</ul>
+  </nav>
+  <Phone class="call" short />
+</header>
+<script>
+  const b = document.querySelector<HTMLButtonElement>(".menu")!, top = document.querySelector(".top")!;
+  const set = (o: boolean) => { b.setAttribute("aria-expanded", String(o)); top.classList.toggle("open", o); b.textContent = o ? "Close" : "Menu"; };
+  b.addEventListener("click", () => set(b.getAttribute("aria-expanded") !== "true"));
+  document.querySelector("#links")!.addEventListener("click", () => set(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && b.getAttribute("aria-expanded") === "true") { set(false); b.focus(); } });
+</script>

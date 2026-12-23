@@ -54,10 +54,12 @@ export function Screen({
   children,
   scroll,
   footer,
+  underHeader,
 }: {
   children: ReactNode;
   scroll?: boolean;
   footer?: ReactNode; // pinned to the bottom, e.g. a Continue button
+  underHeader?: boolean; // the screen has a title bar, which already clears the notch
 }) {
   const { colors } = useTheme();
   const body = scroll ? (
@@ -68,7 +70,7 @@ export function Screen({
     <View style={{ flex: 1, padding: spacing.lg, gap: spacing.md }}>{children}</View>
   );
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={underHeader ? ['bottom'] : ['top', 'bottom']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1 }}>{body}</View>
         {footer ? <View style={{ padding: spacing.lg, paddingTop: 0 }}>{footer}</View> : null}

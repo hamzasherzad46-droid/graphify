@@ -35,6 +35,9 @@ uni-circle/
 │   ├── assignments/[id].tsx      # Brief review, task list, emergency mode
 │   ├── grades/[moduleId].tsx     # Grade calculator
 │   ├── focus.tsx
+│   ├── money/                    # "Safe to spend today" (added 23 Dec 2026)
+│   │   ├── index.tsx             #   the number, spending, bills, income
+│   │   └── item.tsx              #   add or change one bill or payday
 │   ├── chat/[id].tsx
 │   ├── friends.tsx
 │   ├── settings/…                # theme, privacy, notifications, export, delete
@@ -46,7 +49,7 @@ uni-circle/
 │   ├── lib/                      # Supabase client, query client, date helpers
 │   └── features/                 # One folder per job. Each holds its data hooks + logic.
 │       ├── auth/  timetable/  recording/  lectures/  study/  tutor/
-│       ├── assignments/  grades/  focus/  social/  notifications/  settings/
+│       ├── assignments/  grades/  focus/  social/  notifications/  settings/  money/
 │       └── grades/calculator.ts  # Pure maths: easy to test
 │
 ├── shared/                       # Code used by BOTH the app and the Edge Functions
@@ -122,6 +125,14 @@ Marking criteria and submission requirements both go in `assignments.criteria`
   and `ends_at` is in the future.
 - **Transcript search.** `search_vector` is filled in automatically from the text
   (English stemming, so "photosynthesising" matches "photosynthesis").
+
+**Added later: "Safe to spend today" (23 Dec 2026).** You asked for this to go into the app.
+It has its own four tables: `money_settings`, `money_items`, `money_log`, `money_confirmations`.
+- **Only the owner can ever read them.** Not friends, not admins, and there's no way to share them.
+- **They're deleted with the account.** The stage 9 data export must include them.
+- **Amounts are whole pence**, so there are no rounding errors.
+- **Nothing connects to a bank**, and no account numbers are stored.
+- The maths is in `src/features/money/calculator.ts`. When something is unclear it picks the smaller number.
 
 ## 3. How I checked it
 

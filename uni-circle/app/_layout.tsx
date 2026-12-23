@@ -41,6 +41,15 @@ function Gate() {
   // If the profile can't load (e.g. offline), stay in onboarding, which shows the error.
   const onboarded = signedIn && !!profile.data && nextOnboardingStep(profile.data) === 'done';
 
+  // Screens opened from a tab get a title bar with a back button.
+  const titleBar = {
+    headerShown: true,
+    headerStyle: { backgroundColor: colors.background },
+    headerTintColor: colors.text,
+    headerShadowVisible: false,
+    headerBackButtonDisplayMode: 'minimal',
+  } as const;
+
   return (
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
@@ -53,6 +62,8 @@ function Gate() {
         </Stack.Protected>
         <Stack.Protected guard={signedIn && onboarded}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="money/index" options={{ ...titleBar, title: 'Safe to spend' }} />
+          <Stack.Screen name="money/item" options={{ ...titleBar, title: '', presentation: 'modal' }} />
         </Stack.Protected>
       </Stack>
     </>

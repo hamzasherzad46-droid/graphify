@@ -57,6 +57,8 @@ export const radius = { sm: 8, md: 12, lg: 16 } as const;
 export const minTapTarget = 48;
 
 export const type = {
+  hero:    { fontSize: 64, lineHeight: 72, fontWeight: '700' }, // the one big number on the money screen
+  number:  { fontSize: 40, lineHeight: 46, fontWeight: '700' },
   title:   { fontSize: 28, lineHeight: 34, fontWeight: '700' },
   heading: { fontSize: 20, lineHeight: 26, fontWeight: '600' },
   body:    { fontSize: 16, lineHeight: 23, fontWeight: '400' },

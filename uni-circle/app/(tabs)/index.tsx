@@ -1,4 +1,5 @@
 import { AppText, Card, Screen } from '@/components/ui';
+import { MoneyCard } from '@/features/money/MoneyCard';
 import { useProfile } from '@/features/profile/api';
 
 export default function Home() {
@@ -10,6 +11,7 @@ export default function Home() {
         <AppText variant="label">Next lecture</AppText>
         <AppText muted>Your timetable arrives in the next stage.</AppText>
       </Card>
+      <MoneyCard />
     </Screen>
   );
 }

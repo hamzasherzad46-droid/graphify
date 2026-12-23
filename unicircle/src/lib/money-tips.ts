@@ -1,10 +1,4 @@
-/**
- * Little bits of money advice. `smartTip` reads this week's spending and picks the one thing worth
- * saying right now; the general tips rotate by day when there's nothing specific to say.
- */
-import type { HomeNation, Money, SpendCategory } from '@/data/types';
-import { DAY_NAMES, daysUntil, fmtDate } from './date';
-import { gbp, nextInstalment, paysMonthly, type WeekStats } from './money';
+/** Little bits of money advice, a different one each day. */
 import type { TopicKey } from './money-links';
 
 export interface MoneyTip {
@@ -12,112 +6,8 @@ export interface MoneyTip {
   icon: string;
   title: string;
   body: string;
-  tone?: 'good' | 'warn';
   /** A topic sheet to open, or a screen in the app. */
   link?: { label: string; topic?: TopicKey; route?: string };
-}
-
-/** Weekly amounts worth a nudge, and what to say. */
-const CATEGORY_NUDGE: Partial<Record<SpendCategory, { over: number; what: string; advice: string; link?: MoneyTip['link'] }>> = {
-  Takeaway: { over: 15, what: 'takeaways', advice: 'Batch cook one big pot on Sunday and you’ve got three dinners for the price of one takeaway.' },
-  'Coffee & snacks': { over: 10, what: 'coffee and snacks', advice: 'A flask and a snack from home a few days a week makes a real dent.' },
-  'Eating out': {
-    over: 25,
-    what: 'eating out',
-    advice: 'Lots of cafés and restaurants do student discount. Check before you order.',
-    link: { label: 'Student discounts', topic: 'discounts' },
-  },
-  'Going out': { over: 30, what: 'going out', advice: 'Take out cash for what you planned and leave your card at home. Pre-drinks at home help too.' },
-  Travel: { over: 15, what: 'travel', advice: 'A railcard takes a third off most train fares and usually pays for itself in a couple of trips.', link: { label: 'See railcards', topic: 'travel' } },
-  Shopping: {
-    over: 30,
-    what: 'shopping',
-    advice: 'Try the 24-hour rule: if you still want it tomorrow, buy it then, with a student discount.',
-    link: { label: 'Student discounts', topic: 'discounts' },
-  },
-  'Food shop': { over: 50, what: 'food shopping', advice: 'Own-brand basics and evening yellow-sticker reductions can cut a food shop a lot.' },
-};
-
-/** The single most useful thing to say about this week, or null when nothing stands out. */
-export function smartTip(m: Money, w: WeekStats, now = new Date()): MoneyTip | null {
-  const { limit, spent, left, perDay, elapsed, dayIdx, daysLeft } = w;
-
-  if (limit !== undefined && left !== undefined && left < 0) {
-    return {
-      id: 'over',
-      icon: 'alert-circle-outline',
-      tone: 'warn',
-      title: `${gbp(-left)} over this week`,
-      body: dayIdx < 6 ? 'No stress. A few cook-at-home days gets you back on track, and the week starts fresh on Monday.' : 'It resets tomorrow. Next week, check here before a big spend.',
-    };
-  }
-
-  if (limit && left !== undefined && daysLeft >= 2 && spent / limit > elapsed + 0.25) {
-    return {
-      id: 'pace',
-      icon: 'speedometer-outline',
-      tone: 'warn',
-      title: `${Math.round((spent / limit) * 100)}% of this week’s money gone by ${DAY_NAMES[dayIdx]}`,
-      body: `Keep to about ${gbp(perDay ?? 0)} a day until Sunday and you’ll finish the week on budget.`,
-    };
-  }
-
-  // The category furthest over its nudge level.
-  let best: { key: SpendCategory; amount: number; ratio: number } | null = null;
-  for (const c of w.byCat) {
-    const n = CATEGORY_NUDGE[c.key];
-    if (!n || c.amount < n.over) continue;
-    const ratio = c.amount / n.over;
-    if (!best || ratio > best.ratio) best = { ...c, ratio };
-  }
-  if (best) {
-    const n = CATEGORY_NUDGE[best.key]!;
-    return {
-      id: `cat-${best.key}`,
-      icon: 'bulb-outline',
-      title: `${gbp(best.amount)} on ${n.what} this week`,
-      body: `That’s about ${gbp(best.amount * 12)} over a term at this rate. ${n.advice}`,
-      link: n.link,
-    };
-  }
-
-  const pay = paydayTip(m.home, now);
-  if (pay) return pay;
-
-  if (limit === undefined) {
-    return {
-      id: 'no-budget',
-      icon: 'wallet-outline',
-      title: 'Set a weekly budget',
-      body: 'Pick one number for food, travel and fun. We’ll show what’s left each day.',
-      link: { label: 'Set my budget', route: '/money/setup' },
-    };
-  }
-
-  if (spent > 0 && left !== undefined && left >= 0) {
-    return {
-      id: 'on-track',
-      icon: 'checkmark-circle-outline',
-      tone: 'good',
-      title: 'You’re on track',
-      body: `About ${gbp(perDay ?? 0)} a day until Sunday. Whatever’s left at the end of the week can go into savings.`,
-    };
-  }
-  return null;
-}
-
-function paydayTip(home: HomeNation | undefined, now: Date): MoneyTip | null {
-  if (paysMonthly(home)) return null;
-  const pay = nextInstalment(now);
-  const days = daysUntil(pay.toISOString(), now);
-  if (days > 14 || days < 0) return null;
-  return {
-    id: 'payday',
-    icon: 'calendar-outline',
-    title: `Student Finance lands in about ${days} day${days === 1 ? '' : 's'}`,
-    body: `Usually around ${fmtDate(pay)}. Check the exact date in your account, and make sure your bank details are up to date.`,
-    link: { label: 'Student Finance', topic: 'finance' },
-  };
 }
 
 export const GENERAL_TIPS: MoneyTip[] = [

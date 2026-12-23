@@ -1,6 +1,6 @@
 # UniCircle: technical audit against the master brief
 
-18 December 2026, updated 19 December after stage 8. Covers the app (`src/`), the chat server (`chat-worker/`, Cloudflare Workers and a
+18 December 2026, updated 23 December after the new Money tab. Covers the app (`src/`), the chat server (`chat-worker/`, Cloudflare Workers and a
 SQLite Durable Object), the AI server (`server/`, written but not deployed) and the old Node chat
 server (`chat-server/`, no longer used).
 
@@ -11,9 +11,9 @@ Status words used below:
 - **Missing**: not built.
 - **Misleading**: built, but it claims more than it does. These are fixed first.
 
-## 0. Where things stand after stage 8 (19 December 2026)
+## 0. Where things stand after stage 9 (23 December 2026)
 
-All eight stages are built, tested and live on the test site, with payments in Stripe test mode
+All nine stages are built, tested and live on the test site, with payments in Stripe test mode
 only. The six blockers in the summary below are fixed: honest AI labels (stage 1), start fresh by
 default (stage 1), the photo setting hidden (stage 1), sign-in on a new phone (stage 1), backup and
 sync (stage 4), and real AI with Plus subscriptions (stages 2 and 3).
@@ -29,6 +29,7 @@ sync (stage 4), and real AI with Plus subscriptions (stages 2 and 3).
 | 6 | Notifications: messages, groups, friend requests, deadline reminders |
 | 7 | Focus timer (Pomodoro) and timed mock exams with marking and results |
 | 8 | Timetable link kept in sync by itself, "next class" notifications, a month calendar and repeating reminders, a Progress screen, sharing lecture notes, Money month by month, a UK GDPR record of processing (`docs/RECORD_OF_PROCESSING.md`) |
+| 9 | Money rebuilt around one number, "safe to spend today": real balance, dated rent and bills, food kept back, the exact day money lands. The weekly budget and spending categories are gone |
 
 **Still to do**
 
@@ -148,9 +149,9 @@ Priority: **P0** blocks a beta, **P1** is needed for a good beta, **P2** can fol
 
 | Brief item | Status | Notes | Priority |
 | --- | --- | --- | --- |
-| Budgeting, categories | Works | Weekly budget worked out from income, rent and bills | |
-| Monthly overview | Partly | Weekly view; monthly totals only in the budget | P2 |
-| Rent and bill tracking | Works | Budget lines | |
+| Budgeting | Works | "Safe to spend today" (stage 9) replaced the weekly budget and categories, at the owner's request | |
+| Monthly overview | Works | Month by month: food shops and everything else | |
+| Rent and bill tracking | Works | Each with a date and how often it repeats | |
 | Savings goals | Works | | |
 
 ### Campus
@@ -230,6 +231,9 @@ class" notification (section 0). Left over from this plan: events.
   one place to fail and one throughput limit. Plan to shard by university later.
 - **Study data only on the phone**: fixed in stage 4 (backup and sync, once the university email is
   confirmed). Recordings, Money and photos still stay on the phone only.
+- **The Money number is only as good as what's typed in.** The balance isn't read from the bank: that
+  needs an FCA-authorised open banking provider, which costs money. The app says how old the balance
+  is after three days and asks for a new one after seven.
 - **Email delivery.** Codes go through Brevo's free plan, so heavy use could hit its daily limit.
   Rotate the Brevo key that appeared in an earlier tool log.
 - **App Store.** Selling Plus inside the iPhone app with Stripe would be rejected; use in-app

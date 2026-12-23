@@ -43,7 +43,7 @@ rather than a set of separate tools.
 | **Plan** | Time | **Timetable** week grid with clash warnings, a university timetable link (iCal) kept in sync by itself. **Calendar**: a month view with classes, deadlines, exams and reminders on each day. **Coursework** with steps and progress. Reminders that can repeat every day or every week |
 | **Study** | Learning | **Lectures**: record, transcript, summary, key points, key terms, starred lines, and sharing the notes. **Flashcards** with spaced repetition, **quizzes**, **exam prep**, **UniCircle AI** (Ask), a **focus timer** (Pomodoro), **timed mock exams** with marking, and a **Progress** screen (streak, focus time, scores, cards known) |
 | **Circle** | People | **Messages**, **Groups** (university community, course and year groups, societies, private study groups) and **Friends**. Real accounts, verified by a university email code; messages arrive instantly. Profiles show name, university and course only. No feed, followers or popularity counts. **Find flatmates** sits under Friends |
-| **Money** | Student finance | A weekly budget, spending added in two taps, a savings pot, money tips, links to railcards, student discounts and Student Finance, and **Month by month**: the last six months and where each month's money went |
+| **Money** | Student finance | One number: **safe to spend today**. It's worked out from your bank balance (typed in), rent and bills on their dates, food money, and the exact day your next loan or wages land. **Can I afford it?** for any price, food week by week, what's coming up, and what would fix it when money is short. Also savings, month by month, and links to railcards, discounts and Student Finance |
 | **Campus** | Place | Your university's campus on UniCircle's own map, with walking directions and the nearest café, food, shop and cash machine |
 
 Global surfaces:
@@ -85,12 +85,28 @@ src/lib/sync.ts          Backup and sync of study data
 src/lib/push.ts          Notifications; reminders.ts plans deadline, class and focus reminders
 src/lib/focus.ts         Focus timer; mock.ts marks timed mock exams
 src/lib/progress.ts      Progress maths: streak, focus by day, scores, flashcard levels
-src/lib/money.ts         Budget and spending maths, including month by month
+src/lib/safe-spend.ts    "Safe to spend today": the maths behind the Money tab, tested in test/
+src/lib/money.ts         Names, dates and totals for Money, including month by month
 src/lib/flatmates.ts     Flatmate matching: transparent score with reasons and clashes
 src/data/                Types, UK university list, campus locations, sample semester
 chat-worker/             The server: accounts, messages, groups, AI, Plus (Stripe), sync, push
 docs/                    Audit, App Store notes, UK GDPR record of processing
 ```
+
+## How "safe to spend today" works
+
+It isn't the balance divided by the days to payday. `src/lib/safe-spend.ts` checks **every day** up to
+the last payday it knows about, plus four weeks after it, and finds the most that can be spent every
+day without any of them running short of food or bill money. The tightest day sets the number.
+
+- Bills come off as soon as they're due. Money in counts only once the student says it has landed.
+- Money that isn't certain is shown but never counted. An overdraft counts only if it's switched on.
+- A new balance shows by itself which bills have gone out: the best match is filled in, to confirm.
+- Everything rounds down. If food can't be covered, it says so, with the day and the gap.
+- It all stays on the phone. There's no bank connection.
+
+`npm test` checks worked examples, then lives out 2,000 made-up students day by day: spending the
+number never leaves a day short, and spending a little more does.
 
 ## What's real and what's still to do
 

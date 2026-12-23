@@ -280,7 +280,7 @@ export interface MoneyLine {
 
 export type SpendCategory = 'Food shop' | 'Eating out' | 'Takeaway' | 'Coffee & snacks' | 'Going out' | 'Travel' | 'Shopping' | 'Other';
 
-/** Something bought, counted against this week's budget. */
+/** Something bought. Only 'Food shop' matters to the plan: it comes out of the food money. */
 export interface Spend {
   id: ID;
   amount: number;
@@ -299,19 +299,61 @@ export interface SaveEntry {
 /** Where the student normally lives: it decides which Student Finance service they use. */
 export type HomeNation = 'England' | 'Wales' | 'Scotland' | 'Northern Ireland';
 
+export type FlowEvery = 'once' | 'week' | '2weeks' | '4weeks' | 'month' | '3months' | 'year';
+
+/** Money with a date on it: a loan, wages, rent or a bill. */
+export interface MoneyFlow {
+  id: ID;
+  kind: 'in' | 'out';
+  label: string;
+  amount: number;
+  /** YYYY-MM-DD: the day it happens, or the first of the repeats. */
+  date: string;
+  every: FlowEvery;
+  /** Money in that isn't certain. It's shown, but never counted until it lands. */
+  maybe?: boolean;
+}
+
+/** What the bank said, and when. Dated money is named by `flowId:YYYY-MM-DD`. */
+export interface BalanceCheck {
+  id: ID;
+  amount: number;
+  at: string;
+  /** When the balance before this one was typed, and what had gone out since, apart from bills. */
+  from?: string;
+  out?: number;
+  /** How much of `out` was a food shop that hadn't been added. */
+  food?: number;
+  /** Dated today or later, but already in this balance (paid early, or gone out this morning). */
+  done?: string[];
+  /** Dated before this balance, but not in it yet (a late payment, a bill held over a weekend). */
+  pending?: string[];
+  /** Known to have happened since: signed amounts, e.g. a loan the student said has landed. */
+  moves?: { key: string; amount: number }[];
+}
+
 export interface Money {
-  /** Money in and fixed costs, used when the weekly budget is worked out rather than typed. */
+  /** Money in, bills and rent, each with a date. */
+  flows?: MoneyFlow[];
+  /** Bank balances the student typed in, newest first. */
+  checks?: BalanceCheck[];
+  /** Set aside for food every week, before anything counts as spare. */
+  foodWeekly?: number;
+  /** Never let the balance go below this. */
+  keep?: number;
+  /** The arranged overdraft, and whether it counts as money to spend. */
+  overdraft?: number;
+  useOverdraft?: boolean;
+  /** YYYY-MM-DD: the money has to last until this day, even with nothing more coming in. */
+  lastUntil?: string;
+  /** The old weekly budget (money in and costs, or one number). Only used to fill in the plan. */
   lines: MoneyLine[];
-  /** Old monthly saving from the first version of the budget. New budgets leave it at 0. */
   saveMonthly: number;
-  spends: Spend[];
-  /** A weekly budget typed in directly. When unset it is worked out from `lines`. */
   weekly?: number;
+  spends: Spend[];
   saves?: SaveEntry[];
   goal?: { name: string; amount: number };
   home?: HomeNation;
-  /** Monday (YYYY-MM-DD) of the last week whose leftover money we offered to save. */
-  sweptWeek?: string;
 }
 
 /** Something the student asked to be reminded about. `due` is a day, or a day and time when `timed`. */

@@ -1,6 +1,10 @@
 import type { AppState } from './types';
 import { isoIn, weekday } from '@/lib/date';
+import { dayNo, ymdOf } from '@/lib/safe-spend';
 import { summarise, flashcards, quiz, revisionPlan } from '@/ai/local';
+
+/** The calendar day `n` days from today, as YYYY-MM-DD. */
+const dayIn = (n: number) => ymdOf(dayNo(new Date()) + n);
 
 const LECTURE_MEMORY = `Today we're looking at working memory, which is one of the most important ideas in cognitive psychology and it will definitely come up in the exam. Working memory is a limited-capacity system that temporarily holds and manipulates information during complex tasks such as reasoning, comprehension and learning. This is different from short-term memory, which is usually described as passive storage. Baddeley and Hitch proposed the multi-component model in 1974. The central executive is the attentional control system that coordinates the subsidiary slave systems. The phonological loop is a store for speech-based information that is refreshed by subvocal rehearsal. The visuospatial sketchpad is a component that holds visual and spatial information, for example when you mentally rotate an object. In 2000 Baddeley added the episodic buffer, which integrates information from the other components and long-term memory into coherent episodes. A key piece of evidence comes from dual-task studies. When two tasks use the same component, performance drops sharply, but when they use different components people can do both reasonably well. The word length effect is the finding that people recall more short words than long words, because long words take longer to rehearse in the phonological loop. Articulatory suppression is a technique where participants repeat an irrelevant word, which blocks rehearsal and removes the word length effect. Remember that capacity estimates have changed over time: Miller suggested seven plus or minus two items, but Cowan argued that the true limit is closer to four chunks. Chunking is the process of grouping items into meaningful units so they take up less capacity. Critics argue that the central executive is vague and risks becoming a homunculus that explains everything and nothing. In summary, the multi-component model remains influential because it explains a wide range of dual-task findings and has clear applications in education.`;
 
@@ -196,12 +200,18 @@ export function buildSeed(withSampleSemester: boolean): AppState {
     savedFlatmates: [],
     money: withSampleSemester
       ? {
-          lines: [
-            { id: 'ml1', kind: 'income', label: 'Student Finance', icon: 'school-outline', amount: 3200, freq: 'term' },
-            { id: 'ml2', kind: 'income', label: 'Part-time job', icon: 'briefcase-outline', amount: 90, freq: 'week' },
-            { id: 'ml3', kind: 'cost', label: 'Rent', icon: 'home-outline', amount: 145, freq: 'week' },
-            { id: 'ml4', kind: 'cost', label: 'Bills & phone', icon: 'flash-outline', amount: 70, freq: 'month' },
+          flows: [
+            { id: 'mf1', kind: 'in', label: 'Student loan', amount: 1900, date: dayIn(20), every: 'once' },
+            { id: 'mf2', kind: 'in', label: 'Wages', amount: 90, date: dayIn(3), every: 'week' },
+            { id: 'mf3', kind: 'out', label: 'Rent', amount: 480, date: dayIn(9), every: 'month' },
+            { id: 'mf4', kind: 'out', label: 'Phone', amount: 12, date: dayIn(5), every: 'month' },
           ],
+          checks: [
+            { id: 'bc1', amount: 612, at: isoIn(-1, 21), from: isoIn(-9, 20), out: 152 },
+            { id: 'bc2', amount: 674, at: isoIn(-9, 20) },
+          ],
+          foodWeekly: 35,
+          lines: [],
           saveMonthly: 0,
           spends: [
             { id: 'sp1', amount: 24.6, category: 'Food shop', note: 'Big shop', at: isoIn(-1, 18) },

@@ -1,104 +1,51 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, Chip, CountUp, Group, IconButton, IconTile, ListItem, PressableScale, ProgressBar, Row, Screen, Section } from '@/components/ui';
-import { actions, useApp } from '@/store';
+import { Button, Card, CountUp, Group, IconButton, IconTile, ListItem, PressableScale, ProgressBar, Row, Screen, Section } from '@/components/ui';
+import { Afford, ComingUp, FoodWeeks, paceLine, WhyThisNumber } from '@/components/money-ahead';
+import { actions, getState, useApp } from '@/store';
 import { useNow } from '@/lib/useNow';
 import { showToast } from '@/lib/toast';
 import { colors, radius, space, type } from '@/lib/theme';
-import { relativeDay } from '@/lib/date';
-import { budget, budgetShort, catOf, gbp, gbpp, leftoverOffer, monthTotals, MONTH_NAMES, nextInstalment, paysMonthly, repeats, savedThisMonth, savedTotal, weekStats, type WeekStats } from '@/lib/money';
-import { generalTip, smartTip, type MoneyTip } from '@/lib/money-tips';
+import { fmtDate, relativeDay } from '@/lib/date';
+import { catOf, flowIcon, gbp, gbpp, hasLanded, isDue, lands, landsOn, monthTotals, MONTH_NAMES, nextInstalment, onDay, paysMonthly, savedThisMonth, savedTotal, yourFlow } from '@/lib/money';
+import { comingUp, nextOf, type Occurrence, pace, position, roundSafe, safePlan, type SafePlan } from '@/lib/safe-spend';
+import { generalTip } from '@/lib/money-tips';
 import { TOPICS, TOPIC_ORDER, type TopicKey } from '@/lib/money-links';
-import { fmtDate } from '@/lib/date';
-import type { Money, Spend } from '@/data/types';
+import type { Money } from '@/data/types';
 
 const openSpend = (params?: Record<string, string>) => router.push({ pathname: '/money/spend', params });
-const openSetup = () => router.push('/money/setup');
+const openBalance = () => router.push('/money/balance' as never);
 const openTopic = (topic: TopicKey) => router.push({ pathname: '/money/links', params: { topic } });
 
 export default function MoneyTab() {
-  const s = useApp();
-  const m = s.money;
+  const m = useApp().money;
   const now = useNow();
-  const w = weekStats(m, now);
-  const offer = leftoverOffer(m, now);
-  const reps = repeats(m);
+  const p = safePlan(m, now);
+  const pos = position(m, now);
 
   return (
-    <Screen title="Money" right={<IconButton icon="add" label="Add spending" onPress={() => openSpend()} />}>
-      <Hero m={m} w={w} />
-
-      {reps.length > 0 && (
-        <View style={{ marginTop: space.lg }}>
-          <Text style={[type.micro, { marginHorizontal: space.xl, marginBottom: space.sm }]}>Add again</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.xl, gap: space.sm }}>
-            {reps.map((x) => (
-              <Chip key={x.id} icon={catOf(x.category).icon as never} label={`${x.note || catOf(x.category).label} · ${gbpp(x.amount)}`} onPress={() => addAgain(x, w)} />
-            ))}
-          </ScrollView>
-        </View>
-      )}
-
-      {offer && (
-        <View style={{ paddingHorizontal: space.xl, marginTop: space.lg }}>
-          <Card>
-            <Row gap={space.md}>
-              <IconTile icon="sparkles-outline" color={colors.success} bg={colors.successSoft} />
-              <View style={{ flex: 1 }}>
-                <Text style={type.bodyStrong}>You had {gbp(offer.amount)} left last week</Text>
-                <Text style={type.caption}>Put it in savings before it gets spent?</Text>
-              </View>
-            </Row>
-            <Row gap={space.sm} style={{ marginTop: space.lg }}>
-              <Button
-                label={`Save ${gbp(offer.amount)}`}
-                small
-                style={{ flex: 1 }}
-                onPress={() => {
-                  const e = actions.addSaving(offer.amount);
-                  actions.markSwept(offer.week);
-                  showToast({ title: `${gbp(offer.amount)} saved`, body: `${gbpp(savedTotal(m) + offer.amount)} in your savings now.`, action: { label: 'Undo', onPress: () => actions.removeSaving(e.id) } });
-                }}
-              />
-              <Button label="Not now" variant="ghost" small style={{ flex: 1 }} onPress={() => actions.markSwept(offer.week)} />
-            </Row>
-          </Card>
-        </View>
-      )}
-
-      <TipCard m={m} w={w} now={now} />
-
-      <ThisWeek w={w} />
-
-      {m.spends.length ? (
-        <Group style={{ marginTop: space.md }}>
-          <ListItem
-            title="Month by month"
-            subtitle={`${MONTH_NAMES[now.getMonth()]} so far: ${gbpp(monthTotals(m, now, 1)[0].total)}`}
-            left={<IconTile icon="bar-chart-outline" />}
-            onPress={() => router.push('/money/months' as never)}
-          />
-        </Group>
-      ) : null}
-
+    <Screen title="Money" right={p.ready ? <IconButton icon="options-outline" label="Your plan" onPress={() => router.push('/money/plan' as never)} /> : undefined}>
+      {p.ready ? <Hero m={m} p={p} /> : <Start m={m} missing={p.missing} />}
+      {pos?.late.slice(0, 2).map((o) => <Landed key={o.key} m={m} o={o} today={pos.today} age={pos.age} />)}
+      {p.ready && p.position.age >= 7 ? <OldBalance age={p.position.age} /> : null}
+      {p.ready && p.short && !p.short.waiting ? <Fixes m={m} p={p} /> : null}
+      {p.ready ? <WhyThisNumber p={p} /> : null}
+      {p.ready ? <PaceCard m={m} now={now} /> : null}
+      {p.ready ? <Afford m={m} p={p} now={now} /> : null}
+      {p.ready ? <FoodWeeks m={m} p={p} now={now} /> : null}
+      {pos ? <ComingUp m={m} now={now} /> : null}
+      <Spent m={m} now={now} />
       <Savings m={m} now={now} />
-
       <Section title="Save money">
+        <Tip now={now} />
         <Group>
           {TOPIC_ORDER.map((k) => (
-            <ListItem
-              key={k}
-              title={TOPICS[k].title}
-              subtitle={topicSubtitle(k, m, now)}
-              left={<IconTile icon={TOPICS[k].icon as never} />}
-              onPress={() => openTopic(k)}
-            />
+            <ListItem key={k} title={TOPICS[k].title} subtitle={topicSubtitle(k, m, now)} left={<IconTile icon={TOPICS[k].icon as never} />} onPress={() => openTopic(k)} />
           ))}
         </Group>
       </Section>
-
     </Screen>
   );
 }
@@ -106,170 +53,230 @@ export default function MoneyTab() {
 function topicSubtitle(k: TopicKey, m: Money, now: Date) {
   if (k === 'finance') {
     if (paysMonthly(m.home)) return 'SAAS pays your loan monthly · sign in';
-    return `Next payment around ${fmtDate(nextInstalment(now))} · sign in`;
+    const loan = (m.flows || []).filter((f) => f.label === 'Student loan').map((f) => nextOf(f, now)).filter((d) => d !== null).sort((a, b) => a! - b!)[0];
+    return loan ? `Your next payment is ${onDay(loan)} · sign in` : `Next payment around ${fmtDate(nextInstalment(now))} · sign in`;
   }
   if (k === 'travel') return '16–25 and 26–30 Railcards, coachcards';
   if (k === 'discounts') return 'UNiDAYS, Student Beans, TOTUM and more';
   return 'Hardship fund, Council Tax, TV Licence';
 }
 
-function addAgain(x: Spend, w: WeekStats) {
-  const sp = actions.logSpend({ amount: x.amount, category: x.category, note: x.note });
-  const left = w.left !== undefined ? w.left - x.amount : undefined;
-  showToast(
-    {
-      title: `${gbpp(x.amount)} added`,
-      body: left === undefined ? `${x.note || catOf(x.category).label}, today` : left >= 0 ? `${gbpp(left)} left this week` : `${gbpp(-left)} over this week`,
-      action: { label: 'Undo', onPress: () => actions.removeSpend(sp.id) },
-    },
-    4000,
-  );
-}
+const BIG = { fontWeight: '800', letterSpacing: -3, marginTop: space.xs, fontVariant: ['tabular-nums'] } as const;
 
-/** The one number that matters: what's left to spend this week. */
-function Hero({ m, w }: { m: Money; w: WeekStats }) {
-  const short = budgetShort(m);
-  const has = w.limit !== undefined && !short;
-  const left = w.left ?? 0;
-  const over = has && left < 0;
-
-  let eyebrow = 'Spent this week';
-  let value = w.spent;
-  let line = w.spent ? 'Set a weekly budget to see what’s left each day.' : 'Nothing added yet. Set a budget to see what’s left each day.';
-  if (short) {
-    eyebrow = 'Your budget doesn’t add up yet';
-    line = `Your rent and bills are ${gbp(-budget(m).left)} a month more than what comes in. Tap Budget to change it, or see Extra money & help below.`;
-  } else if (has) {
-    eyebrow = over ? 'Over budget this week' : 'Left to spend this week';
-    value = over ? -left : left;
-    line = over
-      ? `${gbpp(-left)} over your ${gbp(w.limit!)} · starts fresh on Monday`
-      : w.daysLeft === 1
-        ? `of ${gbp(w.limit!)} · last day, resets tomorrow`
-        : `of ${gbp(w.limit!)} · about ${gbp(w.perDay ?? 0)} a day until Sunday`;
-  }
-
-  const alert = over || short;
-  // The number on the page itself, big and heavy: Money's own look, not another panel.
+/** Nothing to work with yet: what it does, and one button. */
+function Start({ m, missing }: { m: Money; missing: 'balance' | 'end' }) {
+  const half = missing === 'end';
   return (
     <View style={{ paddingHorizontal: space.xl }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Text style={[type.micro, { color: alert ? colors.danger : colors.success, flexShrink: 1 }]} numberOfLines={1}>
-          {eyebrow}
-        </Text>
-        <Pressable onPress={openSetup} hitSlop={12} accessibilityRole="button" accessibilityLabel={has || short ? 'Change weekly budget' : 'Set a weekly budget'}>
-          <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>{has || short ? 'Budget ›' : 'Set budget ›'}</Text>
-        </Pressable>
-      </Row>
-      {!short && (
-        <CountUp
-          value={Math.floor(value)}
-          format={gbp}
-          style={{ fontSize: 68, lineHeight: 78, fontWeight: '800', letterSpacing: -3, color: over ? colors.danger : colors.text, marginTop: space.xs, fontVariant: ['tabular-nums'] }}
-        />
-      )}
-      <Text style={[type.caption, short ? { marginTop: space.sm, color: colors.text } : null]}>{line}</Text>
-      {has && (
-        <View style={{ marginTop: space.lg }}>
-          <ProgressBar value={w.limit ? Math.min(1, w.spent / w.limit) : 1} color={over ? colors.danger : colors.blue} track={colors.surfaceAlt} height={6} />
-        </View>
-      )}
-      <Button label="Add spending" icon="add" variant="accent" style={{ marginTop: space.xl }} onPress={() => openSpend()} />
+      <Text style={[type.micro, { color: colors.success }]}>Safe to spend today</Text>
+      <Text style={[BIG, { fontSize: 68, lineHeight: 78, color: colors.textFaint }]} aria-hidden>
+        £?
+      </Text>
+      <Text style={type.body}>
+        {half
+          ? 'When does money next come in? Your number depends on how long this has to last.'
+          : 'One number: what you can spend today and still have money for rent, bills and food until your next loan or payday.'}
+      </Text>
+      <Button label={half ? 'Add your next money in' : 'Work out my number'} variant="accent" style={{ marginTop: space.xl }} onPress={() => router.push('/money/setup')} />
+      {!half ? <Text style={[type.caption, { textAlign: 'center', marginTop: space.md }]}>Four quick questions. {m.lines.length || m.weekly ? 'We’ll use what we can from your old budget.' : 'It all stays on this phone.'}</Text> : null}
     </View>
   );
 }
 
-function TipCard({ m, w, now }: { m: Money; w: WeekStats; now: Date }) {
-  const [offset, setOffset] = useState(-1);
-  const smart = smartTip(m, w, now);
-  const idx = smart ? offset : offset + 1;
-  const tip: MoneyTip = idx < 0 && smart ? smart : generalTip(now, Math.max(0, idx));
-  const tint = tip.tone === 'warn' ? colors.warning : tip.tone === 'good' ? colors.success : colors.lavenderInk;
-  const go = () => {
-    if (tip.link?.topic) openTopic(tip.link.topic);
-    else if (tip.link?.route) router.push(tip.link.route as never);
+function reason(p: SafePlan): string {
+  const { bill, before, day } = p.pinch;
+  const daily = `${gbpp(roundSafe(p.allowance))} a day`;
+  if (bill) return `${daily}, with enough kept for ${yourFlow(bill.flow)} on ${onDay(day)}. Food and other bills are already taken off.`;
+  if (before?.late) return `That’s all until ${landsOn(before)}. It leaves enough for food and bills if that takes a few days.`;
+  const until = before ? `until ${landsOn(before)}` : `until ${onDay(day)}`;
+  return `${daily} ${until}. Food and bills are already taken off.`;
+}
+
+/** The one number that matters. */
+function Hero({ m, p }: { m: Money; p: SafePlan }) {
+  const narrow = useWindowDimensions().width < 360;
+  const waiting = p.short?.waiting;
+  const bad = (!!p.short && !waiting) || p.over > 0;
+  const shown = roundSafe(p.left);
+  const text = gbpp(shown);
+  const size = text.length > 6 ? 52 : 68;
+  let line: string;
+  if (waiting) {
+    line = `Hold off until ${landsOn(waiting)}. What you have now is needed for food and bills.`;
+  } else if (p.short) {
+    const next = p.short.next;
+    line = `Food and bills come to ${gbp(Math.ceil(p.short.amount))} more than you have. The money runs out on ${onDay(p.short.day)}${next ? `, ${days(next.day - p.short.day)} before ${yourFlow(next.flow)} ${lands(next.flow)}` : ''}.`;
+  } else if (p.over) {
+    line = `You’ve gone ${gbpp(p.over)} over today.${p.tomorrow === null ? '' : ` Stop here and tomorrow is ${gbpp(roundSafe(p.tomorrow))}.`} Food and bills are still covered.`;
+  } else line = reason(p);
+  const { age, balance } = p.position;
+  const typed = age === 0 ? 'typed today' : age === 1 ? 'typed yesterday' : `typed ${age} days ago`;
+
+  return (
+    <View style={{ paddingHorizontal: space.xl }}>
+      <Text style={[type.micro, { color: bad ? colors.danger : colors.success }]}>Safe to spend today</Text>
+      <CountUp value={shown} format={(n) => (shown >= 1 ? gbp(Math.floor(n + 1e-6)) : gbpp(Math.floor(n * 100 + 1e-6) / 100))} style={{ ...BIG, fontSize: size, lineHeight: size + 10, color: bad ? colors.danger : colors.text }} />
+      <Text style={type.body}>{line}</Text>
+      {p.spent > 0 && !p.short && !p.over ? (
+        <View style={{ marginTop: space.md }}>
+          <ProgressBar value={p.allowance ? Math.min(1, p.spent / p.allowance) : 1} color={colors.blue} track={colors.surfaceAlt} height={6} />
+          <Text style={[type.caption, { marginTop: 6 }]}>
+            {gbpp(p.spent)} of today’s {gbpp(roundSafe(p.allowance))} spent
+          </Text>
+        </View>
+      ) : null}
+      <View style={{ marginTop: space.xl, gap: space.sm, flexDirection: narrow ? 'column' : 'row' }}>
+        <Button label="I spent something" variant="accent" style={narrow ? undefined : { flex: 1.35 }} onPress={() => openSpend()} />
+        <Button label={narrow ? 'Update balance' : 'Balance'} icon="refresh" variant="secondary" style={narrow ? undefined : { flex: 1 }} onPress={openBalance} />
+      </View>
+      <Pressable onPress={openBalance} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${gbpp(balance)} in your account, ${typed}. Update your balance`} style={{ marginTop: space.md }}>
+        <Text style={[type.caption, { textAlign: 'center', color: age >= 3 ? colors.warning : colors.textMuted }]}>
+          {balance === m.checks![0].amount ? '' : 'About '}
+          {gbpp(balance)} in your account · {typed}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+const days = (n: number) => (n === 1 ? 'the day' : `${n} days`);
+
+function Question({ icon, title, body, children }: { icon: string; title: string; body: string; children: React.ReactNode }) {
+  return (
+    <View style={{ paddingHorizontal: space.xl, marginTop: space.lg }}>
+      <Card>
+        <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
+          <IconTile icon={icon as never} />
+          <View style={{ flex: 1 }}>
+            <Text style={type.bodyStrong}>{title}</Text>
+            <Text style={type.caption}>{body}</Text>
+          </View>
+        </Row>
+        {children}
+      </Card>
+    </View>
+  );
+}
+
+/** Money that was due by now. It never counts until the student says it's there. */
+function Landed({ m, o, today, age }: { m: Money; o: Occurrence; today: number; age: number }) {
+  const f = o.flow;
+  const late = today - o.day;
+  const say = (amount: number, title = 'OK, we won’t count it') => {
+    actions.landed(o.key, amount);
+    const p = safePlan(getState().money, new Date());
+    showToast({ title: amount ? `${gbpp(amount)} added` : title, body: p.ready ? `${gbpp(roundSafe(p.left))} safe to spend today.` : undefined, action: { label: 'Undo', onPress: () => actions.restoreMoney(m) } }, 4000);
   };
   return (
-    <Section
-      title="Money tip"
-      right={
-        <Pressable onPress={() => setOffset((o) => o + 1)} hitSlop={12} accessibilityRole="button">
-          <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>Another tip</Text>
-        </Pressable>
-      }
+    <Question
+      icon={flowIcon(f)}
+      title={`${hasLanded(f)} ${yourFlow(f)} landed?`}
+      body={`${gbpp(f.amount)} ${isDue(f)} ${late ? onDay(o.day) : 'today'}. ${late > 7 ? 'It’s more than a week late, so we’ve stopped counting on it.' : 'It isn’t counted as yours until it’s there.'}`}
     >
-      <View style={{ marginHorizontal: space.xl, paddingLeft: space.md, borderLeftWidth: 3, borderLeftColor: tint, minHeight: 96 }}>
-          <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
-            <Ionicons name={tip.icon as never} size={22} color={tint} style={{ marginTop: 1 }} />
-            <View style={{ flex: 1 }}>
-              <Text style={type.bodyStrong}>{tip.title}</Text>
-              <Text style={[type.caption, { marginTop: 3, color: colors.text }]}>{tip.body}</Text>
-              {tip.link ? (
-                <Pressable onPress={go} hitSlop={8} style={{ marginTop: space.sm, alignSelf: 'flex-start' }} accessibilityRole="link">
-                  <Text style={[type.caption, { color: colors.lavenderInk, fontWeight: '700' }]}>{tip.link.label} ›</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          </Row>
-      </View>
+      <Button label={`Yes, all ${gbpp(f.amount)}`} small style={{ marginTop: space.lg }} onPress={() => say(f.amount)} />
+      <Button label="It was a different amount" small variant="secondary" style={{ marginTop: space.sm }} onPress={openBalance} />
+      {age === 0 ? <Button label="It’s in the balance I typed" small variant="ghost" style={{ marginTop: space.sm }} onPress={() => say(0, 'OK, nothing added')} /> : null}
+      {late >= 3 || f.maybe ? <Button label="It’s not coming" small variant="ghost" style={{ marginTop: space.sm }} onPress={() => say(0)} /> : null}
+    </Question>
+  );
+}
+
+function OldBalance({ age }: { age: number }) {
+  return (
+    <Question icon="time-outline" title={`Your balance is ${age} days old`} body="Anything you’ve spent since and not added isn’t in this number. Check your bank app before you trust it.">
+      <Button label="Update balance" small style={{ marginTop: space.lg }} onPress={openBalance} />
+    </Question>
+  );
+}
+
+/** Short for food or bills: what would actually fix it, one tap each where we can. */
+function Fixes({ m, p }: { m: Money; p: SafePlan }) {
+  const short = p.short!;
+  const apply = (plan: Parameters<typeof actions.setPlan>[0], title: string) => {
+    actions.setPlan(plan);
+    const after = safePlan(getState().money, new Date());
+    showToast({ title, body: after.ready ? `${gbpp(roundSafe(after.left))} safe to spend today.` : undefined, action: { label: 'Undo', onPress: () => actions.restoreMoney(m) } }, 4000);
+  };
+  return (
+    <Section title="What would fix it">
+      <Group>
+        {short.foodThatWorks ? (
+          <ListItem title={`Live on ${gbp(short.foodThatWorks)} of food a week`} subtitle={`Instead of ${gbpp(m.foodWeekly || 0)}. Tap to plan for it.`} left={<IconTile icon="basket-outline" />} onPress={() => apply({ foodWeekly: short.foodThatWorks }, `Food set to ${gbp(short.foodThatWorks!)} a week`)} />
+        ) : null}
+        <ListItem title={`Get ${gbp(Math.ceil(short.amount))} more by ${onDay(short.day)}`} subtitle="A shift, selling something, or family. Tap to add it." left={<IconTile icon="cash-outline" />} onPress={() => router.push({ pathname: '/money/flow' as never, params: { kind: 'in' } } as never)} />
+        {short.overdraftCovers ? (
+          <ListItem title="Use your overdraft" subtitle={`It would cover it, but you’d owe ${gbp(Math.ceil(short.amount))}. Tap to count it.`} left={<IconTile icon="card-outline" />} onPress={() => apply({ useOverdraft: true }, 'Overdraft counted')} />
+        ) : null}
+        <ListItem title="Ask your uni for help" subtitle="Hardship funds are for exactly this, and often don’t need paying back." left={<IconTile icon="heart-outline" />} onPress={() => openTopic('help')} />
+      </Group>
     </Section>
   );
 }
 
-function ThisWeek({ w }: { w: WeekStats }) {
-  const [all, setAll] = useState(false);
-  const shown = all ? w.list : w.list.slice(0, 3);
+function PaceCard({ m, now }: { m: Money; now: Date }) {
+  const pc = pace(m, now);
+  const next = pc?.outOn ? comingUp(m, now).find((o) => o.flow.kind === 'in' && o.counted && o.day > pc.outOn!) : undefined;
+  const line = paceLine(pc, next ? { day: next.day, label: `${yourFlow(next.flow)} ${lands(next.flow)}` } : null);
+  if (!line) return null;
+  const tint = line.good ? colors.success : colors.warning;
   return (
-    <Section title="This week" right={w.spent ? <Text style={type.caption}>{gbpp(w.spent)} spent</Text> : undefined}>
-      {w.list.length ? (
-        <>
-          <View style={{ paddingHorizontal: space.xl, marginBottom: space.lg }}>
-            <View style={{ flexDirection: 'row', height: 10, borderRadius: radius.pill, overflow: 'hidden', gap: 2, backgroundColor: colors.surfaceAlt }}>
-              {w.byCat.map((c) => (
-                <View key={c.key} style={{ flex: c.amount, backgroundColor: catOf(c.key).color }} />
-              ))}
-            </View>
-            <Row gap={space.md} style={{ flexWrap: 'wrap', marginTop: space.sm }}>
-              {w.byCat.slice(0, 4).map((c) => (
-                <Row key={c.key} gap={6}>
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: catOf(c.key).color }} />
-                  <Text style={type.caption}>
-                    {catOf(c.key).label} {gbp(c.amount)}
-                  </Text>
-                </Row>
-              ))}
-            </Row>
-          </View>
-          <Group>
-            {shown.map((x) => {
-              const c = catOf(x.category);
-              return (
-                <ListItem
-                  key={x.id}
-                  title={x.note || c.label}
-                  subtitle={`${x.note && x.note !== c.label ? `${c.label} · ` : ''}${relativeDay(x.at)}`}
-                  left={<IconTile icon={c.icon as never} color={c.color} bg={colors.surfaceAlt} />}
-                  right={<Text style={type.bodyStrong}>{gbpp(x.amount)}</Text>}
-                  onPress={() => openSpend({ id: x.id })}
-                  accessibilityLabel={`${gbpp(x.amount)} on ${x.note || c.label}, ${relativeDay(x.at)}. Edit`}
-                  chevron={false}
-                />
-              );
-            })}
-            {w.list.length > 3 && !all ? <ListItem title={`Show ${w.list.length - 3} more`} onPress={() => setAll(true)} /> : null}
-          </Group>
-        </>
-      ) : (
-        <View style={{ paddingHorizontal: space.xl }}>
-          <Card>
-            <Row gap={space.md}>
-              <IconTile icon="receipt-outline" />
-              <Text style={[type.caption, { flex: 1 }]}>Nothing yet this week. After a food shop, a coffee or a night out, tap Add spending. It takes two taps.</Text>
-            </Row>
-          </Card>
+    <View style={{ marginHorizontal: space.xl, marginTop: space.lg, paddingLeft: space.md, borderLeftWidth: 3, borderLeftColor: tint }}>
+      <Row gap={space.md} style={{ alignItems: 'flex-start' }}>
+        <Ionicons name={line.good ? 'checkmark-circle-outline' : 'trending-down-outline'} size={22} color={tint} style={{ marginTop: 1 }} />
+        <View style={{ flex: 1 }}>
+          <Text style={type.bodyStrong}>{line.title}</Text>
+          <Text style={[type.caption, { marginTop: 3, color: colors.text }]}>{line.body}</Text>
         </View>
-      )}
+      </Row>
+    </View>
+  );
+}
+
+/** What's been added lately, to fix a mistake. */
+function Spent({ m, now }: { m: Money; now: Date }) {
+  if (!m.spends.length) return null;
+  const recent = [...m.spends].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 3);
+  return (
+    <Section title="What you spent">
+      <Group>
+        {recent.map((x) => {
+          const c = catOf(x.category);
+          return (
+            <ListItem
+              key={x.id}
+              title={x.note || c.label}
+              subtitle={`${x.category === 'Food shop' && x.note ? 'Food shop · ' : ''}${relativeDay(x.at)}`}
+              left={<IconTile icon={c.icon as never} color={colors.textMuted} bg={colors.surfaceAlt} />}
+              right={<Text style={type.bodyStrong}>{gbpp(x.amount)}</Text>}
+              onPress={() => openSpend({ id: x.id })}
+              accessibilityLabel={`${gbpp(x.amount)} on ${x.note || c.label}, ${relativeDay(x.at)}. Edit`}
+              chevron={false}
+            />
+          );
+        })}
+        <ListItem title="Month by month" subtitle={`${MONTH_NAMES[now.getMonth()]} so far: ${gbpp(monthTotals(m, now, 1)[0].total)}`} left={<IconTile icon="bar-chart-outline" />} onPress={() => router.push('/money/months' as never)} />
+      </Group>
     </Section>
+  );
+}
+
+function Tip({ now }: { now: Date }) {
+  const [offset, setOffset] = useState(0);
+  const tip = generalTip(now, offset);
+  return (
+    <View style={{ marginHorizontal: space.xl, marginBottom: space.xl, paddingLeft: space.md, borderLeftWidth: 3, borderLeftColor: colors.lavenderInk }}>
+      <Text style={type.bodyStrong}>{tip.title}</Text>
+      <Text style={[type.caption, { marginTop: 3, color: colors.text }]}>{tip.body}</Text>
+      <Row gap={space.lg} style={{ marginTop: space.sm }}>
+        {tip.link ? (
+          <Pressable onPress={() => (tip.link!.topic ? openTopic(tip.link!.topic) : router.push(tip.link!.route as never))} hitSlop={8} accessibilityRole="link">
+            <Text style={[type.caption, { color: colors.lavenderInk, fontWeight: '700' }]}>{tip.link.label} ›</Text>
+          </Pressable>
+        ) : null}
+        <Pressable onPress={() => setOffset((o) => o + 1)} hitSlop={12} accessibilityRole="button">
+          <Text style={[type.caption, { color: colors.blue, fontWeight: '700' }]}>Another tip</Text>
+        </Pressable>
+      </Row>
+    </View>
   );
 }
 
@@ -354,7 +361,7 @@ function Savings({ m, now }: { m: Money; now: Date }) {
             </Pressable>
           ) : null}
         </Card>
-        <Text style={[type.caption, { textAlign: 'center', marginTop: space.md }]}>Move the money into a savings account too. This keeps count so you can watch it grow.</Text>
+        <Text style={[type.caption, { textAlign: 'center', marginTop: space.md }]}>Move the money into a savings account too. Saving comes off what’s safe to spend, and taking it out puts it back.</Text>
       </View>
     </Section>
   );

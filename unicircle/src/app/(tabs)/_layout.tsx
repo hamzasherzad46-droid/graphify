@@ -22,7 +22,8 @@ export default function TabsLayout() {
   const { profile, threads, friendRequests } = useApp();
   const insets = useSafeAreaInsets();
   // Six tabs share the bar: on narrow phones the labels tighten slightly so "Campus" never gets cut off.
-  const narrow = useWindowDimensions().width < 380;
+  const width = useWindowDimensions().width;
+  const narrow = width < 380;
   if (!profile.onboarded) return <Redirect href="/onboarding" />;
   const unread = threads.reduce((a, t) => a + t.unread, 0) + friendRequests.length;
 
@@ -35,7 +36,7 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.bg },
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.textFaint,
-        tabBarLabelStyle: { fontSize: narrow ? 11.5 : 12.5, lineHeight: 16, fontWeight: '700', marginTop: 2, letterSpacing: narrow ? -0.1 : 0 },
+        tabBarLabelStyle: { fontSize: width < 350 ? 10 : narrow ? 11.5 : 12.5, lineHeight: 16, fontWeight: '700', marginTop: 2, letterSpacing: width < 350 ? -0.3 : narrow ? -0.1 : 0 },
         tabBarStyle: {
           position: 'absolute',
           left: narrow ? 8 : 12,

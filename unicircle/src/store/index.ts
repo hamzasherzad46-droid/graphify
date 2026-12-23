@@ -4,13 +4,14 @@
  */
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppState, Assignment, ClassSession, Deck, Exam, FocusSession, FocusTimer, HomeNation, Lecture, MockExam, Module, MoneyLine, MyFlatmateProfile, Person, Profile, ProfilePhoto, Quiz, Reminder, ReportReason, SaveEntry, SavedCampus, Spend } from '@/data/types';
+import type { AppState, Assignment, ClassSession, Deck, Exam, FocusSession, FocusTimer, HomeNation, Lecture, MockExam, Module, Money, MoneyFlow, MyFlatmateProfile, Person, Profile, ProfilePhoto, Quiz, Reminder, ReportReason, SaveEntry, SavedCampus, Spend } from '@/data/types';
 import { buildSeed } from '@/data/seed';
 import { uid } from '@/lib/id';
 import { addDays, isSameDay, startOfDay } from '@/lib/date';
 import { moduleColors } from '@/lib/theme';
 import { calendarKey } from '@/lib/ics';
 import { nextRepeat } from '@/lib/repeat';
+import { dayNo, dayNoOf, freezePast, makeCheck, markLanded } from '@/lib/safe-spend';
 
 const KEY = 'unicircle:v1';
 const DATA_VERSION = 2;
@@ -132,14 +133,14 @@ function touchStudy() {
 /** Ids used by the made-up semester (they're fixed, so they can be found and taken out again). */
 export function sampleIds(): Set<string> {
   const x = buildSeed(true);
-  const all = [...x.modules, ...x.sessions, ...x.assignments, ...x.lectures, ...x.decks, ...x.quizzes, ...x.exams, ...x.reminders, ...x.money.lines, ...x.money.spends, ...(x.money.saves ?? [])];
+  const all = [...x.modules, ...x.sessions, ...x.assignments, ...x.lectures, ...x.decks, ...x.quizzes, ...x.exams, ...x.reminders, ...x.money.lines, ...x.money.spends, ...(x.money.saves ?? []), ...(x.money.flows ?? []), ...(x.money.checks ?? [])];
   return new Set(all.map((i) => i.id));
 }
 
 /** True while any of the made-up semester is still in the app. */
 export function hasSample(s: AppState): boolean {
   const ids = sampleIds();
-  return [...s.modules, ...s.sessions, ...s.lectures, ...s.exams, ...s.assignments, ...s.money.spends].some((i) => ids.has(i.id));
+  return [...s.modules, ...s.sessions, ...s.lectures, ...s.exams, ...s.assignments, ...s.money.spends, ...(s.money.flows ?? [])].some((i) => ids.has(i.id));
 }
 
 export const actions = {
@@ -199,7 +200,16 @@ export const actions = {
         quizzes,
         exams,
         reminders: keep(s.reminders),
-        money: { ...s.money, lines: keep(s.money.lines), spends: keep(s.money.spends), saves: keep(s.money.saves), goal: sampleGoal ? undefined : g },
+        money: {
+          ...s.money,
+          lines: keep(s.money.lines),
+          spends: keep(s.money.spends),
+          saves: keep(s.money.saves),
+          flows: keep(s.money.flows),
+          checks: keep(s.money.checks),
+          foodWeekly: keep(s.money.checks).length ? s.money.foodWeekly : undefined,
+          goal: sampleGoal ? undefined : g,
+        },
         studyStreak: 0,
         lastStudyDay: undefined,
         ticks: undefined,
@@ -470,22 +480,35 @@ export const actions = {
     net.flatmate?.(null);
   },
   // Money
-  setMoneyLine(line: MoneyLine) {
-    patch('money', (m) => ({ ...m, lines: m.lines.some((l) => l.id === line.id) ? m.lines.map((l) => (l.id === line.id ? line : l)) : [...m.lines, line] }));
+  /** Adds or changes money in or a bill. What an old bill has already taken stays taken. */
+  saveFlow(f: Omit<MoneyFlow, 'id'> & { id?: string }): MoneyFlow {
+    const flow: MoneyFlow = { ...f, id: f.id ?? uid('mf') };
+    patch('money', (m) => ({ ...m, checks: freezePast(m, flow.id, new Date()), flows: (m.flows || []).some((x) => x.id === flow.id) ? replaceById(m.flows!, flow.id, () => flow) : [...(m.flows || []), flow] }));
+    return flow;
   },
-  removeMoneyLine(id: string) {
-    patch('money', (m) => ({ ...m, lines: m.lines.filter((l) => l.id !== id) }));
+  removeFlow(id: string) {
+    patch('money', (m) => ({ ...m, checks: freezePast(m, id, new Date()), flows: (m.flows || []).filter((x) => x.id !== id) }));
   },
-  setSaving(saveMonthly: number) {
-    patch('money', (m) => ({ ...m, saveMonthly }));
+  /** A balance read from the bank. `gone` are the dated bills and payments already in it. */
+  recordBalance(amount: number, gone: string[] = [], food?: number) {
+    const now = new Date();
+    patch('money', (m) => ({
+      ...m,
+      checks: [makeCheck(m, now, amount, gone, uid('bc'), food), ...(m.checks || [])].slice(0, 60),
+      // One-off money that has been and gone is only clutter.
+      flows: (m.flows || []).filter((f) => f.every !== 'once' || dayNoOf(f.date) >= dayNo(now) - 45),
+    }));
   },
-  /** A weekly budget typed in directly. */
-  setWeekly(weekly: number) {
-    patch('money', (m) => ({ ...m, weekly }));
+  /** Money that was due has landed (or, with 0, isn't coming). */
+  landed(key: string, amount: number) {
+    patch('money', (m) => ({ ...m, checks: markLanded(m, key, amount) }));
   },
-  /** A weekly budget worked out from money in and fixed costs. Replaces the old lines and saving. */
-  setBudgetLines(lines: MoneyLine[]) {
-    patch('money', (m) => ({ ...m, lines, saveMonthly: 0, weekly: undefined }));
+  setPlan(p: Partial<Pick<Money, 'foodWeekly' | 'keep' | 'overdraft' | 'useOverdraft' | 'lastUntil'>>) {
+    patch('money', (m) => ({ ...m, ...p }));
+  },
+  /** Puts Money back as it was, for Undo. */
+  restoreMoney(money: Money) {
+    patch('money', () => money);
   },
   logSpend(x: Omit<Spend, 'id' | 'at'> & { at?: string }): Spend {
     const spend: Spend = { ...x, id: uid('sp'), at: x.at ?? new Date().toISOString() };
@@ -515,9 +538,6 @@ export const actions = {
   },
   setHome(home: HomeNation) {
     patch('money', (m) => ({ ...m, home }));
-  },
-  markSwept(week: string) {
-    patch('money', (m) => ({ ...m, sweptWeek: week }));
   },
   toggleSavedFlatmate(id: string) {
     patch('savedFlatmates', (l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));

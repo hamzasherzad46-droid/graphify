@@ -112,6 +112,8 @@ export default function RootLayout() {
             <Stack.Screen name="money/save" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="money/links" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="money/spend" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="money/balance" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="money/flow" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="plus" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="reminder" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="group/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

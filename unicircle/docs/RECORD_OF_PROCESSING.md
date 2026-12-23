@@ -1,6 +1,6 @@
 # UniCircle: record of processing activities (UK GDPR Article 30)
 
-Last reviewed: 19 December 2026. Review it whenever UniCircle starts collecting something new, starts
+Last reviewed: 23 December 2026. Review it whenever UniCircle starts collecting something new, starts
 using a new company, or changes how long it keeps something, and at least once a year.
 
 This is a working record, not legal advice. It matches the in-app privacy policy

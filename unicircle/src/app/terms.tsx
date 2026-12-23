@@ -47,7 +47,7 @@ export default function Terms() {
 
       <H>Money and study tools</H>
       <P>
-        Money tips, summaries, flashcards and quizzes are there to help, not professional financial or academic advice. Check anything important with your university or Student Finance.
+        “Safe to spend today” is worked out from what you type in. If a bill, a date or your balance is missing or wrong, the number will be too, so check your bank before a big spend. Money tips, summaries, flashcards and quizzes are there to help, not professional financial or academic advice. Check anything important with your university or Student Finance.
       </P>
 
       <H>UniCircle AI and Plus</H>

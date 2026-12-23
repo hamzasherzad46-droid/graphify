@@ -34,7 +34,7 @@ export default function Privacy() {
       <Bullets
         items={[
           'Lecture recordings (the audio itself), unless you choose to have one transcribed by UniCircle AI (see below).',
-          'Everything in Money: your budget, spending and savings.',
+          'Everything in Money: the bank balance you type in, your loan, wages, bills, spending and savings. UniCircle isn’t connected to your bank.',
           'Your profile photo.',
           'Your location. It’s used on your phone to show you on the campus map and to work out walking directions. It’s never sent to UniCircle.',
         ]}

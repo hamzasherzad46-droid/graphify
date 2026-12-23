@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card, chosen, Group, IconTile, ListItem, PressableScale, Row, SheetHeader } from '@/components/ui';
 import { goBack } from '@/components/doc';
 import { useApp } from '@/store';
-import { catOf, gbpp, monthByCategory, monthTotals, MONTH_NAMES as MONTHS } from '@/lib/money';
+import { catOf, gbpp, monthSplit, monthTotals, MONTH_NAMES as MONTHS } from '@/lib/money';
 import { useNow } from '@/lib/useNow';
 import { colors, radius, space, type } from '@/lib/theme';
 import { fmtDate } from '@/lib/date';
@@ -14,7 +14,7 @@ import { fmtDate } from '@/lib/date';
 
 /**
  * Money, month by month: what was spent in each of the last six months, and where a month's money
- * went, category by category, biggest first.
+ * went: food shops, and everything else.
  */
 export default function MonthByMonth() {
   const s = useApp();
@@ -27,7 +27,7 @@ export default function MonthByMonth() {
   const cur = months[picked];
   const before = picked > 0 ? months[picked - 1] : null;
   const isNow = picked === months.length - 1;
-  const cats = monthByCategory(s.money, cur.start);
+  const cats = monthSplit(s.money, cur.start);
   const biggest = cats[0]?.amount || 0;
   const max = Math.max(...months.map((m) => m.total));
   const H = 120;
@@ -101,19 +101,18 @@ export default function MonthByMonth() {
           {cats.length ? (
             <Group>
               {cats.map((c) => {
-                const cat = catOf(c.key);
                 const share = cur.total ? Math.round((c.amount / cur.total) * 100) : 0;
                 const expanded = open === c.key;
                 return (
                   <View key={c.key}>
                     <ListItem
-                      title={cat.label}
+                      title={c.key}
                       subtitle={`${c.items.length} time${c.items.length === 1 ? '' : 's'} · ${share}% of ${name}`}
-                      left={<IconTile icon={cat.icon as never} color={cat.color} bg={colors.surfaceAlt} />}
+                      left={<IconTile icon={c.icon as never} color={colors.textMuted} bg={colors.surfaceAlt} />}
                       right={<Text style={[type.bodyStrong, { fontVariant: ['tabular-nums'] }]}>{gbpp(c.amount)}</Text>}
                       chevron={false}
                       onPress={() => setOpen(expanded ? null : c.key)}
-                      accessibilityLabel={`${cat.label}: ${gbpp(c.amount)}, ${c.items.length} times, ${share} percent. ${expanded ? 'Hide' : 'Show'} what was spent`}
+                      accessibilityLabel={`${c.key}: ${gbpp(c.amount)}, ${c.items.length} times, ${share} percent. ${expanded ? 'Hide' : 'Show'} what was spent`}
                       below={
                         <View style={{ height: 6, borderRadius: radius.pill, backgroundColor: colors.blueSoft, marginTop: 8, overflow: 'hidden' }}>
                           <View style={{ width: `${biggest ? (c.amount / biggest) * 100 : 0}%`, height: 6, borderRadius: radius.pill, backgroundColor: colors.blue }} />
@@ -124,11 +123,11 @@ export default function MonthByMonth() {
                       ? c.items.map((x) => (
                           <ListItem
                             key={x.id}
-                            title={x.note || cat.label}
+                            title={x.note || catOf(x.category).label}
                             subtitle={fmtDate(x.at)}
                             right={<Text style={[type.caption, { color: colors.text }]}>{gbpp(x.amount)}</Text>}
                             onPress={() => router.push({ pathname: '/money/spend', params: { id: x.id } })}
-                            accessibilityLabel={`${gbpp(x.amount)} on ${x.note || cat.label}, ${fmtDate(x.at)}. Edit`}
+                            accessibilityLabel={`${gbpp(x.amount)} on ${x.note || catOf(x.category).label}, ${fmtDate(x.at)}. Edit`}
                             chevron={false}
                           />
                         ))

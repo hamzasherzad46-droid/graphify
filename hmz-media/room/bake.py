@@ -7,7 +7,7 @@ from lib import *; import studio, render
 from materials import MATS, M
 SIZE, SPP, OUT = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]; os.makedirs(OUT, exist_ok=True)
 RANGE = 1.0  # set from the data below
-DENSE = {"duvet", "pillow", "cushion", "throw", "jacket", "towel", "pachira_aquatica_01", "potted_plant_04", "wicker_basket_01", "alarm_clock_01", "shoe", "sole", "cback", "tap", "btap", "riser", "kettleh", "mugh", "cb"}
+DENSE = {"duvet", "pillow", "cushion", "throw", "towel", "pachira_aquatica_01", "potted_plant_04", "wicker_basket_01", "alarm_clock_01", "shoe", "sole", "cback", "tap", "btap", "riser", "kettleh", "mugh", "cb"}
 SKIP = {"glass", "mirror", "lamp"}
 t0 = time.time(); log = lambda *a: print("BAKE", round(time.time()-t0), *a, flush=True)
 studio.build(); render.light(); render.setup(SPP); sc = bpy.context.scene; sc.cycles.use_adaptive_sampling = False
@@ -22,12 +22,12 @@ def bucket(o):
 def outward(o):
     """Cloth and lofted shapes can come out inside-out, which bakes black."""
     bm = bmesh.new(); bm.from_mesh(o.data)
-    if base(o) == "jacket": c = sum((v.co for v in bm.verts), Vector())/len(bm.verts); neg = sum(f.normal.dot(f.calc_center_median()-c)*f.calc_area() for f in bm.faces) < 0
-    else: neg = bm.calc_volume(signed=True) < 0
+
+    neg = bm.calc_volume(signed=True) < 0
     if neg: bmesh.ops.reverse_faces(bm, faces=bm.faces); bm.to_mesh(o.data); log("flipped", o.name)
     bm.free()
 for o in bpy.data.objects:
-    if o.type == "MESH" and base(o) in ("pillow", "cushion", "jacket", "shoe", "sole", "cback", "towel", "duvet", "throw"): outward(o)
+    if o.type == "MESH" and base(o) in ("pillow", "cushion", "shoe", "sole", "cback", "towel", "duvet", "throw"): outward(o)
 VERTS_ONLY = len(sys.argv) > 4 and sys.argv[4] == "verts"  # keep the lightmaps already in OUT
 B = {}
 for o in list(bpy.data.objects):

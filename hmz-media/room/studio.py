@@ -328,26 +328,18 @@ def bathroom():
     box("towelb", 1.918, 1.962, .80, 1.18, .62, 1.212, M("throw"), .014, 4, "fit", grain=2)
 
 def extras():
-    # full length mirror on the wall between kitchen and desk, coat on hooks, trainers, rug, tote
+    # full length mirror on the wall between kitchen and desk, print, rug, bag on hooks
     box("mfr", 2.78, 3.22, D-.022, D-.001, .25, 1.75, M("oak"), .003, grain=2); box("mir", 2.80, 3.20, D-.024, D-.0205, .27, 1.73, M("mirror"), .001)
     r = box("rug", 2.75, 4.35, 1.42, 2.42, .001, .013, M("rug"), .005, 3, rot=-1.5)
-    for i, (x, y, a) in enumerate([(3.22, 1.30, 12), (3.36, 1.33, 4)]):
-        trainer(x-.02, y-.14, a, i)
     box("print", 3.98, 4.38, .001, .02, 1.36, 1.92, M("oak"), .002, grain=2); box("printp", 4.0, 4.36, .0195, .0215, 1.38, 1.90, M("paper"), .0); 
     for a, b, z0, z1, c in [(4.05, 4.20, 1.50, 1.78, "navy"), (4.16, 4.31, 1.46, 1.64, "red"), (4.22, 4.31, 1.68, 1.80, "ochre")]: box("printi", a, b, .021, .0222, z0, z1, M(c), 0)
-    # hooks by the door with a jacket and tote
+    # hooks by the door with a tote bag
     box("hookb", .012+.35, .95, 1.602, 1.62, 1.62, 1.70, M("oak"), .003)
     for x in (.45, .62, .80): pipe("hook", [(x, 1.62, 1.665), (x, 1.655, 1.655), (x, 1.665, 1.68)], .005, M("black"))
-    v, f = [], []; nx, nz = 40, 30
-    for j in range(nz+1):
-        for i in range(nx+1):
-            t = i/nx*2*math.pi; k = j/nz; w_ = .06+.13*min(1, k*2.4)**.7+.02*k; dp = .028+.045*min(1, k*2)
-            fold = 1+.12*math.sin(t*7+k*2)*k; z = 1.655-k*.72
-            v.append(tuple(V(.62+math.cos(t)*w_*fold, 1.612+dp+math.sin(t)*dp*fold, z)))
-    for j in range(nz):
-        for i in range(nx): a = j*(nx+1)+i; f.append((a, a+nx+1, a+nx+2, a+1))
-    mesh_ob("jacket", v, f, M("denim"), smooth=True)
-    # corner plant in a basket, laundry basket by the wardrobe
+    # canvas tote on the middle hook
+    box("tote", .45, .79, 1.622, 1.668, .90, 1.28, M("linen"), .02, 5)
+    for y in (1.636, 1.656): pipe("strap", [(.53, y, 1.265), (.56, y+.004, 1.45), (.62, 1.652, 1.672), (.68, y+.004, 1.45), (.71, y, 1.265)], .006, M("linen"))
+    # corner plant, basket by the wardrobe
     lathe("bigpot", 5.29, 3.30, 0, [(0, 0), (.13, 0), (.155, .02), (.175, .27), (.172, .28), (.162, .28), (.155, .23), (0, .23)], M("ceramic"), 48); lathe("soil", 5.29, 3.30, 0, [(0, .235), (.157, .235)], M("soil"), 24)
     imported('pachira_aquatica_01', lambda n: n.endswith(('bark_c', 'leaves_c')), 5.27, 3.27, .225, .74, 200, .6)
     imported('wicker_basket_01', lambda n: True, 3.30, .22, 0, 1.0, 90, .5)
@@ -365,27 +357,6 @@ def imported(name, keep, x, y, z, scale=1, rot=0, ratio=1):
     o.data.transform(Matrix.Translation(-c))
     if ratio < 1: m = o.modifiers.new("d", "DECIMATE"); m.ratio = ratio; apply_mods(o)
     o.location = V(x, y, z); o.scale = (scale,)*3; o.rotation_euler = (0, 0, math.radians(rot)); o["grp"] = "furn"; o["keep_uv"] = 1; o.name = name; return o
-
-def trainer(x, y, a, i):
-    v, f = [], []; n, m = 18, 12; L = .27
-    for j in range(n+1):
-        t = j/n; w = .036+.014*math.sin(math.pi*min(1, t*1.08))+(.004 if t > .5 else 0); h = .1 if t < .3 else .1-.055*min(1, (t-.3)/.45)
-        end = min(1, math.sqrt(max(0, 1-(abs(2*t-1))**6))+.02)
-        for k in range(m):
-            q = 2*math.pi*k/m; cx, cz = math.cos(q), math.sin(q); cx = math.copysign(abs(cx)**.7, cx); cz = math.copysign(abs(cz)**.7, cz)
-            v.append((cx*w*end, (t-.5)*L, .022+h/2+cz*h/2*end))
-    for j in range(n):
-        for k in range(m): f.append((j*m+k, j*m+(k+1)%m, (j+1)*m+(k+1)%m, (j+1)*m+k))
-    f.append(tuple(range(m))[::-1]); f.append(tuple(range(n*m, n*m+m)))
-    up = mesh_ob("shoe", v, f, M("cabinet"), smooth=True)
-    vs, fs = [], []
-    for z in (0, .026):
-        for k in range(28):
-            q = 2*math.pi*k/28; vs.append((math.cos(q)*.05*(1+.06*math.sin(q)), math.copysign(abs(math.sin(q))**.8, math.sin(q))*.142, z))
-    fs.append(tuple(range(28))[::-1]); fs.append(tuple(range(28, 56)))
-    for k in range(28): fs.append((k, (k+1)%28, 28+(k+1)%28, 28+k))
-    so = mesh_ob("sole", vs, fs, M("rubber")); mm = so.modifiers.new("b", "BEVEL"); mm.width = .005; mm.segments = 2; apply_mods(so); shade(so)
-    for o in (up, so): o.location = V(x+i*.0, y, 0); o.rotation_euler = (0, 0, math.radians(90+a))
 
 def M_all():
     from materials import _c; _c.clear()

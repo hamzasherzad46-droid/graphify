@@ -38,7 +38,6 @@ MATS = {
  "leaf":     ("#3f6236", .5, 0, None, 1),
  "soil":     ("#3a2c22", 1, 0, None, 1),
  "terracotta":("#b0694a", .85, 0, None, 1),
- "denim":    ("#4d5c70", .95, 0, "denim", .27),
  "lamp":     ("#ffffff", .6, 0, None, 1),
  "mirror":   ("#f2f4f4", .02, 1, None, 1),
 }
@@ -67,6 +66,8 @@ def glass():
     if "glass" in _c: return _c["glass"]
     m = bpy.data.materials.new("glass"); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
     o = nt.nodes.new("ShaderNodeOutputMaterial"); mix = nt.nodes.new("ShaderNodeMixShader"); t = nt.nodes.new("ShaderNodeBsdfTransparent"); g = nt.nodes.new("ShaderNodeBsdfGlossy"); g.inputs["Roughness"].default_value = 0
-    fr = nt.nodes.new("ShaderNodeFresnel"); fr.inputs[0].default_value = 1.3
+    # reflection rises towards glancing angles; the same from both sides, so thin panes never go black
+    lw = nt.nodes.new("ShaderNodeLayerWeight"); pw = nt.nodes.new("ShaderNodeMath"); pw.operation = "POWER"; pw.inputs[1].default_value = 5; fr = nt.nodes.new("ShaderNodeMath"); fr.operation = "MULTIPLY_ADD"; fr.inputs[1].default_value = .5; fr.inputs[2].default_value = .035
+    nt.links.new(lw.outputs["Facing"], pw.inputs[0]); nt.links.new(pw.outputs[0], fr.inputs[0])
     nt.links.new(fr.outputs[0], mix.inputs[0]); nt.links.new(t.outputs[0], mix.inputs[1]); nt.links.new(g.outputs[0], mix.inputs[2]); nt.links.new(mix.outputs[0], o.inputs[0])
     _c["glass"] = m; return m

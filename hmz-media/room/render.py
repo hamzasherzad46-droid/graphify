@@ -30,7 +30,7 @@ def light(outside=True):
     # hallway behind the front door is dark; the shower room has its light on
     box("hall", -.5, -.21, 1.2, 3.2, -.1, 2.6, M("black"), 0, group="hidden")
     box("slab", -.5, 6.1, -.5, 4.1, -.3, -.012, M("black"), 0, group="hidden")
-    b = bpy.data.lights.new("bath", "AREA"); b.size = .38; b.energy = 9; b.color = (1, .93, .84); k = bpy.data.objects.new("bath", b); sc.collection.objects.link(k); k.location = V(1.05, .8, 2.365); k.visible_camera = False
+    b = bpy.data.lights.new("bath", "AREA"); b.size = .38; b.energy = 6; b.color = (1, .93, .84); k = bpy.data.objects.new("bath", b); sc.collection.objects.link(k); k.location = V(1.05, .8, 2.365); k.visible_camera = False
 HDR_ROT, HDR_GAIN = 100, 9
 SKY_SIGN = -1
 def setup(samples):

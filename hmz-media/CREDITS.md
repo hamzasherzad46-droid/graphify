@@ -11,9 +11,9 @@ All Poly Haven files are [CC0](https://polyhaven.com/license): free for commerci
 | [laminate_floor_02](https://polyhaven.com/a/laminate_floor_02) | Dario Barresi, Charlotte Baglioni | Floor |
 | [oak_veneer_01](https://polyhaven.com/a/oak_veneer_01) | Jenelle van Heerden | Bed, wardrobe, desk, front door |
 | [laminate_floor](https://polyhaven.com/a/laminate_floor) | Dario Barresi, Dimitrios Savva | Kitchen worktop |
-| [rough_linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers | Bedding, blind, tea towel, lampshade (recoloured) |
+| [rough_linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers | Bedding, blind, tea towel, lampshade, tote bag (recoloured) |
 | [waffle_pique_cotton](https://polyhaven.com/a/waffle_pique_cotton) | colormass, Rico Cilliers | Bed throw and bath towel (recoloured) |
-| [poly_wool_herringbone](https://polyhaven.com/a/poly_wool_herringbone) | colormass, Rico Cilliers | Chair and jacket (recoloured) |
+| [poly_wool_herringbone](https://polyhaven.com/a/poly_wool_herringbone) | colormass, Rico Cilliers | Chair and storage box (recoloured) |
 | [curly_teddy_natural](https://polyhaven.com/a/curly_teddy_natural) | colormass, Rico Cilliers | Rug (recoloured) |
 | [greenwich_park_03](https://polyhaven.com/a/greenwich_park_03) | Andreas Mischok | Daylight and the view outside the window |
 | [pachira_aquatica_01](https://polyhaven.com/a/pachira_aquatica_01) | Rob Tuytel, Rico Cilliers | Corner plant |

@@ -55,7 +55,7 @@ if __name__ == "__main__":
     for p in (T, MD, C): os.makedirs(p, exist_ok=True)
     jobs = [lambda: tex("floor", "laminate_floor_02", gain=1.12), lambda: tex("oak", "oak_veneer_01", rot=True, gain=1.12), lambda: tex("worktop", "laminate_floor", gain=1.1),
             lambda: tex("linen", "rough_linen", "#e4e2dd", size=512, contrast=1.3), lambda: tex("duvet", "rough_linen", "#dfe2e3", size=512, contrast=1.1), lambda: tex("cushion", "rough_linen", "#a82a22", size=512, contrast=1.6),
-            lambda: tex("throw", "waffle_pique_cotton", "#3a5068", size=512, contrast=1.5), lambda: tex("chairfab", "poly_wool_herringbone", "#565b61", size=512, contrast=1.1), lambda: tex("denim", "poly_wool_herringbone", "#4b5a70", size=512),
+            lambda: tex("throw", "waffle_pique_cotton", "#3a5068", size=512, contrast=1.5), lambda: tex("chairfab", "poly_wool_herringbone", "#565b61", size=512, contrast=1.1),
             lambda: tex("rug", "curly_teddy_natural", "#96928a", size=1024, contrast=1.5), lambda: tex("blind", "rough_linen", "#c9cbca", size=512), drawn,
             lambda: curl(files("greenwich_park_03")["hdri"]["4k"]["hdr"]["url"], f"{T}/sky.hdr")]
     jobs += [lambda n=n: model(n) for n in ("pachira_aquatica_01", "potted_plant_04", "wicker_basket_01", "alarm_clock_01")]

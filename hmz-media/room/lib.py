@@ -95,7 +95,7 @@ def pipe(name, pts, r, mat, group="furn", smooth=True, res=8, cyclic=False):
     sp.use_cyclic_u = cyclic
     ob = bpy.data.objects.new(name, cu); bpy.context.scene.collection.objects.link(ob)
     dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
-    bpy.data.objects.remove(ob); o2 = bpy.data.objects.new(name, me); link(o2, mat, group); shade(o2, 50); return o2
+    bpy.data.objects.remove(ob); o2 = bpy.data.objects.new(name, me); link(o2, mat, group); shade(o2, 50); e = [max(p[i] for p in pts)-min(p[i] for p in pts) for i in range(3)]; o2["grain"] = e.index(max(e)); return o2
 
 def grid(name, x0, x1, p0, p1, z, nx, ny, mat, group="furn"):
     v = [tuple(V(x0+(x1-x0)*i/nx, p0+(p1-p0)*j/ny, z)) for j in range(ny+1) for i in range(nx+1)]

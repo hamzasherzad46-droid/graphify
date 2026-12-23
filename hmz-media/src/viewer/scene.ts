@@ -14,7 +14,7 @@ import { SPOTS, route } from "./plan";
 export type Mode = "plan" | "above" | "inside";
 interface Pose { p: THREE.Vector3; yaw: number; pitch: number; fov: number }
 interface RoomInfo { outside: number; range: Record<string, number>; exposure: number; materials: Record<string, { color: string; rough: number; metal: number; tex: string | null; scale: number; cut?: boolean }> }
-const H = 2.4, EYE = 1.5, ROUGH_TEX = new Set(["floor", "oak", "worktop"]), TWO_SIDED = new Set(["denim", "linen", "pachira_aquatica_01_leaves", "potted_plant_04"]);
+const H = 2.4, EYE = 1.5, ROUGH_TEX = new Set(["floor", "oak", "worktop"]), TWO_SIDED = new Set(["linen", "pachira_aquatica_01_leaves", "potted_plant_04"]);
 const ABOVE_AT = new THREE.Vector3(2.8, 0.55, 1.45), INSIDE_AT = new THREE.Vector3(5.2, 1.06, 1.62);
 const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 const span = (t: number, a: number, b: number) => ease(THREE.MathUtils.clamp((t - a) / (b - a), 0, 1));
@@ -28,6 +28,8 @@ varying vec3 vAt; uniform float uPhoto, uAB; uniform sampler2D mapA, mapB; unifo
 vec3 photoFrom( sampler2D m, vec3 eye ) { vec3 d = normalize( vAt - eye ); return textureLod( m, vec2( 0.5 + atan( d.z, d.x ) / 6.28318531, acos( clamp( d.y, -1.0, 1.0 ) ) / 3.14159265 ), 0.0 ).rgb; }
 vec3 photoAt() { vec3 a = photoFrom( mapA, eyeA ); return uAB > 0.0 ? mix( a, photoFrom( mapB, eyeB ), uAB ) : a; }
 `;
+
+const plain = (colour: string) => { const c = document.createElement("canvas"); c.width = c.height = 1; const g = c.getContext("2d")!; g.fillStyle = colour; g.fillRect(0, 0, 1, 1); return c; };
 
 export class RoomScene {
   readonly canvas: HTMLCanvasElement;
@@ -75,11 +77,12 @@ export class RoomScene {
     const tl = new THREE.TextureLoader(mgr), cache = new Map<string, THREE.Texture>(), waits: Promise<unknown>[] = [];
     const tex = (f: string, srgb = true, repeat = true) => {
       if (!cache.has(f)) {
-        const p = tl.loadAsync(this.base + f + ".webp"); 
+        // a lost surface picture leaves that surface plain; only the light maps are essential
+        const p = tl.loadAsync(this.base + f + ".webp").catch((e) => { if (f.startsWith("light-")) throw e; return { image: plain(srgb ? "#b5aea4" : "#999") }; });
         const t = new THREE.Texture(); cache.set(f, t);
         t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = Math.min(8, this.r.capabilities.getMaxAnisotropy());
         if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-        waits.push(p.then((x) => { t.image = x.image; t.needsUpdate = true; }));
+        waits.push(p.then((x) => { t.image = x.image as HTMLImageElement; t.needsUpdate = true; }));
       }
       return cache.get(f)!;
     };
@@ -174,7 +177,7 @@ export class RoomScene {
 #endif` : "";
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${PHOTO}uniform float uMix, uFill;${vert ? "varying vec3 vBaked;" : ""}`)
         .replace("#include <lights_fragment_maps>", baked)
-        .replace("#include <colorspace_fragment>", "#include <colorspace_fragment>\n" + (cap ? "" : "gl_FragColor.rgb = pow( gl_FragColor.rgb, vec3( 0.86 ) ); gl_FragColor.rgb = mix( vec3( 1.0 ), gl_FragColor.rgb, uMix );") + (cap ? "" : "\nif (uPhoto > 0.0) gl_FragColor.rgb = mix( gl_FragColor.rgb, photoAt(), uPhoto );"));
+        .replace("#include <colorspace_fragment>", "#include <colorspace_fragment>\n" + (cap ? "" : "gl_FragColor.rgb = pow( gl_FragColor.rgb, vec3( 0.94 ) ); gl_FragColor.rgb = mix( vec3( 1.0 ), gl_FragColor.rgb, uMix );") + (cap ? "" : "\nif (uPhoto > 0.0) gl_FragColor.rgb = mix( gl_FragColor.rgb, photoAt(), uPhoto );"));
     };
     m.customProgramCacheKey = () => [kind, rise, sy, oy, cap].join();
     return m;

@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Safe to spend today</title>
+<meta name="claude:search" content="A money page for students that gives one number: what you can safely spend today. You type your bank balance, add rent, bills and the date your next loan or wages land, and set food money aside. It checks every day for at least ten weeks and shows the tightest one on a chart. Also called a safe-to-spend calculator, daily budget or student loan runway.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e4f4f9);--soft:light-dark(#35586a,#9cc0cf);--line:light-dark(#a9cddb,#24505f);--deep:light-dark(#06222e,#0d3545);--deepink:#e4f4f9;--deepsoft:#9cc0cf;--deepline:#2a5869;--field:light-dark(#fff,#0d3545);--pink:#ff2e7e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,#num,.big{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:500;margin:0;letter-spacing:-.02em}
+h1{font-size:clamp(24px,5vw,32px);line-height:1.1}
+h2{font-size:clamp(26px,4.4vw,36px);line-height:1.08}
+p{margin:0}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(5vw,16px)}
+claude-header{display:flex;align-items:center;gap:12px;padding:12px max(5vw,16px);font-size:14px;color:var(--soft)}
+#saved{margin-right:auto}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 18px;border-radius:999px;border:1.5px solid currentColor;background:none;font-weight:600;cursor:pointer}
+button.go{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+button.link{border:0;padding:8px 0;text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+label{display:block;font-weight:600;font-size:15px}
+input:not([type=checkbox]),select{display:block;width:100%;min-height:48px;margin-top:4px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--field);-webkit-appearance:none;appearance:none}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--pink);margin:0;flex:none}
+.tick{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:400}
+.cash{position:relative;display:block}.cash::before{content:"£";position:absolute;left:14px;bottom:0;height:48px;line-height:48px;font-weight:600}
+.cash input{padding-left:30px!important;font-weight:600}
+.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.row>label{flex:1 1 150px}
+.note{font-size:14px;color:var(--soft)}
+
+#demo{background:var(--pink);color:#06222e}
+#demo .wrap{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;justify-content:space-between;padding-block:6px;font-weight:600}
+.hero{display:grid;gap:28px;padding-block:12px 32px}
+#num{font-size:clamp(104px,33vw,232px);line-height:.92;letter-spacing:-.06em;margin:10px 0 14px -.04em;font-variant-numeric:tabular-nums;overflow-wrap:normal}
+#num.long{font-size:clamp(76px,23vw,176px)}
+#why{margin-top:10px;font-size:clamp(17px,2.2vw,20px);line-height:1.4;max-width:34em}
+#gaps{margin-top:10px;font-weight:600;max-width:34em}
+.panel{display:grid;gap:22px;align-content:start}
+form{margin:0}
+#fate{min-height:1.5em;margin-top:8px}
+#fate b{font-weight:600}
+.ask .hero{padding-block:4vh 8vh}
+.ask .cash::before{font:500 48px/84px "Space Grotesk",Inter,sans-serif;height:84px}
+.ask #bal{min-height:84px;font:500 48px/1 "Space Grotesk",Inter,sans-serif;padding-left:52px!important;letter-spacing:-.03em}
+.ask #balform .row>label{flex-basis:100%}.ask #balform .go{flex:1;min-height:56px;font-size:18px}
+#sort{border-top:1.5px solid var(--line);padding-top:14px;margin-top:14px}
+#sort .row{margin-top:8px}
+#logs{list-style:none;margin:6px 0 0;padding:0}
+#logs li{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line)}
+#logs span{flex:1}
+
+.chart{padding-top:8px}
+.chart .note{margin-top:6px}
+#svg{display:block;width:100%;height:clamp(260px,38vw,380px);margin-top:4px}
+#svg text{font:500 14px Inter,system-ui,sans-serif;fill:var(--ink)}
+#svg .wk{fill:var(--deepsoft);font-size:13px}
+#svg .p{font-weight:600}
+
+.deep{background:var(--deep);color:var(--deepink);--line:var(--deepline);--soft:var(--deepsoft);--field:#123f51}
+.deep .wrap{padding-block:28px 56px;display:grid;gap:44px}
+.items{list-style:none;margin:14px 0 16px;padding:0;border-top:1px solid var(--line)}
+.items li{border-bottom:1px solid var(--line)}
+.items button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;width:100%;border:0;border-radius:0;padding:12px 0;text-align:left;font-weight:400}
+.items b{font-weight:600}.items .amt{font:500 22px/1.2 "Space Grotesk",Inter,sans-serif;text-align:right}
+.items small{grid-column:1/-1;font-size:14px;color:var(--soft)}
+.items .old{opacity:.6}
+.none{padding:14px 0;color:var(--soft)}
+.set{display:grid;gap:16px;margin-top:14px}
+.set .note{font-weight:400;margin-top:4px;display:block}
+.rules{border-top:1px solid var(--line);padding-top:24px}
+.rules ul{margin:10px 0 0;padding-left:1.1em;max-width:68ch;display:grid;gap:6px}
+#unsure{background:var(--field);border-radius:14px;padding:14px 16px;display:grid;gap:10px}
+#unsure div{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+#unsure button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+select{padding-right:36px;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235b8396' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center}
+.deep input{color-scheme:dark}
+dialog{border:0;border-radius:20px;padding:22px;width:min(460px,calc(100vw - 24px));max-height:calc(100% - 24px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#06222eb3}
+dialog form{display:grid;gap:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{font-weight:500;padding-inline:14px}
+#err{color:light-dark(#b0004a,#ff8db8);font-weight:600}
+#toast{position:fixed;left:50%;bottom:18px;translate:-50% 0;display:flex;align-items:center;gap:16px;background:var(--ink);color:var(--bg);border-radius:999px;padding:4px 20px;max-width:calc(100vw - 24px);z-index:5}
+@media(min-width:900px){
+.hero{grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:64px;align-items:end}
+.ask .hero{align-items:center}
+.deep .wrap{grid-template-columns:repeat(3,minmax(0,1fr));gap:48px 56px;padding-top:36px}.rules{grid-column:1/-1}
+}
+</style>
+</head>
+<body class="ask">
+<claude-header><span id="saved">Loading your figures…</span></claude-header>
+<div id="demo" hidden><div class="wrap"><span>Made-up figures</span><button class="link" id="demooff" type="button">Start with mine</button></div></div>
+
+<main>
+<div class="wrap hero">
+  <section aria-live="polite">
+    <h1 id="title">What’s in your bank right now?</h1>
+    <div id="num" hidden></div>
+    <p id="why">Type the exact balance. You’ll get one number back: what you can spend today and still have food money in week 10.</p>
+    <p id="gaps" hidden></p>
+  </section>
+  <section class="panel">
+    <form id="balform" novalidate>
+      <div class="row"><label>Bank balance<span class="cash"><input id="bal" inputmode="decimal" autocomplete="off" placeholder="0.00"></span></label><button class="go" id="balgo">Show my number</button></div>
+      <label class="tick"><input type="checkbox" id="neg">I’m overdrawn by this much</label>
+      <p class="note" id="balnote"></p>
+      <div id="sort" hidden><p id="sortq"></p><div class="row"><button type="button" data-sort="spend">I spent it</button><button type="button" data-sort="food">Food shop</button><button type="button" data-sort="fix">A bill, or I mistyped</button></div></div>
+    </form>
+    <div id="unsure" hidden></div>
+    <form id="spendform" novalidate hidden>
+      <label>Thinking of spending<span class="cash"><input id="spend" inputmode="decimal" autocomplete="off" placeholder="0.00"></span></label>
+      <p id="fate" aria-live="polite"></p>
+      <div class="row"><button class="go" id="spendgo">I spent it</button><button type="button" id="foodgo">It was a food shop</button></div>
+      <ul id="logs"></ul>
+    </form>
+    <button class="link" id="demoon" type="button" style="justify-self:start">See it with made-up figures first</button>
+  </section>
+</div>
+<section class="chart" id="chart" hidden>
+  <div class="wrap"><h2 id="runway"></h2><p class="note" id="runnote"></p></div>
+  <svg id="svg" role="img" aria-labelledby="runway runnote"></svg>
+</section>
+</main>
+
+<div class="deep"><div class="wrap">
+  <section><h2>Going out</h2><ul class="items" id="out"></ul><button type="button" data-add="out">Add rent or a bill</button></section>
+  <section><h2>Coming in</h2><ul class="items" id="in"></ul><button type="button" data-add="in">Add a loan or payday</button></section>
+  <section><h2>Kept back</h2><div class="set">
+    <label>Food each week<span class="cash"><input id="food" inputmode="decimal" autocomplete="off" placeholder="0.00"></span><span class="note">Taken off before you see the number, every week.</span></label>
+    <label>Cushion you never touch<span class="cash"><input id="cushion" inputmode="decimal" autocomplete="off" placeholder="0.00"></span></label>
+    <label>First day of term<input id="term" type="date"><span class="note">Optional. Makes “week 10” mean week 10 of term. Without it, week 1 starts today.</span></label>
+  </div></section>
+  <section class="rules"><h2>How it gets the number</h2><ul>
+    <li>It walks through every day, for ten weeks or until your last dated loan or bill if that’s later. The number is the most you could spend every single day without running dry on any of them.</li>
+    <li>Bills leave before money lands on the same day, because that’s how banks usually do it.</li>
+    <li>Money due at a weekend counts from the Monday. Bank holidays aren’t checked, so if yours falls on one, set the next working day.</li>
+    <li>It never counts your overdraft as money you have.</li>
+    <li>It only knows what you’ve typed. It isn’t connected to your bank.</li>
+  </ul></section>
+</div></div>
+
+<dialog id="dlg" aria-labelledby="dtitle"><form id="itemform" novalidate>
+  <h2 id="dtitle"></h2>
+  <div class="chips" id="chips"></div>
+  <label>What is it<input id="iname" autocomplete="off" maxlength="40"></label>
+  <label>How much<span class="cash"><input id="iamt" inputmode="decimal" autocomplete="off" placeholder="0.00"></span></label>
+  <label><span id="idatel"></span><input id="idate" type="date"></label>
+  <label>How often<select id="irep"><option value="once">Just this once</option><option value="week">Every week</option><option value="fortnight">Every 2 weeks</option><option value="fourweek">Every 4 weeks</option><option value="month">Every month</option></select></label>
+  <label id="iendl">Stops after (optional)<input id="iend" type="date"></label>
+  <p id="err" role="alert" hidden></p>
+  <div class="row"><button class="go">Save</button><button type="button" id="icancel">Cancel</button><button type="button" id="idel" class="link" style="margin-left:auto">Delete</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden><span></span><button class="link" type="button" id="undo">Undo</button></div>
+
+<script src="money.js"></script>
+<script>
+{
+const M = Money, $ = (id) => document.getElementById(id), KEY = 'safe-to-spend';
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const blank = () => ({ v: 1, t: 0, bal: null, food: 0, cushion: 0, term: '', items: [], log: [], done: {} });
+const uid = () => Math.random().toString(36).slice(2, 10);
+const today = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+const fmtDay = (n) => new Date(n * 864e5).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+const gbp = (p) => (p && Math.abs(p) < 100 ? (p < 0 ? '−' : '') + Math.abs(p) + 'p' : (p < 0 ? '−' : '') + '£' + (Math.abs(p) / 100).toLocaleString('en-GB', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 }));
+// The headline: whole pounds, always rounded down. Pence only matter under a tenner.
+const blunt = (p) => (p >= 1000 ? '£' + Math.floor(p / 100).toLocaleString('en-GB') : gbp(p));
+const plain = (p) => (Math.abs(p) / 100).toFixed(2);
+function pence(text) {
+  const t = text.replace(/[£,\s]/g, '');
+  return /^(\d+\.?\d{0,2}|\.\d{1,2})$/.test(t) ? Math.round(Number(t) * 100) : null;
+}
+
+let S = blank(), real = null, seen = today(), editing = null, dir = 'out', before = null, timer = 0;
+
+/* ---------- saving: this phone straight away, then the person's own private record ---------- */
+let doc = null, me = null, synced = false, writing = false, dirty = false;
+const local = {
+  get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } },
+  set() { try { localStorage.setItem(KEY, JSON.stringify({ who: me, state: S })); return true; } catch { return false; } },
+};
+const say = (t) => { $('saved').textContent = t; };
+function save() {
+  if (real) return; // made-up figures are never saved
+  const ok = local.set();
+  if (doc && synced) push(); else say(ok ? 'Saved on this phone' : 'Not being saved here');
+}
+async function push() {
+  dirty = true;
+  if (writing) return;
+  writing = true;
+  while (dirty) {
+    dirty = false;
+    try { await doc.set(JSON.parse(JSON.stringify(real || S))); say('Saved. Only you can see it'); }
+    catch { say('Saved on this phone only'); }
+  }
+  writing = false;
+}
+async function connect() {
+  const c = window.claude;
+  if (!c?.use) return say(S.t ? 'Saved on this phone' : 'Nothing saved yet');
+  const [db, user] = await Promise.all([c.use('db'), c.use('user')]);
+  const id = user && (await user.id());
+  if (!db || !id) return say(S.t ? 'Saved on this phone' : 'Nothing saved yet');
+  const held = local.get();
+  if (held?.who && held.who !== id && !real) { S = blank(); render(); } // someone else's figures on a shared phone
+  me = id;
+  const slow = setTimeout(() => say('Can’t reach your saved figures yet'), 10000);
+  doc = db.doc(`data/users/${id}/plan`);
+  doc.onSnapshot((snap) => {
+    if (snap.metadata.hasPendingWrites) return;
+    const theirs = snap.exists ? snap.data() : null, mine = real || S;
+    if (theirs && theirs.v === 1 && theirs.t > mine.t) {
+      const got = Object.assign(blank(), JSON.parse(JSON.stringify(theirs)));
+      if (real) real = got; else { S = got; local.set(); render(); }
+    }
+    if (snap.metadata.fromCache) return;
+    clearTimeout(slow);
+    const first = !synced; synced = true;
+    if (first && mine.t > (theirs?.t || 0)) push();
+    else say(theirs || mine.t ? 'Saved. Only you can see it' : 'Nothing saved yet');
+  }, () => { clearTimeout(slow); doc = null; say('Saved on this phone only'); });
+}
+
+/* ---------- changing things ---------- */
+function change(fn, msg) {
+  before = JSON.stringify(S);
+  fn(S);
+  const T = today();
+  S.log = S.log.filter((l) => M.toDay(l.date) >= M.monday(T));
+  for (const k in S.done) if (Number(k.split('@')[1]) < T - 10) delete S.done[k];
+  S.t = Date.now();
+  save(); render();
+  if (msg) toast(msg);
+}
+function toast(msg) {
+  $('toast').firstElementChild.textContent = msg;
+  $('toast').hidden = false;
+  clearTimeout(timer);
+  timer = setTimeout(() => { $('toast').hidden = true; }, 7000);
+}
+$('undo').onclick = () => {
+  if (!before) return;
+  S = JSON.parse(before); before = null; S.t = Date.now();
+  $('toast').hidden = true; save(); fill(); render();
+};
+const fresh = () => S.bal && M.toDay(S.bal.date) === today();
+const logged = () => S.log.filter((l) => M.toDay(l.date) === today()).reduce((a, l) => a + l.amt, 0);
+const log = (kind, amt) => (s) => s.log.push({ id: uid(), kind, amt, date: M.toIso(today()) });
+
+/* ---------- the balance ---------- */
+let typed = null;
+function setBal(amt) {
+  // Things already logged today are part of the new figure, so add them back to the starting point.
+  change((s) => { s.bal = { amt: amt + (fresh() ? logged() : 0), date: M.toIso(today()), at: Date.now() }; });
+  typed = null; $('sort').hidden = true; $('bal').blur(); fill();
+}
+$('balform').onsubmit = (e) => {
+  e.preventDefault();
+  const p = pence($('bal').value);
+  if (p === null) { $('balnote').textContent = 'Type the balance as a number, like 412.60.'; $('bal').focus(); return; }
+  const amt = $('neg').checked ? -p : p;
+  const drop = fresh() ? S.bal.amt - logged() - amt : 0;
+  if (drop > 0) {
+    typed = amt;
+    $('sortq').textContent = `That’s ${gbp(drop)} less than before. Where did it go?`;
+    $('sort').hidden = false;
+  } else setBal(amt);
+};
+$('sort').onclick = (e) => {
+  const how = e.target.dataset.sort;
+  if (!how || typed === null) return;
+  const drop = S.bal.amt - logged() - typed;
+  if (how === 'fix') {
+    const amt = typed;
+    M.unsure(S, today()).filter((u) => u.item.dir === 'out').forEach((u) => { S.done[u.key] = true; });
+    setBal(amt);
+  } else {
+    change(log(how, drop), how === 'food' ? 'Taken from your food money' : 'Taken off today');
+    typed = null; $('sort').hidden = true; fill();
+  }
+};
+$('bal').oninput = () => { $('sort').hidden = true; typed = null; };
+
+/* ---------- spending ---------- */
+function fate() {
+  const p = pence($('spend').value), box = $('fate');
+  if (!p || !fresh()) { box.textContent = ''; return; }
+  const r = M.work(S, today()), t = r.tomorrow(r.spent + p);
+  const now = r.tomorrow(r.spent);
+  if (t.bad >= 0 && r.broke < 0) {
+    box.innerHTML = `<b>Don’t.</b> You’d be ${gbp(t.short)} short by ${esc(fmtDay(r.today + r.worst))}, and the money first runs out on ${esc(fmtDay(r.today + t.bad))}.`;
+  } else if (r.broke >= 0) box.innerHTML = '<b>Not from this money.</b> You’re already short.';
+  else if (p <= r.left) box.innerHTML = `<b>Fine.</b> ${esc(gbp(Math.floor(r.left - p)))} left for today after that.`;
+  else box.innerHTML = `<b>${esc(gbp(p - Math.max(0, r.left)))} too much.</b> You’d drop to ${esc(gbp(t.rate))} a day from tomorrow${now.rate > t.rate ? `, instead of ${esc(gbp(now.rate))}` : ''}.`;
+}
+$('spend').oninput = fate;
+function spend(kind) {
+  const p = pence($('spend').value);
+  if (!p) { $('fate').textContent = 'Type an amount first, like 4.50.'; $('spend').focus(); return; }
+  $('spend').value = '';
+  change(log(kind, p), kind === 'food' ? `${gbp(p)} taken from your food money` : `${gbp(p)} taken off today`);
+  fill();
+}
+$('spendform').onsubmit = (e) => { e.preventDefault(); spend('spend'); };
+$('foodgo').onclick = () => spend('food');
+$('logs').onclick = (e) => {
+  const id = e.target.dataset.id;
+  if (id) { change((s) => { s.log = s.log.filter((l) => l.id !== id); }, 'Removed'); fill(); }
+};
+$('unsure').onclick = (e) => {
+  const { key, v } = e.target.dataset;
+  if (key) change((s) => { s.done[key] = v === '1'; });
+};
+
+/* ---------- rent, bills, loans, pay ---------- */
+const CHIPS = { out: ['Rent', 'Energy', 'Phone', 'Broadband', 'Travel pass', 'Gym', 'Subscription'], in: ['Student loan', 'Wages', 'Bursary', 'Family'] };
+function dialog(d, item) {
+  dir = d; editing = item || null;
+  $('dtitle').textContent = item ? `Change ${item.name}` : d === 'out' ? 'Add rent or a bill' : 'Add a loan or payday';
+  $('chips').innerHTML = item ? '' : CHIPS[d].map((c) => `<button type="button">${c}</button>`).join('');
+  $('idatel').textContent = d === 'out' ? 'Next date it leaves' : 'Exact date it lands';
+  $('iname').value = item?.name || ''; $('iamt').value = item ? plain(item.amt) : '';
+  $('idate').value = item?.date || ''; $('irep').value = item?.rep || (d === 'out' ? 'month' : 'once');
+  $('iend').value = item?.end || ''; $('idel').hidden = !item; $('err').hidden = true;
+  $('iendl').hidden = $('irep').value === 'once';
+  if (!$('dlg').open) $('dlg').showModal();
+}
+$('chips').onclick = (e) => {
+  if (e.target.tagName !== 'BUTTON') return;
+  $('iname').value = e.target.textContent;
+  $('irep').value = { Wages: 'month', 'Travel pass': 'month' }[e.target.textContent] || (dir === 'out' ? 'month' : 'once');
+  $('iendl').hidden = $('irep').value === 'once';
+  $('iamt').focus();
+};
+$('irep').onchange = () => { $('iendl').hidden = $('irep').value === 'once'; };
+$('icancel').onclick = () => $('dlg').close();
+$('idel').onclick = () => { const i = editing; $('dlg').close(); change((s) => { s.items = s.items.filter((x) => x.id !== i.id); }, `${i.name} deleted`); };
+$('itemform').onsubmit = (e) => {
+  e.preventDefault();
+  const amt = pence($('iamt').value), rep = $('irep').value, date = $('idate').value, end = rep === 'once' ? '' : $('iend').value;
+  const wrong = !$('iname').value.trim() ? 'Give it a name.' : !amt ? 'Type how much, like 450.' : !date ? 'Pick the date.' : end && end < date ? 'The stop date is before the first date.' : '';
+  $('err').textContent = wrong; $('err').hidden = !wrong;
+  if (wrong) return;
+  const item = { id: editing?.id || uid(), dir, name: $('iname').value.trim(), amt, date, rep, end };
+  $('dlg').close();
+  change((s) => { const k = s.items.findIndex((x) => x.id === item.id); if (k < 0) s.items.push(item); else s.items[k] = item; }, `${item.name} saved`);
+};
+document.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => dialog(b.dataset.add); });
+for (const d of ['out', 'in']) $(d).onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) dialog(d, S.items.find((i) => i.id === b.dataset.id)); };
+for (const k of ['food', 'cushion']) $(k).onchange = () => {
+  const p = $(k).value.trim() ? pence($(k).value) : 0;
+  if (p === null) return fill();
+  change((s) => { s[k] = p; }, k === 'food' ? 'Food money saved' : 'Cushion saved');
+};
+$('term').onchange = () => change((s) => { s.term = $('term').value; });
+
+/* ---------- made-up figures ---------- */
+$('demoon').onclick = () => {
+  const T = today(), at = (n) => M.toIso(M.roll(T + n));
+  real = S;
+  S = Object.assign(blank(), { food: 3500, bal: { amt: 64218, date: M.toIso(T), at: Date.now() }, items: [
+    { id: 'd1', dir: 'out', name: 'Rent', amt: 48000, date: at(9), rep: 'month', end: '' },
+    { id: 'd2', dir: 'out', name: 'Phone', amt: 1400, date: at(5), rep: 'month', end: '' },
+    { id: 'd3', dir: 'in', name: 'Wages', amt: 11600, date: at(3), rep: 'fortnight', end: '' },
+    { id: 'd4', dir: 'in', name: 'Student loan', amt: 192000, date: at(26), rep: 'once', end: '' }] });
+  fill(); render(); scrollTo(0, 0);
+};
+$('demooff').onclick = () => { S = real || blank(); real = null; $('toast').hidden = true; fill(); render(); scrollTo(0, 0); };
+
+/* ---------- drawing ---------- */
+const weekNo = (n) => {
+  const T = today(), t = S.term ? M.monday(M.toDay(S.term)) : null;
+  const inTerm = t !== null && T - t < 210 && t - T < 140;
+  return inTerm ? Math.floor((n - t) / 7) + 1 : Math.floor((n - T) / 7) + 1;
+};
+const REP = { once: '', week: 'every week', fortnight: 'every 2 weeks', fourweek: 'every 4 weeks', month: 'every month' };
+// Put saved values back in the boxes (never while someone is typing in one).
+function fill() {
+  const set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+  set('food', S.food ? plain(S.food) : ''); set('cushion', S.cushion ? plain(S.cushion) : ''); set('term', S.term || '');
+  const now = fresh() ? S.bal.amt - logged() : null;
+  set('bal', now === null ? '' : plain(now)); $('neg').checked = now !== null && now < 0;
+}
+const names = (list) => [...new Set(list.map((i) => i.name))].join(' and ');
+
+function render() {
+  const T = today(), ok = fresh();
+  document.body.classList.toggle('ask', !ok);
+  $('demo').hidden = !real; $('demoon').hidden = !!real || !!S.bal || S.items.length > 0;
+  $('num').hidden = !ok; $('spendform').hidden = !ok; $('chart').hidden = !ok; $('balgo').textContent = ok ? 'Update' : 'Show my number';
+  for (const d of ['out', 'in']) {
+    const list = S.items.filter((i) => i.dir === d).map((i) => {
+      const next = M.dates(i, T, T + 400)[0];
+      return { i, next: next ?? Infinity };
+    }).sort((a, b) => a.next - b.next);
+    $(d).innerHTML = list.map(({ i, next }) => {
+      const gone = next === Infinity, late = d === 'in' && !gone && M.roll(next) !== next;
+      const when = gone ? 'Finished' : fmtDay(next) + (late ? `, counted from ${fmtDay(M.roll(next))}` : '');
+      return `<li><button type="button" data-id="${esc(i.id)}" class="${gone ? 'old' : ''}"><b>${esc(i.name)}</b><span class="amt">${gbp(i.amt)}</span><small>${esc([when, REP[i.rep]].filter(Boolean).join(', '))}${i.end ? ` until ${esc(fmtDay(M.toDay(i.end)))}` : ''}</small></button></li>`;
+    }).join('') || `<li class="none">${d === 'out' ? 'Nothing yet. Start with rent.' : 'Nothing yet. Add your next loan or payday.'}</li>`;
+  }
+  const maybe = ok ? M.unsure(S, T) : [];
+  $('unsure').hidden = !maybe.length;
+  $('unsure').innerHTML = maybe.map((u) => `<div><span>${esc(u.item.name)} (${gbp(u.item.amt)}) was due ${u.day === T ? 'today' : esc(fmtDay(u.day))}. ${u.item.dir === 'out' ? 'Had it left' : 'Had it landed'} when you checked that balance?</span><span class="row"><button type="button" data-key="${esc(u.key)}" data-v="1" aria-pressed="${u.counted}">Yes</button><button type="button" data-key="${esc(u.key)}" data-v="0" aria-pressed="${!u.counted}">Not yet</button></span></div>`).join('');
+
+  if (!ok) {
+    $('gaps').hidden = true;
+    $('title').textContent = S.bal ? 'What’s in your bank now?' : 'What’s in your bank right now?';
+    $('why').textContent = S.bal ? `Your last number was from ${fmtDay(M.toDay(S.bal.date))}, so it’s out of date. Check your bank and type today’s balance.`
+      : 'Type the exact balance. You’ll get one number back: what you can spend today and still have food money in week 10.';
+    $('balnote').textContent = S.bal ? `Last time you typed ${gbp(S.bal.amt)}.` : '';
+    return;
+  }
+
+  const r = M.work(S, T), over = r.left < 0, day = (t) => fmtDay(T + t);
+  $('title').textContent = r.spent ? 'Left to spend today' : 'Safe to spend today';
+  const text = blunt(Math.max(0, r.left));
+  $('num').textContent = text; $('num').classList.toggle('long', text.length > 4);
+  $('balnote').textContent = `Typed today at ${new Date(S.bal.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`;
+
+  const kept = S.cushion ? `, keeping your ${gbp(S.cushion)} cushion` : '';
+  const until = r.lands[r.pinch], toPay = r.bills.slice(0, r.pinch + 1).flat().sort((a, b) => b.amt - a.amt);
+  let why;
+  if (r.broke >= 0) {
+    const hit = r.bills[r.broke];
+    why = `You run out on ${day(r.broke)}${hit.length ? `, when ${names(hit)} leaves` : ''}. You need ${gbp(r.short)} more by ${day(r.worst)}${kept}.`;
+    const same = r.lands[r.broke];
+    if (hit.length && same.length) why += ` You’re paid that day too (${names(same)}), but banks usually take bills first.`;
+  } else {
+    if (over) why = `You’re ${gbp(-r.left)} over. From tomorrow it’s ${gbp(r.tomorrow(r.spent).rate)} a day. `;
+    else why = '';
+    why += until.length ? `Your money has to last until ${day(r.pinch)} (${names(until)})` : `Your money has to last to ${day(r.pinch)}`;
+    why += toPay.length ? `, with ${toPay[0].name} (${gbp(toPay[0].amt)}) to pay before then${kept}.` : `${kept}.`;
+  }
+  $('why').textContent = why;
+  const has = (d) => S.items.some((i) => i.dir === d), miss = [];
+  if (!has('out')) miss.push('your rent and bills'); if (!S.food) miss.push('what you need for food');
+  $('gaps').hidden = !miss.length && has('in');
+  $('gaps').textContent = miss.length ? `Too high until you add ${miss.join(', plus ')}, below.` : 'No loan or payday added yet, so this spreads what you’ve got over the whole ten weeks.';
+
+  const logs = S.log.filter((l) => M.toDay(l.date) === T);
+  $('logs').innerHTML = logs.map((l) => `<li><span>${gbp(l.amt)} ${l.kind === 'food' ? 'food shop' : 'spent'} today</span><button type="button" class="link" data-id="${esc(l.id)}" aria-label="Remove ${gbp(l.amt)}">Remove</button></li>`).join('');
+
+  if (r.broke >= 0) {
+    $('runway').textContent = `${S.food ? 'Food money runs' : 'You run'} out ${weekNo(T + r.broke) > 0 ? 'in week ' + weekNo(T + r.broke) : 'before term starts'}`;
+    $('runnote').textContent = 'What’s in the bank each day, even if you spend nothing except bills and food.';
+  } else {
+    $('runway').textContent = S.food ? `Food is covered to week ${weekNo(r.end)}` : `Checked to week ${weekNo(r.end)}`;
+    $('runnote').textContent = `What’s in the bank each day if you spend ${gbp(r.safe)} a day, to ${fmtDay(r.end)}.`;
+  }
+  fate(); draw(r);
+}
+
+function draw(r) {
+  const svg = $('svg'), W = svg.clientWidth, H = svg.clientHeight;
+  if (!W || !H) return;
+  const cush = S.cushion || 0, foot = 34, top = 40, line = [];
+  // Three points a day: bills leave first thing, then food and spending, then anything lands.
+  for (let t = 0; t < r.N; t++) {
+    const s = r.safe * (t + 1), due = r.bills[t].reduce((a, i) => a + i.amt, 0);
+    line.push([t - 1, (t ? line[t * 3 - 1][1] : r.now) - due], [t, r.free[t] - s + cush], [t, r.after[t] - s + cush]);
+  }
+  const start = Math.max(r.now, 0);
+  const max = Math.max(start, ...line.map((p) => p[1]), 100), min = Math.min(0, ...line.map((p) => p[1]));
+  const X = (t) => ((t + 1) / r.N) * W, Y = (v) => top + ((max - v) / (max - min)) * (H - top - foot);
+  const zero = Y(0), pts = [[0, Y(r.now)], ...line.map(([t, v]) => [X(t), Y(v)])];
+  const path = `M0 ${zero}L` + pts.map((p) => p.map((n) => n.toFixed(1)).join(' ')).join('L') + `L${W} ${zero}Z`;
+  let out = `<clipPath id="up"><rect width="${W}" height="${zero}"/></clipPath><clipPath id="dn"><rect y="${zero}" width="${W}" height="${Math.max(0, H - foot - zero)}"/></clipPath>`;
+  out += `<path d="${path}" fill="var(--deep)" clip-path="url(#up)"/><path d="${path}" fill="var(--pink)" clip-path="url(#dn)"/><rect y="${H - foot}" width="${W}" height="${foot}" fill="var(--deep)"/>`;
+  if (min < 0) out += `<path d="M0 ${zero}H${W}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  // Weeks
+  const weeks = [];
+  for (let t = 0; t < r.N; t++) { const w = weekNo(r.today + t); if (w > 0 && (t === 0 || weekNo(r.today + t - 1) !== w)) weeks.push([w, t]); }
+  const every = Math.ceil(weeks.length / Math.max(1, Math.floor(W / 62)));
+  weeks.forEach(([w, t], k) => { const x = (t / r.N) * W; const edge = x > W - 56; if (w === 10 || (k % every === 0 && Math.abs(w - 10) >= every && !edge)) out += `<text class="wk" x="${edge ? W - 8 : x + 8}" text-anchor="${edge ? 'end' : 'start'}" y="${H - 12}">Wk ${w}</text>`; });
+  // The tight spot, then money landing, skipping any label that would sit on another
+  const boxes = [], put = (x, y, label, cls) => {
+    const w = label.length * 7.6, left = x + 10 + w > W - 8, x0 = left ? x - 10 - w : x + 10;
+    if (x0 < 4 || y > sky(x0, x0 + w) || boxes.some((b) => x0 < b[2] && x0 + w > b[0] && y - 16 < b[3] && y > b[1])) return false;
+    boxes.push([x0, y - 16, x0 + w, y]);
+    out += `<text class="${cls}" x="${left ? x - 10 : x + 10}" y="${y}" text-anchor="${left ? 'end' : 'start'}">${esc(label)}</text>`;
+    return true;
+  };
+  const p = r.broke >= 0 ? r.worst : r.pinch, px = Math.min(X(p), W - 9), py = Y(line[p * 3 + 1][1]);
+  const lifts = [];
+  for (let t = 0; t < r.N; t++) if (r.lands[t].length) lifts.push([t, r.lands[t].reduce((a, i) => a + i.amt, 0)]);
+  // The tight-spot label goes on whichever side of the dot has clear sky, joined to it by a line.
+  const two = [r.broke >= 0 ? 'Lowest' : 'Tightest', fmtDay(r.today + p)], tw = 82;
+  const sky = (a, b) => Math.min(zero, ...pts.filter((q, k) => (q[0] >= a && q[0] <= b) || (pts[k + 1]?.[0] >= a && q[0] < a) || (pts[k - 1]?.[0] <= b && q[0] > b)).map((q) => q[1]));
+  const spots = [[px + 4, px + 4 + tw, 'start'], [px - 4 - tw, px - 4, 'end']].filter((b) => b[0] >= 4 && b[1] <= W - 4).map((b) => [...b, Math.max(38, Math.min(sky(b[0], b[1]) - 12, py - 22))]);
+  const spot = spots.sort((a, b) => b[3] - a[3])[0];
+  if (spot) {
+    const [a, b, anchor, y] = spot, tx = anchor === 'start' ? a : b;
+    boxes.push([a, y - 36, b, y + 4]);
+    out += `<path d="M${px} ${py}V${y - 30}" stroke="var(--pink)" stroke-width="2"/><text class="p" x="${tx + (anchor === 'start' ? 4 : -4)}" y="${y - 18}" text-anchor="${anchor}">${two[0]}</text><text class="p" x="${tx + (anchor === 'start' ? 4 : -4)}" y="${y}" text-anchor="${anchor}">${esc(two[1])}</text>`;
+  }
+  lifts.sort((a, b) => b[1] - a[1]).slice(0, 5).forEach(([t]) => put(X(t), Math.max(18, Y(line[t * 3 + 2][1]) - 10), names(r.lands[t]), ''));
+  out += `<circle cx="${px}" cy="${py}" r="8" fill="var(--pink)" stroke="var(--bg)" stroke-width="3"/>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = out;
+}
+const ro = new ResizeObserver(() => { if (fresh()) draw(M.work(S, today())); });
+ro.observe($('svg'));
+
+/* ---------- start ---------- */
+const held = local.get();
+if (held?.state?.v === 1) { S = Object.assign(blank(), held.state); me = held.who || null; }
+fill(); render(); connect();
+// A new day needs a new balance.
+const tick = () => { if (today() !== seen) { seen = today(); fill(); render(); } };
+setInterval(tick, 30000); document.addEventListener('visibilitychange', tick);
+// If the page updates while open, put back anything half-typed.
+const DRAFT = ['bal', 'spend', 'iname', 'iamt', 'idate', 'irep', 'iend'];
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ demo: !!real && S, dlg: $('dlg').open ? { dir, id: editing?.id } : null, f: DRAFT.map((i) => [i, $(i).value]) }));
+const start = (d) => {
+  if (!d?.f) return;
+  if (d.demo) { real = S; S = Object.assign(blank(), d.demo); fill(); render(); }
+  if (d.dlg) dialog(d.dlg.dir, S.items.find((i) => i.id === d.dlg.id));
+  d.f.forEach(([i, v]) => { if (DRAFT.includes(i)) $(i).value = v; });
+  $('iendl').hidden = $('irep').value === 'once'; fate();
+};
+if (hot?.ready) hot.ready(start); else start(hot?.data);
+}
+</script>
+</body>
+</html>

@@ -34,7 +34,7 @@ export default function Privacy() {
       <Bullets
         items={[
           'Lecture recordings (the audio itself), unless you choose to have one transcribed by UniCircle AI (see below).',
-          'Everything in Money: the bank balance you type in, your loan, wages, bills, spending and savings. UniCircle isn’t connected to your bank.',
+          'Everything in Money: the bank balance you type in, your loan, wages, bills, spending and savings. UniCircle isn’t connected to your bank. If you switch on Money reminders in the web version, we’re told which day to remind you, never an amount or a name (see Notifications).',
           'Your profile photo.',
           'Your location. It’s used on your phone to show you on the campus map and to work out walking directions. It’s never sent to UniCircle.',
         ]}
@@ -54,9 +54,9 @@ export default function Privacy() {
           <><B>Groups you’re in</B> and the messages written there: the latest 1,000 in each group.</>,
           <><B>Your flatmate listing,</B> if you add one, while it’s switched on.</>,
           <><B>A fingerprint of your university email.</B> We use your email once to send your 6-digit code and don’t store the address. We keep only a one-way fingerprint of it, so one email can confirm only one account and the address can’t be worked out from it.</>,
-          <><B>Your study backup,</B> once you’ve confirmed your university email: modules, timetable, deadlines, reminders, exams and revision plans, lecture transcripts and summaries, flashcards, quizzes, focus sessions and mock exam results. Recordings, Money and photos aren’t backed up.</>,
+          <><B>Your study backup,</B> once you’ve confirmed your university email: modules, timetable, deadlines, reminders, exams and revision plans, holidays, how much you like to study, lecture transcripts and summaries, flashcards, quizzes, focus sessions and mock exam results. Recordings, Money and photos aren’t backed up.</>,
           <><B>Your plan:</B> how many times you’ve used each AI tool this month (just the numbers, not what you asked), and, if you buy Plus, its status, price and renewal date and Stripe’s customer number for you. We never see or store your card details.</>,
-          <><B>Notifications, if you turn them on:</B> what you want to be told about, an address for each device from its push service (what lets a notification reach it), and in the web version the titles and times of your next deadline and class reminders and when your focus timer ends, until each is sent.</>,
+          <><B>Notifications, if you turn them on:</B> what you want to be told about, an address for each device from its push service (what lets a notification reach it), and in the web version the words and times of your next reminders (deadlines, classes, studying, and Money if you switch it on) and when your focus timer ends, until each is sent.</>,
           <><B>Which phones are signed in,</B> as a random sign-in key for each (stored scrambled), and when you last opened UniCircle.</>,
           <><B>Reports</B> you make or that are made about you, with the messages they’re about, so we can check them.</>,
           <><B>Crash reports:</B> if the app goes wrong, the error and the screen it happened on (never what you typed).</>,
@@ -96,6 +96,11 @@ export default function Privacy() {
         switched on. Each one goes through your device’s push service: Apple, Google, Mozilla or Microsoft for the web version (encrypted so only your device can read it), and Expo with Apple or
         Google for the apps. To keep messages off your lock screen, turn off <B>Show message text</B>. Turning notifications off, or deleting your account, removes your device’s address from our
         server.
+      </P>
+      <P>
+        <B>Study reminders</B> are worked out on your phone from your deadlines, your free time and when you’ve studied before. We don’t build a profile of you to do it. <B>Money reminders</B> are off
+        until you switch them on. In the web version our server has to send them, so it’s told the day and a general sentence such as “A bill leaves tomorrow”: never an amount, a name or your balance.
+        In the apps they’re set on your phone and we’re told nothing.
       </P>
 
       <H>Your university timetable link</H>
@@ -149,7 +154,7 @@ export default function Privacy() {
           <><B>Crash reports:</B> 90 days.</>,
           <><B>Reports:</B> 1 year, or until either account is deleted. Report and Contact us emails to our team are deleted within a year of being dealt with.</>,
           <><B>AI usage counts:</B> this month and the 12 before it.</>,
-          <><B>Notification addresses:</B> until you turn notifications off, delete your account, or the device stops accepting them. Deadline, class and focus timer reminders are deleted as each is sent.</>,
+          <><B>Notification addresses:</B> until you turn notifications off, delete your account, or the device stops accepting them. Reminders are deleted as each is sent.</>,
           <><B>Suspended accounts:</B> the email fingerprint is kept for 2 years after a suspension for breaking the <L to="/terms">Community rules</L>, so the same email can’t simply sign up again.</>,
         ]}
       />

@@ -7,6 +7,7 @@
  */
 import type { AppState } from '@/data/types';
 import { sampleIds, sessionsOn } from '@/store';
+import { moneyNudges, spaced, studyNudges } from '@/lib/smart';
 
 export interface DueReminder {
   id: string;
@@ -77,6 +78,16 @@ export function upcomingReminders(s: AppState, now = Date.now()): DueReminder[] 
   }
 
   return out.sort((x, y) => x.at - y.at).slice(0, REMINDERS_MAX);
+}
+
+/** Study (and money) reminders for the next three weeks, clear of the others. `named` ones may say which bill it is. */
+export function smartReminders(s: AppState, others: DueReminder[], want: { study: boolean; money: boolean }, named: boolean, now = Date.now()): DueReminder[] {
+  samples ??= sampleIds();
+  const own = <T extends { id: string }>(l: T[]) => l.filter((x) => !samples!.has(x.id));
+  const at = new Date(now);
+  const real = { ...s, assignments: own(s.assignments), exams: own(s.exams), decks: own(s.decks), sessions: own(s.sessions) };
+  const money = { ...s.money, flows: own(s.money.flows ?? []), checks: own(s.money.checks ?? []), spends: own(s.money.spends) };
+  return spaced([...(want.study ? studyNudges(real, at) : []), ...(want.money ? moneyNudges(money, at, named) : [])], others);
 }
 
 /** When the running focus round or break ends (nothing while paused or between rounds). */

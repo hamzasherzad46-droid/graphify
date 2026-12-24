@@ -11,8 +11,8 @@
  *   GET  /api/push               -> { key, prefs, devices }
  *   POST /api/push/subscribe     { kind: 'web', endpoint, keys: { p256dh, auth } } | { kind: 'expo', token }
  *   POST /api/push/unsubscribe   { endpoint } | { token }
- *   PUT  /api/push/prefs         { messages?, groups?, friends?, deadlines?, classes?, focus?, preview? }
- *   PUT  /api/push/reminders     { items: [{ id, at, title, body?, url? }] }   (the web app's deadline, class and focus timer reminders)
+ *   PUT  /api/push/prefs         { messages?, groups?, friends?, deadlines?, classes?, focus?, study?, money?, preview? }
+ *   PUT  /api/push/reminders     { items: [{ id, at, title, body?, url? }] }   (the web app's deadline, class, focus timer, study and money reminders)
  *   POST /api/push/test          -> { sent, failed }
  *
  * Sending happens in the Hub's alarm, at most BATCH requests at a time, so a busy group never
@@ -29,7 +29,9 @@ export const PUSH_SCHEMA = `
   CREATE TABLE IF NOT EXISTS push_out (n INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL);
 `;
 
-export const PUSH_PREFS = ['messages', 'groups', 'friends', 'deadlines', 'classes', 'focus', 'preview'];
+export const PUSH_PREFS = ['messages', 'groups', 'friends', 'deadlines', 'classes', 'focus', 'study', 'money', 'preview'];
+/** Off until someone switches it on; everything else starts on. */
+const PUSH_ASKED = new Set(['money']);
 const DEVICES_MAX = 10;
 const REMINDERS_MAX = 100;
 const BATCH = 40;
@@ -122,7 +124,7 @@ export const pushMethods = {
 
   pushPrefs(u) {
     const p = u.notify || {};
-    return Object.fromEntries(PUSH_PREFS.map((k) => [k, p[k] !== false]));
+    return Object.fromEntries(PUSH_PREFS.map((k) => [k, PUSH_ASKED.has(k) ? p[k] === true : p[k] !== false]));
   },
 
   pushDevices(uid) {
@@ -205,7 +207,7 @@ export const pushMethods = {
     return this.pushView(u);
   },
 
-  /** The web app's next deadline, class and focus timer reminders (the phone apps set their own on the phone). */
+  /** The web app's next reminders: deadlines, classes, focus timer, study and money (the phone apps set their own on the phone). */
   setPushReminders(u, body) {
     if (!this.allow(`prem:${u.id}`, 120, 3_600_000)) throw new HttpError(429, 'Too many changes. Try again later.');
     const items = Array.isArray(body?.items) ? body.items : null;
@@ -220,6 +222,8 @@ export const pushMethods = {
       const url = typeof x?.url === 'string' && APP_PATH.test(x.url) ? x.url : '/';
       // Ones already past, or more than two months away, are left out.
       if (!id || !title || !(at > t) || at > t + 62 * DAY) continue;
+      // Money stays on the phone: a money reminder can say when, never how much.
+      if (id.startsWith('m:') && /[£$€\d]/.test(title + text)) continue;
       rows.push([id, at, title, text, url]);
     }
     this.sql.exec('DELETE FROM push_due WHERE uid = ?', u.id);
@@ -302,6 +306,11 @@ export const pushMethods = {
         if (late < 10 * 60_000) this.notify(r.uid, 'focus', { ...note, tag: 'focus' }, { web: true, urgent: true, ttl: 15 * 60 });
       } else if (r.id.startsWith('c:')) {
         if (late < 10 * 60_000) this.notify(r.uid, 'classes', { ...note, tag: 'class' }, { always: true, web: true, urgent: true, ttl: 20 * 60 });
+      } else if (r.id.startsWith('s:') || r.id.startsWith('m:')) {
+        // Smart study and money reminders: about this moment, so only on time, and not while
+        // they're looking at the app.
+        const pref = r.id.startsWith('s:') ? 'study' : 'money';
+        if (late < 45 * 60_000) this.notify(r.uid, pref, { ...note, tag: pref }, { web: true, ttl: 90 * 60 });
       } else if (late < 6 * 3_600_000) this.notify(r.uid, 'deadlines', { ...note, tag: `r-${r.id}` }, { always: true, web: true, ttl: 6 * 3600 });
     }
     let budget = BATCH;

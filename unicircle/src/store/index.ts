@@ -4,12 +4,13 @@
  */
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppState, Assignment, ClassSession, Deck, Exam, FocusSession, FocusTimer, HomeNation, Lecture, MockExam, Module, Money, MoneyFlow, MyFlatmateProfile, Person, Profile, ProfilePhoto, Quiz, Reminder, ReportReason, SaveEntry, SavedCampus, Spend } from '@/data/types';
+import type { AppState, Assignment, ClassSession, Deck, Exam, FocusSession, FocusTimer, HomeNation, Lecture, MockExam, Module, Money, MoneyFlow, MyFlatmateProfile, Person, Profile, ProfilePhoto, Quiz, Reminder, ReportReason, SaveEntry, SavedCampus, Spend, StudyPrefs, TermBreak } from '@/data/types';
 import { buildSeed } from '@/data/seed';
 import { uid } from '@/lib/id';
 import { addDays, isSameDay, startOfDay } from '@/lib/date';
 import { moduleColors } from '@/lib/theme';
 import { calendarKey } from '@/lib/ics';
+import { classesOn } from '@/lib/classes';
 import { nextRepeat } from '@/lib/repeat';
 import { dayNo, dayNoOf, freezePast, makeCheck, markLanded } from '@/lib/safe-spend';
 
@@ -350,6 +351,34 @@ export const actions = {
     touchStudy();
   },
 
+  /** "How much is left?", as the student sees it: replaces our estimate. Leave out `min` to go back to it. */
+  setWorkLeft(kind: 'coursework' | 'exam', id: string, min?: number) {
+    const own = (list: { done: boolean }[]) => (min === undefined ? undefined : { min, at: new Date().toISOString(), done: list.length ? list.filter((x) => x.done).length / list.length : 0 });
+    if (kind === 'exam') actions.updateExam(id, (e) => ({ ...e, workLeft: own(e.plan) }));
+    else actions.updateAssignment(id, (a) => ({ ...a, workLeft: own(a.milestones) }));
+  },
+  setStudyPrefs(p: StudyPrefs) {
+    setState((s) => ({ ...s, studyPrefs: { ...s.studyPrefs, ...p } }));
+  },
+  /** Weekly classes stop from one day to another (both included). Breaks that are long over are dropped. */
+  addBreak(from: string, to: string): TermBreak {
+    const b: TermBreak = { id: uid('brk'), from, to };
+    const old = dayKey(addDays(new Date(), -120));
+    setState((s) => ({ ...s, breaks: [...(s.breaks || []).filter((x) => x.to >= old && (x.to < from || x.from > to)), b].sort((x, y) => x.from.localeCompare(y.from)) }));
+    return b;
+  },
+  removeBreak(id: string) {
+    setState((s) => ({ ...s, breaks: (s.breaks || []).filter((b) => b.id !== id) }));
+  },
+  restoreBreaks(breaks: TermBreak[] | undefined) {
+    setState((s) => ({ ...s, breaks }));
+  },
+  /** Not now: a suggestion on Today stays away for some days. */
+  hush(key: string, days: number) {
+    const today = dayKey(new Date());
+    setState((s) => ({ ...s, hush: { ...Object.fromEntries(Object.entries(s.hush || {}).filter(([, until]) => until > today)), [key]: dayKey(addDays(new Date(), days)) } }));
+  },
+
   // Reminders
   addReminder(text: string, due?: string, timed?: boolean, repeat?: Reminder['repeat']): string {
     const id = uid('rem');
@@ -594,10 +623,8 @@ export const mutualLabel = (people: Person[]) => {
   return `Friends with ${n[0]}, ${n[1]} and ${rest} other${rest > 1 ? 's' : ''}`;
 };
 
-export function sessionsOn(s: AppState, date: Date): ClassSession[] {
-  const wd = (date.getDay() + 6) % 7;
-  return s.sessions.filter((x) => (x.day !== undefined ? x.day === wd : x.date ? isSameDay(new Date(x.date), date) : false)).sort((a, b) => a.start.localeCompare(b.start));
-}
+/** Classes on a day, in time order. Weekly ones stop during a break. */
+export const sessionsOn = classesOn;
 
 export const assignmentProgress = (a: Assignment) => (a.milestones.length ? a.milestones.filter((m) => m.done).length / a.milestones.length : 0);
 

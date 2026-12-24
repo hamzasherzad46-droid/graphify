@@ -1,6 +1,6 @@
 # UniCircle: technical audit against the master brief
 
-18 December 2026, updated 23 December after the new Money tab. Covers the app (`src/`), the chat server (`chat-worker/`, Cloudflare Workers and a
+18 December 2026, updated 24 December after the study number and smart reminders. Covers the app (`src/`), the chat server (`chat-worker/`, Cloudflare Workers and a
 SQLite Durable Object), the AI server (`server/`, written but not deployed) and the old Node chat
 server (`chat-server/`, no longer used).
 
@@ -30,6 +30,7 @@ sync (stage 4), and real AI with Plus subscriptions (stages 2 and 3).
 | 7 | Focus timer (Pomodoro) and timed mock exams with marking and results |
 | 8 | Timetable link kept in sync by itself, "next class" notifications, a month calendar and repeating reminders, a Progress screen, sharing lecture notes, Money month by month, a UK GDPR record of processing (`docs/RECORD_OF_PROCESSING.md`) |
 | 9 | Money rebuilt around one number, "safe to spend today": real balance, dated rent and bills, food kept back, the exact day money lands. The weekly budget and spending categories are gone |
+| 10 | "Study today", a second number worked out from deadlines, classes and days off. Both numbers on Today, one box that adds anything, one suggestion at a time, study and money reminders, holidays that pause weekly classes, one-tap usual buys, bills spotted from spending |
 
 **Still to do**
 
@@ -38,7 +39,6 @@ sync (stage 4), and real AI with Plus subscriptions (stages 2 and 3).
 - Try on a real iPhone: notifications, recording and transcription.
 - Move the in-app (Playwright) checks into the repo.
 - Events, photo and file sharing in chats, location sharing.
-- Term dates, so weekly classes stop reminding during the holidays.
 - Owner actions: the Stripe test key in Cloudflare, the Workers AI paid plan before real students
   use AI, the ICO fee, a name for "Who we are" in the privacy policy and the record of processing,
   and saved copies of each processor's data processing agreement (listed in the record).
@@ -52,6 +52,8 @@ sync (stage 4), and real AI with Plus subscriptions (stages 2 and 3).
 - Accounts inactive for 2 years are deleted automatically (as the privacy policy says).
 - One Durable Object holds all social data: fine for a beta, shard by university later.
 - The Stripe account is shared with another project; its webhook also receives UniCircle events.
+- The study number starts from a guess at how long each piece of work takes. It says it's a guess, and
+  students can correct it, but it hasn't been checked against real students' hours yet.
 - Class and repeating-reminder notifications are planned 8 days ahead and refreshed each time the
   app opens, so someone who doesn't open the app for over a week stops getting them.
 - A linked university timetable is fetched by the server for the web app only (phones fetch it

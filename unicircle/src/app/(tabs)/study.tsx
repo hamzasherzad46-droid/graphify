@@ -95,6 +95,7 @@ export default function Study() {
           {carryOn || s.lectures.length ? <Chip icon="mic-outline" label="Record lecture" onPress={() => router.push('/record')} /> : null}
           <Chip icon="sparkles-outline" label={AI_WORDS.ask} onPress={() => router.push('/ask')} />
           {s.timer && s.timer.phase !== 'ready' ? <RunningChip /> : <Chip icon="timer-outline" label="Focus timer" onPress={() => router.push('/focus' as never)} />}
+          <Chip icon="calendar-outline" label="Study plan" onPress={() => router.push('/study-plan' as never)} />
           <Chip icon="stats-chart-outline" label="Progress" onPress={() => router.push('/progress' as never)} />
         </Row>
       </View>

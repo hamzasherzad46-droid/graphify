@@ -1,4 +1,4 @@
 .wrangler/
 node_modules/
 .dev.vars
-.wrangler-test.toml
+.wrangler-test*.toml

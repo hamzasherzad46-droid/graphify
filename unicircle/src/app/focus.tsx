@@ -32,6 +32,8 @@ export default function Focus() {
   const left = t && running ? leftMs(t, now) : len.focus * 60_000;
   const progress = t && running ? 1 - left / phaseLength(t) : 0;
   const mod = s.modules.find((m) => m.id === (t ? t.moduleId : moduleId === ANY ? undefined : moduleId));
+  // Started from the study plan: the coursework or exam it's for.
+  const task = t?.taskId ? (s.assignments.find((a) => a.id === t.taskId) ?? s.exams.find((e) => e.id === t.taskId))?.title : undefined;
   const ringColor = !t || t.phase === 'focus' ? colors.blue : t.phase === 'ready' ? colors.lavender : colors.success;
   const phaseWords = !t
     ? 'Ready to focus'
@@ -46,7 +48,9 @@ export default function Focus() {
   const done = !t ? 0 : t.phase === 'focus' ? t.round - 1 : t.phase === 'ready' ? (t.round - 1) % ROUNDS : t.round;
 
   const start = () => {
-    startFocus({ focusMin: len.focus, breakMin: len.short, longBreakMin: len.long, moduleId: moduleId === ANY ? undefined : moduleId });
+    // The next round carries on with the same piece of work.
+    const same = t?.taskId && (moduleId === ANY || moduleId === t.moduleId) ? t : undefined;
+    startFocus({ focusMin: len.focus, breakMin: len.short, longBreakMin: len.long, moduleId: same?.moduleId ?? (moduleId === ANY ? undefined : moduleId), taskId: same?.taskId });
     scroll.current?.scrollTo({ y: 0, animated: true });
   };
   const end = () => {
@@ -61,7 +65,7 @@ export default function Focus() {
 
   const totals = focusTotals(s, new Date(now));
   const recent = [...(s.focus || [])].sort((a, b) => b.endedAt.localeCompare(a.endedAt)).slice(0, 6);
-  const moduleName = (id?: string) => s.modules.find((m) => m.id === id)?.name;
+  const forWhat = (f: { moduleId?: string; taskId?: string }) => (f.taskId ? (s.assignments.find((a) => a.id === f.taskId) ?? s.exams.find((e) => e.id === f.taskId))?.title : undefined) ?? s.modules.find((m) => m.id === f.moduleId)?.name;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -78,7 +82,7 @@ export default function Focus() {
                 {t?.phase === 'ready' ? clock(t.focusMin * 60_000) : clock(left)}
               </Text>
               <Text style={[type.caption, { color: 'rgba(255,255,255,0.75)', textAlign: 'center' }]} numberOfLines={1}>
-                {paused ? 'Paused' : mod?.name ?? (t?.phase === 'short' || t?.phase === 'long' ? 'Stretch, drink some water' : ' ')}
+                {paused ? 'Paused' : (t?.phase === 'focus' || t?.phase === 'ready' ? task : undefined) ?? mod?.name ?? (t?.phase === 'short' || t?.phase === 'long' ? 'Stretch, drink some water' : ' ')}
               </Text>
             </View>
           </View>
@@ -155,7 +159,7 @@ export default function Focus() {
               return (
                 <ListItem
                   key={f.id}
-                  title={moduleName(f.moduleId) ?? 'Focus'}
+                  title={forWhat(f) ?? 'Focus'}
                   subtitle={`${f.minutes} min · ${isSameDay(at, new Date(now)) ? fmtTime(at) : relativeDay(f.endedAt)}${f.completed ? '' : ' · ended early'}`}
                   left={<IconTile icon={f.completed ? 'checkmark-circle-outline' : 'timer-outline'} />}
                 />

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, Group, IconTile, ListItem, Row, SheetHeader } from '@/components/ui';
 import { BigAmount, Note, toPounds } from '@/components/money';
@@ -18,7 +18,8 @@ export default function BalanceSheet() {
   const insets = useSafeAreaInsets();
   const now = new Date();
   const last = lastCheck(m);
-  const [text, setText] = useState('');
+  const { amount: given } = useLocalSearchParams<{ amount?: string }>();
+  const [text, setText] = useState(given ?? '');
   const [minus, setMinus] = useState((last?.amount ?? 0) < 0);
   // Only what the student changed by hand. Everything else follows our best guess as they type.
   const [said, setSaid] = useState<Record<string, boolean>>({});
@@ -60,7 +61,7 @@ export default function BalanceSheet() {
         <View style={{ paddingHorizontal: space.xl }}>
           <Text style={[type.caption, { textAlign: 'center' }]}>What does your bank app say is available right now?</Text>
           <View style={{ marginTop: space.lg }}>
-            <BigAmount value={text} onChange={setText} label="Balance in pounds" autoFocus minus={minus} />
+            <BigAmount value={text} onChange={setText} label="Balance in pounds" autoFocus={!given} minus={minus} />
           </View>
           <Row style={{ justifyContent: 'center', marginTop: space.md }}>
             <Chip label="I’m overdrawn" active={minus} onPress={() => setMinus((v) => !v)} />

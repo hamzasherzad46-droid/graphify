@@ -39,9 +39,9 @@ rather than a set of separate tools.
 
 | Tab | What it's for | Core features |
 |---|---|---|
-| **Today** | What matters right now | Next class with room and countdown, one-tap **Record**, cards due, deadlines this week, study streak, exam readiness, unread messages, your next campus event |
-| **Plan** | Time | **Timetable** week grid with clash warnings, a university timetable link (iCal) kept in sync by itself. **Calendar**: a month view with classes, deadlines, exams and reminders on each day. **Coursework** with steps and progress. Reminders that can repeat every day or every week |
-| **Study** | Learning | **Lectures**: record, transcript, summary, key points, key terms, starred lines, and sharing the notes. **Flashcards** with spaced repetition, **quizzes**, **exam prep**, **UniCircle AI** (Ask), a **focus timer** (Pomodoro), **timed mock exams** with marking, and a **Progress** screen (streak, focus time, scores, cards known) |
+| **Today** | What matters right now | Two numbers: **safe to spend** and **study today**. One box that adds anything you type (“£6 lunch”, “essay due fri 5pm 2000 words”, “can I afford £40”). One suggestion when there's something worth asking. Next class with room and countdown, one-tap **Record**, cards due, deadlines this week, study streak, exam readiness, unread messages, your next campus event |
+| **Plan** | Time | **Timetable** week grid with clash warnings, a university timetable link (iCal) kept in sync by itself. **Calendar**: a month view with classes, deadlines, exams and reminders on each day. **Coursework** with steps and progress. Reminders that can repeat every day or every week. **Holidays** pause weekly classes and their reminders |
+| **Study** | Learning | A **study plan**: how long to study today so nothing gets crammed. **Lectures**: record, transcript, summary, key points, key terms, starred lines, and sharing the notes. **Flashcards** with spaced repetition, **quizzes**, **exam prep**, **UniCircle AI** (Ask), a **focus timer** (Pomodoro), **timed mock exams** with marking, and a **Progress** screen (streak, focus time, scores, cards known) |
 | **Circle** | People | **Messages**, **Groups** (university community, course and year groups, societies, private study groups) and **Friends**. Real accounts, verified by a university email code; messages arrive instantly. Profiles show name, university and course only. No feed, followers or popularity counts. **Find flatmates** sits under Friends |
 | **Money** | Student finance | One number: **safe to spend today**. It's worked out from your bank balance (typed in), rent and bills on their dates, food money, and the exact day your next loan or wages land. **Can I afford it?** for any price, food week by week, what's coming up, and what would fix it when money is short. Also savings, month by month, and links to railcards, discounts and Student Finance |
 | **Campus** | Place | Your university's campus on UniCircle's own map, with walking directions and the nearest café, food, shop and cash machine |
@@ -86,6 +86,11 @@ src/lib/push.ts          Notifications; reminders.ts plans deadline, class and f
 src/lib/focus.ts         Focus timer; mock.ts marks timed mock exams
 src/lib/progress.ts      Progress maths: streak, focus by day, scores, flashcard levels
 src/lib/safe-spend.ts    "Safe to spend today": the maths behind the Money tab, tested in test/
+src/lib/study-number.ts  "Study today": the maths behind the study plan, tested in test/
+src/lib/smart.ts         Study and money reminders: when, how often and what they say
+src/lib/quick-add.ts     Understands what's typed into the box on Today
+src/lib/spend-habits.ts  Usual buys, bills that aren't counted yet, what food really costs
+src/lib/classes.ts       Which classes are on, holidays, and the free time between them
 src/lib/money.ts         Names, dates and totals for Money, including month by month
 src/lib/flatmates.ts     Flatmate matching: transparent score with reasons and clashes
 src/data/                Types, UK university list, campus locations, sample semester
@@ -108,6 +113,26 @@ day without any of them running short of food or bill money. The tightest day se
 `npm test` checks worked examples, then lives out 2,000 made-up students day by day: spending the
 number never leaves a day short, and spending a little more does.
 
+## How "study today" works
+
+`src/lib/study-number.ts` finds the smallest number of minutes a day that gets every deadline and exam
+done in time, around classes, days off and the most the student wants to do in a day.
+
+- Hours left come from the kind of work, its word count, its weight, steps ticked off and time on the
+  focus timer. It's a guess until the student corrects it, and it says which.
+- It says what skipping today would cost, and it's honest when the work doesn't fit.
+- Days off are kept unless a deadline can't be met without one.
+
+The tests live out 1,500 made-up students who do what it says (everything's done in time, and the
+number never goes up) and 300 who skip days (the number is what it said it would be).
+
+## How smart reminders work
+
+At most one study reminder a day, in a free gap between classes, naming the next thing to do. Unless
+something is due soon, ignored ones thin out instead of nagging. Money reminders are off until switched
+on, at most one a day and three a week. Both are planned on the phone. The web version needs the server to send them, so money
+ones carry no amounts and no names there.
+
 ## What's real and what's still to do
 
 - **Works now** (on the test site, with tests): everything in the table above, sign-in on a new
@@ -115,7 +140,6 @@ number never leaves a day short, and spending a little more does.
 - **Test mode only:** Plus payments through Stripe. Live payments stay off until the owner says so.
 - **Needs the Apple Developer Program:** the App Store build, in-app purchase on iPhone, and
   notifications in the iPhone app.
-- **Not built yet:** campus events, photo and file sharing in chats, and term dates (weekly classes
-  still remind during the holidays).
+- **Not built yet:** campus events, and photo and file sharing in chats.
 
 See [`docs/AUDIT.md`](docs/AUDIT.md) for the full picture, risks and owner actions.

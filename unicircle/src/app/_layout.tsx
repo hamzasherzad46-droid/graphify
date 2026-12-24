@@ -118,6 +118,7 @@ export default function RootLayout() {
             <Stack.Screen name="reminder" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="group/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="group/info" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="breaks" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="focus" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="mock/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           </Stack>

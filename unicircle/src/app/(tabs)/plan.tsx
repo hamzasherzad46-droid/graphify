@@ -2,17 +2,18 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Chip, DateTile, Empty, FadeIn, Group, IconButton, ListItem, PressableScale, Row, Screen, Section, Segmented, Tag } from '@/components/ui';
+import { Button, Chip, DateTile, Empty, FadeIn, Group, IconButton, IconTile, ListItem, PressableScale, Row, Screen, Section, Segmented, Tag } from '@/components/ui';
 import { AssignmentCard } from '@/components/items';
 import { MonthCalendar } from '@/components/month';
 import { Timetable, TimetableRow, weekHours } from '@/components/timetable';
 import { moduleById, sessionsOn, useApp } from '@/store';
 import { useNow } from '@/lib/useNow';
 import { weekClashes } from '@/lib/clashes';
+import { breakOn } from '@/lib/classes';
 import { showToast, useJustAdded } from '@/lib/toast';
 import { changeWords, isLink, syncCalendar } from '@/lib/calendar-sync';
 import { colors, space, type } from '@/lib/theme';
-import { addDays, DAY_NAMES, DAY_SHORT, daysUntil, fmtTime, isSameDay, minutesOf, startOfWeek, timeAgo, weekday } from '@/lib/date';
+import { addDays, DAY_NAMES, DAY_SHORT, daysUntil, fmtDate, fmtTime, isSameDay, minutesOf, startOfWeek, timeAgo, weekday } from '@/lib/date';
 import type { ClassSession } from '@/data/types';
 
 type Tab = 'Timetable' | 'Calendar' | 'Coursework';
@@ -93,6 +94,7 @@ function Week() {
     ...s.assignments.filter((a) => !a.submitted && inWeek(a.due)).map((a) => ({ id: a.id, at: a.due, kind: 'Due', title: a.title, moduleId: a.moduleId, go: `/assignment/${a.id}` })),
   ].sort((a, b) => a.at.localeCompare(b.at));
 
+  const away = breakOn(s, now);
   if (!s.sessions.length) {
     return (
       <FadeIn>
@@ -112,6 +114,11 @@ function Week() {
 
   return (
     <FadeIn>
+      {away ? (
+        <Group style={{ marginTop: space.xl }}>
+          <ListItem title="Weekly classes are paused" subtitle={`Back on ${fmtDate(addDays(new Date(`${away.to}T12:00:00`), 1))}. Tap to change it.`} left={<IconTile icon="pause-circle-outline" />} onPress={() => router.push('/breaks' as never)} />
+        </Group>
+      ) : null}
       {next && (
         <PressableScale
           onPress={() => router.push(`/class/${next.c.id}`)}
@@ -177,6 +184,14 @@ function Week() {
       )}
 
       <SyncLink />
+      {!away && s.sessions.some((c) => c.day !== undefined) ? (
+        <PressableScale onPress={() => router.push('/breaks' as never)} style={{ alignSelf: 'center', padding: space.sm }}>
+          <Row gap={6}>
+            <Ionicons name="pause-circle-outline" size={16} color={colors.blue} />
+            <Text style={[type.caption, { color: colors.blue, fontWeight: '600' }]}>Pause classes for a holiday</Text>
+          </Row>
+        </PressableScale>
+      ) : null}
     </FadeIn>
   );
 }

@@ -23,6 +23,8 @@ const CHOICES: { key: keyof NotifyPrefs; title: string; subtitle: string; icon: 
   { key: 'friends', title: 'Friend requests', subtitle: 'New requests, and when someone says yes', icon: 'person-add-outline' },
   { key: 'deadlines', title: 'Deadline reminders', subtitle: 'Deadlines, exams and your own reminders', icon: 'alarm-outline' },
   { key: 'classes', title: 'Next class', subtitle: 'Shortly before each class starts', icon: 'school-outline' },
+  { key: 'study', title: 'Study reminders', subtitle: 'At most one a day, when you’re free and something needs doing', icon: 'bulb-outline' },
+  { key: 'money', title: 'Money reminders', subtitle: 'Money due in, bills leaving, an old balance. Never an amount', icon: 'wallet-outline' },
   { key: 'focus', title: 'Focus timer', subtitle: 'When a focus round or break ends', icon: 'timer-outline' },
 ];
 

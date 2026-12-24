@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -21,19 +21,23 @@ import {
   Section,
 } from '@/components/ui';
 import { dayHours, Timetable } from '@/components/timetable';
+import { TodayNumbers } from '@/components/today-numbers';
+import { QuickAdd } from '@/components/quick-add';
+import { SmartCard } from '@/components/smart-card';
 import { actions, getState, moduleById, sessionsOn, useApp } from '@/store';
-import { dayName, nextClass, priorities, reminderDue, reminderWhen, todaysReminders, type Priority } from '@/lib/today';
+import { dayName, nextClass, priorities, reminderWhen, todaysReminders, type Priority } from '@/lib/today';
+import { breakOn } from '@/lib/classes';
 import { showToast } from '@/lib/toast';
 import { colors, space, type } from '@/lib/theme';
 import { useNow } from '@/lib/useNow';
 import { clock, leftMs, ROUNDS, useSecond } from '@/lib/focus';
-import { DAY_NAMES, fmtDate, greeting, minutesOf, weekday } from '@/lib/date';
+import { addDays, DAY_NAMES, fmtDate, greeting, minutesOf, weekday } from '@/lib/date';
 
 const TONE = () => ({ danger: colors.danger, warning: colors.warning, blue: colors.blue, lavender: colors.lavenderInk, muted: colors.textMuted });
 
 /**
- * Today: the student's command centre. The next class, then what to get done today (deadlines
- * included), their own reminders, and the shape of the day. Deadlines in full live in Plan.
+ * Today: the student's command centre. What's safe to spend and how long to study, one box to add
+ * anything, one suggestion, the next class, then what to get done and the shape of the day.
  */
 export default function Today() {
   const s = useApp();
@@ -57,7 +61,12 @@ export default function Today() {
     >
       <View style={{ paddingHorizontal: space.xl }}>
         {s.timer ? <FocusRunning /> : null}
-        <NextClassHero next={next} hasClasses={s.sessions.length > 0} />
+        <TodayNumbers />
+        <QuickAdd />
+        <SmartCard />
+        <View style={{ marginTop: space.md }}>
+          <NextClassHero next={next} hasClasses={s.sessions.length > 0} />
+        </View>
       </View>
 
       <Priorities />
@@ -88,10 +97,11 @@ function NextClassHero({ next, hasClasses }: { next: ReturnType<typeof nextClass
   const mins = now.getHours() * 60 + now.getMinutes();
 
   if (!next) {
+    const away = breakOn(s, now);
     return (
       <Card tone="navy" style={{ padding: space.xl }}>
-        <HeroEyebrow>{hasClasses ? 'No classes this week' : 'Your timetable'}</HeroEyebrow>
-        <HeroTitle>{hasClasses ? 'Enjoy the breathing room.' : 'Add your classes to see the next one here.'}</HeroTitle>
+        <HeroEyebrow>{away ? 'On a break' : hasClasses ? 'No classes this week' : 'Your timetable'}</HeroEyebrow>
+        <HeroTitle>{away ? `Classes are back on ${fmtDate(addDays(new Date(`${away.to}T12:00:00`), 1))}.` : hasClasses ? 'Enjoy the breathing room.' : 'Add your classes to see the next one here.'}</HeroTitle>
         {!hasClasses && (
           <Button label="Add your timetable" icon="add" variant="accent" small onPress={() => router.push({ pathname: '/add', params: { type: 'class' } })} style={{ alignSelf: 'flex-start', marginTop: space.xl }} />
         )}
@@ -207,16 +217,9 @@ function Reminders() {
   const s = useApp();
   const now = useNow();
   const [all, setAll] = useState(false);
-  const [draft, setDraft] = useState('');
   const { list, later } = todaysReminders(s, now, all);
-
-  const add = () => {
-    const t = draft.trim();
-    if (!t) return;
-    actions.addReminder(t, reminderDue(0));
-    setDraft('');
-    showToast({ title: 'Reminder added', body: 'For today. Tap it to set a time or another day.' });
-  };
+  // Nothing to show: the box at the top adds them, so Today stays short.
+  if (!list.length && !later) return null;
   const toggle = (id: string, done: boolean) => {
     const before = (getState().reminders || []).find((r) => r.id === id);
     actions.toggleReminder(id);
@@ -253,26 +256,6 @@ function Reminders() {
             </Text>
           </Pressable>
         ) : null}
-        {/* Quick add for today, without leaving the screen. */}
-        <Row gap={space.md} style={{ paddingLeft: space.lg, paddingRight: space.md, minHeight: 60 }}>
-          <Ionicons name="add-circle" size={26} color={colors.blue} />
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            placeholder={list.length ? 'Add another for today' : 'Add a reminder for today'}
-            placeholderTextColor={colors.textFaint}
-            onSubmitEditing={add}
-            returnKeyType="done"
-            maxLength={140}
-            blurOnSubmit={false}
-            accessibilityLabel="New reminder"
-            style={[
-              { flex: 1, fontSize: 16, color: colors.text, paddingVertical: 16 },
-              Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null,
-            ]}
-          />
-          {draft.trim() ? <Button label="Add" small onPress={add} style={{ height: 36, paddingHorizontal: space.md }} /> : null}
-        </Row>
       </Group>
     </Section>
   );

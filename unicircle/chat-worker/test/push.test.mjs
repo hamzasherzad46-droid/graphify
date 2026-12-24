@@ -95,7 +95,9 @@ try {
   const key = view.key;
   const raw = Buffer.from(key || '', 'base64url');
   ok(raw.length === 65 && raw[0] === 4, 'the server has its own push key for the app to use');
-  ok(Object.values(view.prefs).every((v) => v === true) && Object.keys(view.prefs).sort().join() === 'classes,deadlines,focus,friends,groups,messages,preview' && view.devices === 0, 'everything on to begin with, no devices yet');
+  const { money: moneyOn, ...others } = view.prefs;
+  ok(Object.values(others).every((v) => v === true) && Object.keys(others).sort().join() === 'classes,deadlines,focus,friends,groups,messages,preview,study' && view.devices === 0, 'everything on to begin with, no devices yet');
+  ok(moneyOn === false, 'except money reminders, which wait to be asked for');
   ok((await api(B.token, '/api/push')).json.key === key, 'the same key for everyone');
 
   // Only real push services, only proper keys.
@@ -292,6 +294,32 @@ try {
   const pv = (await api(A.token, '/api/push')).json.prefs;
   ok(pv.classes === false && pv.deadlines === true && pv.focus === true, 'switching classes off leaves the others on');
   await api(A.token, '/api/push/prefs', 'PUT', { classes: true });
+
+  // Smart study reminders: on time, and not while they're in the app.
+  clear();
+  await api(A.token, '/api/push/reminders', 'PUT', { items: [{ id: 's:2027-01-11', at: Date.now() + 800, title: 'You’re free until 14:00', body: '50 minutes on Memory essay.', url: '/study-plan' }] });
+  const sNote = (await pushed(dA.path, 6000)).map((g) => decrypt(dA, g.body).note)[0];
+  ok(sNote?.title === 'You’re free until 14:00' && sNote?.url === '/study-plan' && sNote?.tag === 'study', 'study reminder: arrives on time, opening the plan');
+  // Money: off until asked for, and never with an amount in it.
+  const bill = (id, title, at = 800) => ({ id: `m:${id}`, at: Date.now() + at, title, body: 'It’s already taken off what’s safe to spend.', url: '/money' });
+  clear();
+  await api(A.token, '/api/push/reminders', 'PUT', { items: [bill('a', 'A bill leaves tomorrow')] });
+  ok(await nonePushed(dA.path, 3000), 'money reminders: nothing until they’re switched on');
+  await api(A.token, '/api/push/prefs', 'PUT', { money: true, study: false });
+  ok((await api(A.token, '/api/push/reminders', 'PUT', { items: [bill('b', 'Rent of £450 leaves tomorrow'), bill('c', '450 leaves tomorrow')] })).json.saved === 0, 'money reminders with an amount in them are refused');
+  clear();
+  await api(A.token, '/api/push/reminders', 'PUT', { items: [bill('d', 'A bill leaves tomorrow'), { id: 's:x', at: Date.now() + 900, title: 'Study', url: '/study-plan' }] });
+  await sleep(3000);
+  const mNotes = got.filter((g) => g.path === dA.path).map((g) => decrypt(dA, g.body).note);
+  ok(mNotes.length === 1 && mNotes[0].title === 'A bill leaves tomorrow' && mNotes[0].url === '/money', 'switched on: it arrives, and study reminders switched off don’t');
+  const wa5 = await ws(A.token);
+  await sleep(300);
+  clear();
+  await api(A.token, '/api/push/prefs', 'PUT', { study: true });
+  await api(A.token, '/api/push/reminders', 'PUT', { items: [bill('e', 'A bill leaves tomorrow'), { id: 's:y', at: Date.now() + 900, title: 'Study', url: '/study-plan' }] });
+  ok(await nonePushed(dA.path, 3000), 'neither comes while the app is open');
+  wa5.close();
+  await sleep(300);
 
   // "Send a test", and devices that have gone.
   clear();

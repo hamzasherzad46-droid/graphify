@@ -60,6 +60,13 @@ export interface Milestone {
 
 export type AssignmentKind = 'Essay' | 'Report' | 'Lab report' | 'Problem set' | 'Presentation' | 'Project' | 'Dissertation' | 'Portfolio';
 
+/** The student's own answer to "how much is left?": minutes, when they said it, and how much was ticked off by then (0–1). */
+export interface WorkLeft {
+  min: number;
+  at: string;
+  done: number;
+}
+
 export interface Assignment {
   id: ID;
   moduleId: ID;
@@ -72,6 +79,8 @@ export interface Assignment {
   milestones: Milestone[];
   draft: string;
   submitted: boolean;
+  /** Work left as the student put it, instead of our estimate. */
+  workLeft?: WorkLeft;
 }
 
 export interface LectureSummary {
@@ -162,6 +171,8 @@ export interface Exam {
   format: string;
   topics: ExamTopic[];
   plan: RevisionTask[];
+  /** Work left as the student put it, instead of our estimate. */
+  workLeft?: WorkLeft;
 }
 
 export interface ChatMessage {
@@ -475,6 +486,8 @@ export interface FocusSession {
   /** How long the round was meant to be. */
   planned: number;
   moduleId?: ID;
+  /** The coursework or exam it was for, when started from the study plan. */
+  taskId?: ID;
   /** Ran to the end, rather than ended early. */
   completed: boolean;
 }
@@ -492,6 +505,8 @@ export interface FocusTimer {
   breakMin: number;
   longBreakMin: number;
   moduleId?: ID;
+  /** The coursework or exam it's for. */
+  taskId?: ID;
   /** When the current focus round began, and how much of it was spent paused (ms). */
   roundStart: number;
   pausedMs: number;
@@ -549,7 +564,24 @@ export interface NotifyPrefs {
   /** A reminder shortly before each class. */
   classes: boolean;
   focus: boolean;
+  /** Smart study reminders: at most one a day, in a free gap. */
+  study: boolean;
+  /** Money reminders. Off until switched on. */
+  money: boolean;
   preview: boolean;
+}
+
+/** A holiday or reading week: weekly classes don't run from `from` to `to` (YYYY-MM-DD, both included). */
+export interface TermBreak {
+  id: ID;
+  from: string;
+  to: string;
+}
+
+/** How the student likes to study: the most minutes in a day, and days off (0 = Monday). */
+export interface StudyPrefs {
+  max?: number;
+  off?: number[];
 }
 
 export interface AppState {
@@ -588,6 +620,11 @@ export interface AppState {
   classLead?: number;
   /** Notifications are switched on for this device. */
   pushOn?: boolean;
+  /** Holidays and reading weeks, when weekly classes stop. */
+  breaks?: TermBreak[];
+  studyPrefs?: StudyPrefs;
+  /** Suggestions on Today that were waved away, and until which day (YYYY-MM-DD). */
+  hush?: Record<string, string>;
   campus?: SavedCampus;
   flatmates: FlatmateListing[];
   myFlatmate?: MyFlatmateProfile;

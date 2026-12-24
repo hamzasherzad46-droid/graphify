@@ -59,17 +59,18 @@ function log(t: FocusTimer, endedAt: number, completed: boolean) {
     minutes,
     planned: t.focusMin,
     moduleId: t.moduleId,
+    ...(t.taskId ? { taskId: t.taskId } : null),
     completed,
   };
   actions.logFocus(f);
   return minutes;
 }
 
-export function startFocus(opts: { focusMin: number; breakMin: number; longBreakMin: number; moduleId?: string }) {
+export function startFocus(opts: { focusMin: number; breakMin: number; longBreakMin: number; moduleId?: string; taskId?: string }) {
   const now = Date.now();
   const prev = getState().timer;
   const round = prev?.phase === 'ready' ? prev.round : 1;
-  save({ phase: 'focus', endsAt: now + opts.focusMin * MIN, round, focusMin: opts.focusMin, breakMin: opts.breakMin, longBreakMin: opts.longBreakMin, moduleId: opts.moduleId, roundStart: now, pausedMs: 0 });
+  save({ phase: 'focus', endsAt: now + opts.focusMin * MIN, round, focusMin: opts.focusMin, breakMin: opts.breakMin, longBreakMin: opts.longBreakMin, moduleId: opts.moduleId, taskId: opts.taskId, roundStart: now, pausedMs: 0 });
 }
 
 export function pauseTimer() {

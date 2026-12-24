@@ -9,10 +9,10 @@ import { getState, saveNow, setState, subscribeStore, useApp } from '@/store';
 import { onSocialEvent, serverCall } from '@/lib/social';
 import * as device from './push-device';
 import type { DevicePermission, DeviceSub, DeviceSupport } from './push-device';
-import { classReminders, timerReminders, upcomingReminders } from './reminders';
+import { classReminders, smartReminders, timerReminders, upcomingReminders } from './reminders';
 
 export type { DevicePermission, DeviceSupport };
-export const DEFAULT_PREFS: NotifyPrefs = { messages: true, groups: true, friends: true, deadlines: true, classes: true, focus: true, preview: true };
+export const DEFAULT_PREFS: NotifyPrefs = { messages: true, groups: true, friends: true, deadlines: true, classes: true, focus: true, study: true, money: false, preview: true };
 /** Messages, groups and friend requests can reach this device (always on the web). */
 export const remoteReady = device.remoteReady;
 export const deviceSupport = device.support;
@@ -97,11 +97,10 @@ async function syncReminders() {
   const s = getState();
   const prefs = { ...DEFAULT_PREFS, ...(s.notify || {}) };
   // Soonest first, up to what a phone can hold (iPhone keeps 64) or the server accepts.
-  const list = s.pushOn
-    ? [...(prefs.focus ? timerReminders(s) : []), ...(prefs.classes ? classReminders(s) : []), ...(prefs.deadlines ? upcomingReminders(s) : [])]
-        .sort((a, b) => a.at - b.at)
-        .slice(0, device.remindsLocally ? 60 : 100)
-    : [];
+  const fixed = s.pushOn ? [...(prefs.focus ? timerReminders(s) : []), ...(prefs.classes ? classReminders(s) : []), ...(prefs.deadlines ? upcomingReminders(s) : [])] : [];
+  // Sent by our server, money reminders say when, and nothing else: Money stays on the phone.
+  const smart = s.pushOn ? smartReminders(s, fixed, prefs, device.remindsLocally) : [];
+  const list = [...fixed, ...smart].sort((a, b) => a.at - b.at).slice(0, device.remindsLocally ? 60 : 100);
   const plan = JSON.stringify(list);
   if (plan === lastPlan) return;
   try {
@@ -143,7 +142,7 @@ export function startPush() {
   let prev: unknown[] = [];
   subscribeStore(() => {
     const s = getState();
-    const cur = [s.assignments, s.exams, s.reminders, s.modules, s.notify, s.pushOn, s.account?.id, s.timer, s.sessions, s.classLead];
+    const cur = [s.assignments, s.exams, s.reminders, s.modules, s.notify, s.pushOn, s.account?.id, s.timer, s.sessions, s.classLead, s.breaks, s.studyPrefs, s.focus, s.decks, s.money];
     // The focus timer straight away: it can end in a few minutes, or the app may be closed now.
     if (cur.some((x, i) => x !== prev[i])) planReminders(s.timer !== prev[7]);
     prev = cur;

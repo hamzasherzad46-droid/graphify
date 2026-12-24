@@ -5,7 +5,8 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, chosen, Group, IconTile, ListItem, PressableScale, Row, Section } from './ui';
 import { MoneyInput, toPounds } from './money';
-import { canAfford, comingUp, type Pace, roundSafe, type SafePlan, weeksAhead } from '@/lib/safe-spend';
+import { affordLook } from './afford-answer';
+import { comingUp, type Pace, roundSafe, type SafePlan, weeksAhead } from '@/lib/safe-spend';
 import { flowIcon, gbp, gbpp, lands, landsOn, onDay, yourFlow } from '@/lib/money';
 import { colors, space, type } from '@/lib/theme';
 import type { Money } from '@/data/types';
@@ -18,22 +19,7 @@ const safe = (n: number) => gbpp(roundSafe(n));
 export function Afford({ m, p, now }: { m: Money; p: SafePlan; now: Date }) {
   const [text, setText] = useState('');
   const amount = toPounds(text);
-  const a = amount ? canAfford(m, now, amount) : null;
-  const daily = p.over ? (p.tomorrow ?? 0) : p.allowance;
-  const wait = a?.wait ? ` Wait until ${landsOn(a.wait)} and you’re fine.` : '';
-  let look: { icon: 'checkmark-circle' | 'alert-circle' | 'close-circle'; color: string; title: string; body: string } | null = null;
-  if (a?.answer === 'yes') {
-    look = { icon: 'checkmark-circle', color: colors.success, title: 'Yes', body: `It fits in today. You’ll have ${safe(p.left - amount)} left for the rest of the day.` };
-  } else if (a?.answer === 'tight') {
-    look = { icon: 'alert-circle', color: colors.warning, title: 'Yes, but you’ll feel it', body: a.then === null ? `It uses most of the ${safe(a.most)} you have left.` : `It takes you from ${safe(daily)} a day down to ${safe(a.then)}. Food and bills are still covered.${wait}` };
-  } else if (a) {
-    look = {
-      icon: 'close-circle',
-      color: colors.danger,
-      title: p.short?.waiting ? 'Not yet' : 'No',
-      body: p.short?.waiting ? `Hold off until ${landsOn(p.short.waiting)}.` : p.short ? `You’re already ${gbp(Math.ceil(p.short.amount))} short for food and bills.${wait}` : `You’d run out of money for food and bills on ${onDay(a.outOn!)}. ${a.most >= 1 ? `The very most you could spend is ${safe(a.most)}.` : ''}${wait}`,
-    };
-  }
+  const look = affordLook(m, p, now, amount);
   return (
     <Section title="Can I afford it?">
       <View style={{ paddingHorizontal: space.xl }}>
@@ -48,10 +34,10 @@ export function Afford({ m, p, now }: { m: Money; p: SafePlan; now: Date }) {
                 <Ionicons name={look.icon} size={24} color={look.color} />
                 <View style={{ flex: 1 }}>
                   <Text style={type.subheading}>{look.title}</Text>
-                  <Text style={[type.caption, { marginTop: 2, color: colors.text }]}>{look.body.trim()}</Text>
+                  <Text style={[type.caption, { marginTop: 2, color: colors.text }]}>{look.body}</Text>
                 </View>
               </Row>
-              {a!.answer !== 'no' ? (
+              {look.answer !== 'no' ? (
                 <Button label="I bought it" small variant="secondary" style={{ marginTop: space.lg }} onPress={() => (setText(''), router.push({ pathname: '/money/spend', params: { amount: String(amount) } }))} />
               ) : null}
             </View>

@@ -683,8 +683,8 @@ export function Tag({
  * says "selected". React Native Web ignores accessibilityState, so the web build gets the ARIA
  * attribute that fits the element's role instead.
  */
-export function chosen(on: boolean, role: 'button' | 'tab' | 'radio' = 'button'): object {
-  if (Platform.OS !== 'web') return { accessibilityState: { selected: on } };
+export function chosen(on: boolean, role: 'button' | 'tab' | 'radio' | 'checkbox' = 'button'): object {
+  if (Platform.OS !== 'web') return { accessibilityState: role === 'checkbox' ? { checked: on } : { selected: on } };
   return role === 'button' ? { 'aria-pressed': on } : role === 'tab' ? { 'aria-selected': on } : { 'aria-checked': on };
 }
 

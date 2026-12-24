@@ -7,12 +7,12 @@
  * phone, or after signing in), the backup is fetched first, so nothing is lost.
  *
  * Backed up: modules, timetable, assignments, lectures (not the audio), flashcards, quizzes, exams,
- * reminders, focus sessions, mock exam results and the study streak. Not backed up: Money, photos,
+ * reminders, focus sessions, mock exam results, the study streak, holidays and study settings. Not backed up: Money, photos,
  * recordings and messages (messages are already on the server).
  */
 import { useSyncExternalStore } from 'react';
 import { AppState as RNAppState, Platform } from 'react-native';
-import type { AppState, BackupState } from '@/data/types';
+import type { AppState, BackupState, StudyPrefs, TermBreak } from '@/data/types';
 import { getState, sampleIds, saveNow, setState, subscribeStore } from '@/store';
 import { ApiError, serverCall, socialAvailable } from '@/lib/social';
 import { showToast } from '@/lib/toast';
@@ -78,8 +78,8 @@ function collect(s: AppState) {
       const data = prepare(kind, item);
       local.set(`${kind}:${item.id}`, { kind, id: item.id, data, hash: fingerprint(data) });
     }
-  if (s.lastStudyDay) {
-    const data = { id: 'study', studyStreak: s.studyStreak, lastStudyDay: s.lastStudyDay };
+  if (s.lastStudyDay || s.breaks?.length || s.studyPrefs) {
+    const data = { id: 'study', studyStreak: s.studyStreak, lastStudyDay: s.lastStudyDay, breaks: s.breaks?.length ? s.breaks : undefined, studyPrefs: s.studyPrefs };
     local.set('meta:study', { kind: 'meta', id: 'study', data, hash: fingerprint(data) });
   }
   return local;
@@ -104,6 +104,8 @@ function apply(items: Pulled[], meta: BackupState, serverWins: boolean) {
           if (!it.deleted && it.data) {
             next.studyStreak = Number(it.data.studyStreak) || 0;
             next.lastStudyDay = String(it.data.lastStudyDay || '') || undefined;
+            next.breaks = Array.isArray(it.data.breaks) ? (it.data.breaks as TermBreak[]) : undefined;
+            next.studyPrefs = (it.data.studyPrefs as StudyPrefs | undefined) ?? undefined;
           }
           continue;
         }

@@ -40,7 +40,7 @@ const only = process.argv.slice(2);
 
 // Workers AI only runs on Cloudflare, so tests use a copy of the settings without it and a stand-in
 // AI (AI_PROVIDER=fake) that gives well-formed made-up answers. Real AI is checked after deploying.
-const config = join(root, '.wrangler-test.toml');
+const config = join(root, `.wrangler-test-${process.pid}.toml`);
 writeFileSync(config, readFileSync(join(root, 'wrangler.toml'), 'utf8').replace(/\n\[ai\]\nbinding = "AI"\n/, '\n'));
 const common = ['--config', config, '--var', 'AI_PROVIDER:fake'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -64,12 +64,13 @@ function run(cmd, args, opts) {
 }
 
 let failed = 0;
-let port = 8790;
+// To run several at once, give each its own ports: PORT_BASE=8820 npm test push
+let port = Number(process.env.PORT_BASE) || 8790;
 for (const s of SUITES) {
   if (only.length && !only.includes(s.name)) continue;
   port += 1;
   const dir = mkdtempSync(join(tmpdir(), `uc-${s.name}-`));
-  const args = ['wrangler', 'dev', '--port', String(port), '--persist-to', dir, ...common, ...s.vars.flatMap((v) => ['--var', v])];
+  const args = ['wrangler', 'dev', '--port', String(port), '--inspector-port', String(port + 1000), '--persist-to', dir, ...common, ...s.vars.flatMap((v) => ['--var', v])];
   const server = spawn('npx', args, { cwd: root, detached: true, stdio: 'ignore', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
   console.log(`\n== ${s.name} (port ${port})`);
   try {

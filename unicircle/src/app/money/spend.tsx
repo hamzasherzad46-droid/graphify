@@ -5,12 +5,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, chosen, Input, PressableScale, Row, SheetHeader } from '@/components/ui';
 import { BigAmount, toPounds } from '@/components/money';
-import { actions, useApp } from '@/store';
+import { actions, getState, useApp } from '@/store';
 import { showToast } from '@/lib/toast';
 import { colors, radius, space, type } from '@/lib/theme';
 import { isSameDay, relativeDay } from '@/lib/date';
 import { gbpp } from '@/lib/money';
 import { lastCheck, roundSafe, safePlan } from '@/lib/safe-spend';
+import { usualSpends, type Usual } from '@/lib/spend-habits';
 import type { Money, SpendCategory } from '@/data/types';
 
 const QUICK = [3, 5, 10, 20];
@@ -57,6 +58,13 @@ export default function AddSpending() {
     }
     close();
   };
+  const usuals = existing || given ? [] : usualSpends(m, now);
+  const again = (u: Usual) => {
+    const sp = actions.logSpend({ amount: u.amount, category: u.category, note: u.note });
+    const q = safePlan(getState().money, new Date());
+    showToast({ title: `${gbpp(u.amount)} added`, body: q.ready && !q.short && !q.over ? `${gbpp(roundSafe(q.left))} left today` : undefined, action: { label: 'Undo', onPress: () => actions.removeSpend(sp.id) } }, 4000);
+    close();
+  };
   const remove = () => {
     if (!existing) return;
     actions.removeSpend(existing.id);
@@ -68,6 +76,16 @@ export default function AddSpending() {
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: colors.bg }}>
       <SheetHeader title={existing ? 'Edit spending' : 'I spent something'} onClose={close} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: insets.bottom + 48 }} keyboardShouldPersistTaps="handled">
+        {usuals.length ? (
+          <View style={{ marginBottom: space.lg }}>
+            <Text style={[type.micro, { textAlign: 'center', marginBottom: space.sm }]}>The usual? One tap adds it</Text>
+            <Row gap={space.sm} style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
+              {usuals.map((u) => (
+                <Chip key={u.key} icon="flash-outline" label={`${gbpp(u.amount)} ${u.note ?? 'food shop'}`} onPress={() => again(u)} />
+              ))}
+            </Row>
+          </View>
+        ) : null}
         <BigAmount value={amount} onChange={setAmount} label="Amount in pounds" autoFocus={!existing && !given} />
         {line ? <Text style={[type.caption, { textAlign: 'center', marginTop: space.xs, color: line.bad ? colors.danger : colors.textMuted }]}>{line.text}</Text> : null}
         {existing ? (

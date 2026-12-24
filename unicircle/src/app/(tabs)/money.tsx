@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, CountUp, Group, IconButton, IconTile, ListItem, PressableScale, ProgressBar, Row, Screen, Section } from '@/components/ui';
 import { Afford, ComingUp, FoodWeeks, paceLine, WhyThisNumber } from '@/components/money-ahead';
+import { moneyFinds, SuggestionCard } from '@/components/smart-card';
 import { actions, getState, useApp } from '@/store';
 import { useNow } from '@/lib/useNow';
 import { showToast } from '@/lib/toast';
@@ -20,7 +21,8 @@ const openBalance = () => router.push('/money/balance' as never);
 const openTopic = (topic: TopicKey) => router.push({ pathname: '/money/links', params: { topic } });
 
 export default function MoneyTab() {
-  const m = useApp().money;
+  const s = useApp();
+  const m = s.money;
   const now = useNow();
   const p = safePlan(m, now);
   const pos = position(m, now);
@@ -31,6 +33,13 @@ export default function MoneyTab() {
       {pos?.late.slice(0, 2).map((o) => <Landed key={o.key} m={m} o={o} today={pos.today} age={pos.age} />)}
       {p.ready && p.position.age >= 7 ? <OldBalance age={p.position.age} /> : null}
       {p.ready && p.short && !p.short.waiting ? <Fixes m={m} p={p} /> : null}
+      {p.ready
+        ? moneyFinds(s, now).map((x) => (
+            <View key={x.key} style={{ paddingHorizontal: space.xl, marginTop: space.lg }}>
+              <SuggestionCard x={x} />
+            </View>
+          ))
+        : null}
       {p.ready ? <WhyThisNumber p={p} /> : null}
       {p.ready ? <PaceCard m={m} now={now} /> : null}
       {p.ready ? <Afford m={m} p={p} now={now} /> : null}

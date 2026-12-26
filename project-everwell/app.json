@@ -28,7 +28,8 @@
       "blockedPermissions": [
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.READ_MEDIA_AUDIO",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ]
     },
     "web": {
@@ -59,7 +60,7 @@
         {
           "cameraPermission": "Everwell uses the camera when you take a photo of something confusing, or of someone to remember.",
           "photosPermission": "Everwell only uses the photos you choose.",
-          "microphonePermission": false
+          "microphonePermission": "Everwell listens only while you’re pressing Ask or saying something to remember."
         }
       ],
       "expo-iap",

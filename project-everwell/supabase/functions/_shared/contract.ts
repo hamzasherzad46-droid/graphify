@@ -406,6 +406,8 @@ export type AiFailure =
   | 'offline'
   /** This person has used today's questions. */
   | 'limit'
+  /** This person's questions have cost as much as they may this month. */
+  | 'month'
   /** Too many people at once, or the whole app's daily ceiling. */
   | 'busy'
   /** Not set up in this build. */

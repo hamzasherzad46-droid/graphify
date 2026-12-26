@@ -158,8 +158,8 @@ const Recall = ({ level, onEnd }: Play) => {
   if (stage === 'check')
     return (
       <Screen
-        title={missed.length === 0 ? 'You remembered them all' : `You remembered ${right.length}`}
-        speak={missed.length > 0 ? ['The others were', ...missed] : []}
+        title={missed.length === 0 ? 'You remembered them all' : right.length === 0 ? 'Not this time' : `You remembered ${right.length} of ${learn.length}`}
+        speak={missed.length > 0 ? [right.length === 0 ? 'The words were' : 'The others were', ...missed] : []}
         page={stage}
         aloud
       >

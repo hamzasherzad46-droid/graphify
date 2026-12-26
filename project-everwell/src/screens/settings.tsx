@@ -389,7 +389,7 @@ export const PrivacyScreen = () => {
         onPress={() =>
           showDialog({
             title: 'Delete everything?',
-            text: `This deletes all you’ve told us, your photos in Everwell${getState().backup.on ? ' and your backup' : ''}. It can’t be undone. It doesn’t cancel your subscription.`,
+            text: `This deletes everything you’ve told us${getState().backup.on ? ', your photos in Everwell and your backup' : ' and your photos in Everwell'}. It can’t be undone. It doesn’t cancel your subscription.`,
             actions: [{ label: 'Keep everything' }, { label: 'Delete everything', kind: 'stop', onPress: wipe }],
           })
         }

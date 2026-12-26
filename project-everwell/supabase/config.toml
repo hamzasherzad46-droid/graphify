@@ -1,0 +1,36 @@
+# Used by the Supabase command line. The hosted project's own settings are listed in the README.
+project_id = "everwell"
+
+[db]
+major_version = 17
+
+[auth]
+enabled = true
+enable_signup = true
+# Everyone gets a nameless account the first time the server is needed, so limits can be counted.
+enable_anonymous_sign_ins = true
+
+[auth.rate_limit]
+anonymous_users = 30
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+double_confirm_changes = false
+otp_length = 6
+otp_expiry = 3600
+
+[auth.email.template.magic_link]
+subject = "Your Everwell code"
+content_path = "./supabase/templates/code.html"
+
+[auth.email.template.email_change]
+subject = "Your Everwell code"
+content_path = "./supabase/templates/code.html"
+
+[functions.ai]
+enabled = true
+# The function checks each person's sign-in itself. The gateway's own check doesn't
+# understand the newer signing keys.
+verify_jwt = false
+import_map = "./functions/ai/deno.json"

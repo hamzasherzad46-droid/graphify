@@ -3,7 +3,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from '../config';
 import { sessionToken } from '../lib/supabase';
 import { AiError } from './failures';
 
-const FAILURES: readonly AiFailure[] = ['limit', 'busy', 'off', 'failed'];
+const FAILURES: readonly AiFailure[] = ['limit', 'month', 'busy', 'off', 'failed'];
 
 /** The key for the AI never leaves the server. The app only sends its own sign-in token. */
 export const askServer = async (request: AiRequest): Promise<unknown> => {

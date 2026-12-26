@@ -1,0 +1,102 @@
+# Everwell
+
+A daily companion app for older adults in the UK. It helps with moving, remembering things, and coping with technology and scams.
+
+**Nothing here is ready for the public yet.** The movements, safety questions and health pages are drafts based on NHS pages, and no clinician has approved them. Release builds hide everything unapproved. `npm run check:release` lists what's left.
+
+## Try it
+
+```sh
+npm install
+npm run web                # in a browser
+EXPO_PUBLIC_MODE=preview npm run web   # with the drafts showing, and an example to look around
+```
+
+On a phone, speech and payments need a development build (`npx expo run:ios` or `npx expo run:android`). Expo Go doesn't include them.
+
+## How it's put together
+
+| Folder | What's in it |
+| --- | --- |
+| `src/content` | Every movement, safety question, page, guide, lesson and alert, with its source and who approved it |
+| `src/rules` | The fixed rules that choose movements, build the day's plan and spot scams. No AI |
+| `src/ai` | Decides what the phone can answer itself, and what goes to the AI |
+| `src/screens`, `src/ui` | The screens and the parts they share |
+| `supabase` | The server: one function that asks the AI, and the database |
+| `tests` | Rules, server, phone permissions and a walk through every screen |
+
+These hold everywhere:
+
+- Fixed rules choose movements. The AI is never asked to.
+- The AI never answers a health question. Rules catch most of them first, and a check on its answers catches the rest.
+- The scam check never says something is safe.
+- What someone tells the app stays on their phone unless they turn on backup.
+- The AI key is only ever on the server.
+
+## Checks
+
+```sh
+npm run typecheck
+npm test                   # rules, server and phone permissions
+npm run test:database      # who can read what; needs Postgres 15 or newer installed
+npm run preview:web && npm run test:browser    # every screen, at four sizes
+npm run release:web && npm run test:release    # nothing unapproved gets out
+npm run check:release      # what's left before launch
+```
+
+The browser checks need Playwright with Chromium.
+
+## Approving content
+
+Each item has a `signOff`. Once someone has read it and is happy, fill it in:
+
+```ts
+signOff: { name: 'Their name', role: 'physiotherapist', registration: 'PH000000', date: '2027-01-15' }
+```
+
+- **Movements and sessions:** a physiotherapist.
+- **Safety questions and health pages:** a GP, nurse or pharmacist.
+- **Guides:** someone follows the steps on a real device and fills in `checked`, then an editor signs it off.
+- **Scam alerts:** a person writes them from the official source. They go in the `scam_alerts` table, one a week at most, with no links.
+- **Photos:** add the licence to `src/content/photos.ts`.
+
+The release check asks for everything to be looked at again after a year.
+
+## Setting up the server
+
+1. Create a Supabase project in London (`eu-west-2`).
+2. In its settings, allow anonymous sign-ins, set email codes to six digits, and turn off "Secure email change". Use `supabase/templates/code.html` for both the magic link and change of email messages. They must contain `{{ .Token }}`.
+3. Connect your own email sender. The built-in one is only meant for testing.
+4. Then:
+
+```sh
+npx supabase link
+npx supabase db push
+npx supabase secrets set ANTHROPIC_API_KEY=...
+npx supabase functions deploy ai
+```
+
+5. Build the app with `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY`. Use the **publishable** key. Anything starting `EXPO_PUBLIC_` can be read by anyone who has the app.
+
+| Server setting | If you leave it out | What it does |
+| --- | --- | --- |
+| `AI_DAILY_LIMIT` | 20 | Questions for each person, each day |
+| `AI_MONTHLY_DOLLARS` | 2.5 | The most each person can cost in a month |
+| `AI_EVERYONE_DAILY_DOLLARS` | 20 | The most everyone together can cost in a day |
+| `AI_MODEL` | `claude-opus-5-6` | The model |
+
+The model above needs 30-day data retention, so Anthropic may hold photos and questions for up to 30 days. The app says so under Privacy. If you agree zero retention with Anthropic, use `claude-opus-5-5` and change that line.
+
+If the model declines a question, an older one is tried automatically. The cost counted allows for that.
+
+## Payments
+
+`everwell_monthly`, at £7.99 a month, has to be created in App Store Connect and Google Play. The app shows the price, the renewal date and how to cancel before anyone pays.
+
+The app checks the subscription with the shop on the phone. The server doesn't check it yet.
+
+## Not built
+
+- Push notifications for scam alerts. They appear on Today when the app is opened.
+- Checking a subscription on the server.
+- Everything on the "parked for later" list, such as medicine reminders.

@@ -81,6 +81,7 @@ export const Sessions = () => {
 
 const NOT_READY =
   'Our movements are still being checked by a physiotherapist. We’ll only show them once they’re approved.';
+const WORRIED = 'If you’re worried about the pain, ask your GP or pharmacist, or call 111.';
 const NotReady = () => <Txt>{NOT_READY}</Txt>;
 
 export const Check = ({ area }: { area: Area }) => {
@@ -89,6 +90,14 @@ export const Check = ({ area }: { area: Area }) => {
   const [at, setAt] = useState(0);
   const [stopped, setStopped] = useState(false);
   const step = check.steps[at]!;
+
+  if (!canShow(check))
+    return (
+      <Screen back="Back to Move" title="Not ready yet" speak={[NOT_READY, WORRIED]}>
+        <NotReady />
+        <Txt>{WORRIED}</Txt>
+      </Screen>
+    );
 
   if (stopped) {
     const outcome = OUTCOMES[step.outcome];

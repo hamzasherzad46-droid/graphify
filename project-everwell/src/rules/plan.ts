@@ -1,7 +1,8 @@
 import { type Feature, isOn } from '../config';
 import { type Device, GUIDES, type Guide } from '../content/guides';
 import { ROUTINES, type Routine } from '../content/routines';
-import { shown } from '../content/signoff';
+import { checkFor } from '../content/safety';
+import { canShow, shown } from '../content/signoff';
 import { dayKey, daysBetween } from '../lib/dates';
 import type { GameId, Plan, PlanItem, State } from '../state/types';
 import { buildSession, LIMITS, minutesFor, worseStreak } from './movement';
@@ -20,7 +21,12 @@ export const PEOPLE_FOR_QUIZ = 2;
 export const gamesOn = () => GAMES.filter((game) => !game.feature || isOn(game.feature));
 
 export const routinesOn = (preview?: boolean): Routine[] =>
-  shown(ROUTINES, preview).filter((routine) => !routine.feature || isOn(routine.feature));
+  shown(ROUTINES, preview).filter(
+    (routine) =>
+      (!routine.feature || isOn(routine.feature)) &&
+      // The questions that come first have to be approved as well.
+      (!routine.area || canShow(checkFor(routine.area), preview)),
+  );
 
 /** A guide also needs a date and software version it was checked against. */
 export const guidesOn = (preview: boolean): Guide[] =>

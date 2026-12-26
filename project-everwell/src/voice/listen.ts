@@ -13,10 +13,10 @@ type Stop = () => void;
 
 interface PreviewDictation {
   start(): Promise<unknown>;
-  stop(): void;
+  stop(): Promise<unknown>;
   onPartial(listener: (text: string) => void): () => void;
   onFinal(listener: (text: string) => void): () => void;
-  onState?(listener: (state: string) => void): () => void;
+  onState?(listener: (now: { state: string; reason?: string }) => void): () => void;
 }
 
 let previewDictation: PreviewDictation | null = null;
@@ -25,7 +25,7 @@ export const preparePreviewListening = async (): Promise<void> => {
   const host = (globalThis as { claude?: { use(name: string): unknown } }).claude;
   if (!PREVIEW || !host) return;
   try {
-    previewDictation = (await host.use('dictation')) as PreviewDictation;
+    previewDictation = (await host.use('dictation')) as PreviewDictation | null;
   } catch {
     previewDictation = null;
   }
@@ -43,6 +43,10 @@ const listenInPreview = (dictation: PreviewDictation, { onWords, onEnd }: Listen
       settled = `${settled} ${text(part)}`.trim();
       onWords(settled);
     }),
+    dictation.onState?.(({ state, reason }) => {
+      // Stopped from outside the page, such as by switching tabs.
+      if (state === 'idle' && reason !== 'stopped') end(settled ? undefined : 'nothing-heard');
+    }),
   ];
   const end = (problem?: ListenProblem) => {
     if (ended) return;
@@ -54,9 +58,10 @@ const listenInPreview = (dictation: PreviewDictation, { onWords, onEnd }: Listen
     end(/denied|not_granted|not_allowed/.test(error?.code ?? '') ? 'not-allowed' : 'not-available'),
   );
   return () => {
-    dictation.stop();
-    // The last words arrive just after the stop.
-    setTimeout(() => end(settled ? undefined : 'nothing-heard'), 700);
+    const finish = () => end(settled ? undefined : 'nothing-heard');
+    // Waits for the last words, but not for ever.
+    setTimeout(finish, 4000);
+    dictation.stop().then(finish, finish);
   };
 };
 

@@ -71,12 +71,22 @@ export const PageScreen = ({ id }: { id: string }) => {
 export const Falls = () => {
   const steady = routineById('steady')!;
   const checks = canShow(FALLS_CHECKS);
+  const after = pageById('after-a-fall')!;
+  const rows = [
+    canShow(GETTING_UP) && GETTING_UP.title,
+    canShow(CANT_GET_UP) && CANT_GET_UP.title,
+    canShow(steady) && steady.name,
+    checks && 'Check your home',
+    checks && 'Your check-ups',
+    canShow(after) && after.title,
+  ].filter((row) => row !== false);
   return (
     <Screen
       back="Back to Move"
       title="Preventing falls"
-      speak={[steady.name, 'Check your home', 'Your check-ups', GETTING_UP.title, CANT_GET_UP.title, 'If you’ve had a fall']}
+      speak={rows.length > 0 ? rows : [APPROVING]}
     >
+      {rows.length === 0 ? <Txt>{APPROVING}</Txt> : null}
       <View>
         {canShow(GETTING_UP) ? (
           <Row title={GETTING_UP.title} about="One step at a time" onPress={() => go('Steps', { id: 'getting-up' })} />

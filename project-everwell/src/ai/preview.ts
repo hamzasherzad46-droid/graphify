@@ -26,12 +26,15 @@ export const askPreview = async (request: AiRequest): Promise<unknown> => {
   try {
     const sample = (await host()!.use('sample')) as {
       json(input: string, options: unknown): Promise<unknown>;
-    };
+    } | null;
+    // Null means this page can't ask Claude here, for instance when it's opened by someone else.
+    if (!sample) throw new AiError('off');
     return await sample.json(input, {
       cache: false,
       ...(image ? { images: [toBlob(image)] } : {}),
     });
   } catch (error) {
+    if (error instanceof AiError) throw error;
     const code = (error as { code?: string }).code ?? '';
     const why: AiFailure =
       code === 'rate_limited' ? 'busy' : /not_granted|not_declared|unavailable|unsupported/.test(code) ? 'off' : 'failed';

@@ -46,8 +46,13 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "preview:web": "EXPO_PUBLIC_MODE=preview expo export --platform web --output-dir dist/web",
-    "test:browser": "node tests/browser/walk.mjs"
+    "preview:web": "EXPO_PUBLIC_MODE=preview expo export --clear --platform web --output-dir dist/web",
+    "test:database": "supabase/tests/run.sh",
+    "check:release": "node scripts/check-release.mjs",
+    "preview:page": "npm run preview:web && node scripts/build-preview.mjs",
+    "release:web": "expo export --clear --platform web --output-dir dist/release",
+    "test:browser": "node tests/browser/walk.mjs",
+    "test:release": "node tests/browser/release.mjs"
   },
   "private": true
 }

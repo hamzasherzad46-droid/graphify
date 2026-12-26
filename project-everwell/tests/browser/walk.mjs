@@ -5,25 +5,16 @@
  *
  * Needs Playwright with Chromium. The AI is replaced with fixed replies, so nothing is sent anywhere.
  */
-import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { extname, join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { serve } from './serve.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const root = resolve('dist/web');
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.ttf': 'font/ttf' };
-const server = createServer((request, response) => {
-  let file = join(root, decodeURIComponent(request.url.split('?')[0]));
-  if (!file.startsWith(root) || !existsSync(file) || statSync(file).isDirectory()) file = join(root, 'index.html');
-  response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
-  createReadStream(file).pipe(response);
-});
-await new Promise((done) => server.listen(0, done));
-const url = `http://localhost:${server.address().port}/`;
+const { url, close } = await serve(process.env.BUILD ?? 'dist/web');
 
 const problems = [];
 const seen = new Set();
@@ -367,11 +358,13 @@ const memory = async (options) => {
   await me.press(/^Games/);
   await me.press(/^Word recall/);
   await me.check('Read these words');
+  const shown = (await page.locator('body').innerText()).split('\n');
+  const word = shown[shown.indexOf('I’ve read them') - 1];
   await me.press('I’ve read them');
   await me.check('Which words did you read?');
-  await page.getByRole('checkbox').first().click();
+  await me.choose(word, 'checkbox');
   await me.press('Check them');
-  await me.check('You remembered');
+  await me.check('You remembered 1 of');
   await me.press('Finish');
   await me.tab('Memory');
   await me.press(/^Games/);
@@ -562,7 +555,7 @@ await Promise.all(
   }),
 );
 await browser.close();
-server.close();
+close();
 console.log(`${seen.size} different screens checked, at four sizes.`);
 if (problems.length > 0) {
   console.log([...new Set(problems)].join('\n'));

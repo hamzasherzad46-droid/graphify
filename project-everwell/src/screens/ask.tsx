@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FAILURES } from '../ai/failures';
+import { CANT_GET_UP, GETTING_UP } from '../content/pages';
 import { areaById } from '../content/routines';
+import { canShow } from '../content/signoff';
 import { call, callContact, contactLabel } from '../lib/call';
 import { longDate } from '../lib/dates';
 import { back, go, openTab, push, swap } from '../nav/nav';
@@ -251,7 +253,7 @@ const EMERGENCIES = {
   },
   fall: {
     title: 'If you can’t get up, call 999',
-    text: ['Call 999 too if you may have hurt your head, back, neck or hip.', 'If you’re not hurt, we can show you how to get up.'],
+    text: ['Call 999 too if you may have hurt your head, back, neck or hip.'],
   },
   crisis: {
     title: 'Please talk to someone now',
@@ -266,7 +268,9 @@ const EMERGENCIES = {
 /** Shown without asking the AI, and it works without the internet. */
 export const EmergencyScreen = ({ which }: { which: keyof typeof EMERGENCIES }) => {
   const contact = useApp((state) => state.contact);
-  const { title, text } = EMERGENCIES[which];
+  const { title } = EMERGENCIES[which];
+  const canGetUp = which === 'fall' && canShow(GETTING_UP);
+  const text = [...EMERGENCIES[which].text, ...(canGetUp ? ['If you’re not hurt, we can show you how to get up.'] : [])];
   const serious = which !== 'unwell';
   return (
     <Screen speak={[title, ...text]} aloud>
@@ -286,11 +290,11 @@ export const EmergencyScreen = ({ which }: { which: keyof typeof EMERGENCIES }) 
       ) : null}
       {which === 'unwell' ? <Button label="Call 111" onPress={() => call('111', '111')} /> : null}
       <Button kind="stop" label="Call 999" onPress={() => call('999', '999')} />
-      {which === 'fall' ? (
-        <>
-          <Button kind="secondary" label="Show me how to get up" onPress={() => go('Steps', { id: 'getting-up' })} />
-          <Button kind="secondary" label="What to do while I wait" onPress={() => go('Steps', { id: 'cant-get-up' })} />
-        </>
+      {canGetUp ? (
+        <Button kind="secondary" label="Show me how to get up" onPress={() => go('Steps', { id: 'getting-up' })} />
+      ) : null}
+      {which === 'fall' && canShow(CANT_GET_UP) ? (
+        <Button kind="secondary" label="What to do while I wait" onPress={() => go('Steps', { id: 'cant-get-up' })} />
       ) : null}
       {contact ? <Button kind="secondary" label={contactLabel(contact)} onPress={callContact} /> : null}
       <LinkButton label="I don’t need this" onPress={() => openTab('Today')} />

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { IconName } from '../ui/icons';
 import type { ButtonKind } from '../ui/press';
 
 /** Things on screen right now. Nothing here is ever saved. */
@@ -16,17 +17,26 @@ export interface Dialog {
   actions: DialogAction[];
 }
 
+/** The button in the top corner: Back, Close, Stop or Settings. */
+export interface Way {
+  label: string;
+  run: () => void;
+  icon?: IconName;
+  warning?: boolean;
+}
+
 export interface Live {
-  /** What Read aloud says on this screen. */
+  /** What Listen says on this screen. */
   words: string;
   /** This screen is waiting for an answer, so a long pause may mean someone is stuck. */
   waiting: boolean;
+  way: Way | null;
   dialog: Dialog | null;
   /** A line above the bottom bar, with one button, such as Undo. */
   notice: { text: string; label?: string; run?: () => void; at: number } | null;
 }
 
-let live: Live = { words: '', waiting: false, dialog: null, notice: null };
+let live: Live = { words: '', waiting: false, way: null, dialog: null, notice: null };
 const listeners = new Set<() => void>();
 const hits = new Set<() => void>();
 

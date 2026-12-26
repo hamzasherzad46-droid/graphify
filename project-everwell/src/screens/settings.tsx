@@ -30,7 +30,7 @@ import { showDialog, showNotice } from '../state/live';
 import { eraseState, getState, setState, useApp } from '../state/store';
 import { useSubscription } from '../state/subscription';
 import { Field, Lines } from '../ui/bits';
-import { Button, Choice, LinkButton, Row } from '../ui/press';
+import { Button, Choice, LinkButton, Row, Rows } from '../ui/press';
 import { Screen } from '../ui/screen';
 import { Txt } from '../ui/text';
 import { speak } from '../voice/speak';
@@ -51,7 +51,7 @@ export const Settings = () => {
     ['Text size', TEXT_SIZES.find((size) => size.id === textSize)!.name, () => go('TextSize')],
     ['Voice', speakSteps ? 'Reads each step to you' : 'Only when you ask', () => go('Voice')],
     ['Someone you trust', contact?.name ?? 'Nobody yet', () => go('ContactEdit')],
-    ['Your answers', 'What you told us about you', () => go('Answers')],
+    ['Your answers', 'About you and your health', () => go('Answers')],
     ['Your subscription', active ? 'Active' : 'Not started', () => go('Subscription')],
     ['Backup', backup.on ? 'On' : 'Off', () => go('Backup')],
     ['Privacy', 'What we keep, and how to delete it', () => go('Privacy')],
@@ -59,11 +59,11 @@ export const Settings = () => {
   ];
   return (
     <Screen back="Back to Today" title="Settings" speak={rows.map(([title, about]) => `${title}: ${about}`)}>
-      <View>
+      <Rows>
         {rows.map(([title, about, open]) => (
           <Row key={title} title={title} about={about} onPress={open} />
         ))}
-      </View>
+      </Rows>
     </Screen>
   );
 };
@@ -205,7 +205,7 @@ export const SubscriptionScreen = () => {
         </Txt>
       ))}
       <Button label={busy ? 'One moment' : `Start for ${price} a month`} onPress={start} disabled={busy} />
-      <Txt>Your notes, the scam check, calling someone you trust and emergency help are always free.</Txt>
+      <Txt>Your reminders, the scam check, calling someone you trust and emergency help are always free.</Txt>
       <LinkButton
         label="I’ve already paid"
         onPress={async () => {
@@ -288,7 +288,7 @@ export const BackupScreen = () => {
     'You’ll need it if you lose this phone or get a new one. You can delete it at any time.',
   ];
   return (
-    <Screen back="Back to Settings" title={sent ? 'Type the code we sent' : 'Back up what you’ve told us'} speak={sent ? [] : what} page={sent ?? 'email'} waiting>
+    <Screen back="Back to Settings" title={sent ? 'Type the code we sent' : 'Back up Everwell'} speak={sent ? [] : what} page={sent ?? 'email'} waiting>
       {sent ? (
         <>
           <Txt>It’s in an email to {email.trim()}. It has six numbers. Never read it out to anyone who rings you.</Txt>
@@ -334,7 +334,7 @@ const PRIVACY = [
   'What you tell us stays on this phone, unless you turn on backup.',
   'When you ask a question we can’t answer ourselves, your words go to an AI company called Anthropic. They don’t go with your name.',
   'When you use Show me or Is this real?, your photo or message goes there too. Everwell doesn’t keep it. Anthropic may hold a copy for up to 30 days.',
-  'Your saved notes are only sent when you ask about them.',
+  'Your reminders are kept on this phone, and the phone rings them itself. They’re only sent when you ask a question about them.',
   'We never show adverts, and we never sell what we know about you.',
 ];
 

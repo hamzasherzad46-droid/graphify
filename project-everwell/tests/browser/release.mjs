@@ -38,9 +38,16 @@ const look = async (where, expected) => {
 const press = (name) =>
   page.getByRole('button', { name, exact: typeof name === 'string' }).last().click({ timeout: 4000 })
     .catch(() => problems.push(`couldn’t press ${name}`));
-const tab = (name) => page.getByRole('tab', { name }).click();
+/** The tabs step aside part-way through something, so this goes back first if it has to. */
+const tab = async (name) => {
+  for (let i = 0; i < 8 && !(await page.getByRole('tab').count()); i++) {
+    await page.getByRole('button', { name: /^(Back|Leave|Close|I don’t need this)/ }).first().click({ timeout: 4000 });
+    await page.waitForTimeout(40);
+  }
+  await page.getByRole('tab', { name }).click({ timeout: 4000 });
+};
 const ask = async (words) => {
-  await page.getByLabel('Or type your question').last().fill(words);
+  await page.getByLabel('Your question').last().fill(words);
   await press('Ask this');
 };
 
@@ -53,8 +60,8 @@ await press('Yes, keep them on this phone');
 await page.getByRole('checkbox', { name: 'Neck' }).click();
 await press('Next');
 for (let i = 0; i < 4; i++) await press('Skip this question');
-await look('Today', 'Today’s plan');
-await press('Start today’s plan');
+await look('Today', 'Reminders');
+await press(/^Start /);
 await look('Subscription', '£7.99 a month');
 await tab('Exercise');
 await look('Move', 'Where does it ache?');
@@ -68,16 +75,18 @@ await press(/^Preventing falls/);
 await look('Falls', 'still having this checked');
 await press('I’ve fallen now');
 await look('Fallen', 'If you can’t get up, call 999');
-await tab('Memory');
-await look('Memory', 'Tell us once');
+await tab('Reminders');
+await look('Reminders', 'Nothing yet');
+await press('Add a reminder');
+await look('Adding a reminder', 'What’s the reminder?');
 await tab('Scams');
 await look('Scams', 'There’s nothing here yet');
 await page.getByRole('radio', { name: 'Trickiest' }).click();
 await look('Trickiest scams', 'There’s nothing here yet');
-await press('Check something now');
+await press('Check it now');
 await look('Scam check', 'How did they get in touch?');
 await tab('Tech');
-await look('Tech help', 'Confused by a screen or a gadget?');
+await look('Tech help', 'Stuck on a screen?');
 await press('Ask');
 await press('I’d rather type');
 await ask('My knee aches');

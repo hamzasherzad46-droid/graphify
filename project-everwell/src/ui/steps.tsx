@@ -4,6 +4,7 @@ import { back as goBack } from '../nav/nav';
 import { Button } from './press';
 import { Screen } from './screen';
 import { Txt } from './text';
+import { colour, font } from './theme';
 
 export interface Step {
   text: string;
@@ -19,9 +20,22 @@ interface Props {
   doneLabel?: string;
   nextLabel?: string;
   backLabel?: string;
-  above?: ReactNode;
   below?: ReactNode;
 }
+
+/** How far along someone is, as words and as a row of bars. */
+export const Along = ({ at, of, what }: { at: number; of: number; what: string }) => (
+  <View style={styles.head}>
+    <View style={styles.bars} aria-hidden importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: of }, (_, i) => (
+        <View key={i} style={[styles.bar, i <= at && styles.barOn]} />
+      ))}
+    </View>
+    <Txt kind="meta">
+      {what}. Step {at + 1} of {of}
+    </Txt>
+  </View>
+);
 
 /** The one layout for every guide: a sentence at a time, "Step 2 of 6", Next and Back. */
 export const Steps = ({
@@ -31,7 +45,6 @@ export const Steps = ({
   doneLabel = 'Finish',
   nextLabel = 'Next',
   backLabel = 'Leave this',
-  above,
   below,
 }: Props) => {
   const [at, setAt] = useState(0);
@@ -39,14 +52,10 @@ export const Steps = ({
   const last = at === steps.length - 1;
   return (
     <Screen back={backLabel} speak={[`${title}. Step ${at + 1} of ${steps.length}`, step.text, step.note]} aloud={at > 0} page={at}>
-      <View style={styles.head}>
-        <Txt kind="strong">{title}</Txt>
-        <Txt kind="meta">
-          Step {at + 1} of {steps.length}
-        </Txt>
-      </View>
-      {above}
-      <Txt kind="big">{step.text}</Txt>
+      <Along at={at} of={steps.length} what={title} />
+      <Txt kind={step.text.length > 90 ? 'h2' : 'h1'} style={styles.step}>
+        {step.text}
+      </Txt>
       {step.note ? <Txt kind="strong">{step.note}</Txt> : null}
       {step.extra}
       <View style={styles.buttons}>
@@ -59,8 +68,12 @@ export const Steps = ({
 };
 
 const styles = StyleSheet.create({
-  head: { gap: 2 },
+  head: { gap: 10 },
+  bars: { flexDirection: 'row', gap: 5 },
+  bar: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colour.soft },
+  barOn: { backgroundColor: colour.main },
+  step: { fontFamily: font.strong },
   buttons: { flexDirection: 'row', gap: 12, marginTop: 8 },
-  small: { minWidth: 116 },
+  small: { minWidth: 104 },
   grow: { flex: 1 },
 });

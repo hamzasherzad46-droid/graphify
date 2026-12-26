@@ -1,15 +1,23 @@
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { closeDialog, useLive } from '../state/live';
 import { Button } from './press';
 import { Txt } from './text';
 import { colour, MARGIN, RADIUS, WIDTH } from './theme';
 
-/** Covers the screen but not the bottom bar, so Read aloud and Ask stay where they are. */
+/** Covers the screen but not the top bar, so Listen and Ask stay where they are. */
 export const DialogHost = () => {
   const dialog = useLive((live) => live.dialog);
+  const insets = useSafeAreaInsets();
   if (!dialog) return null;
   return (
-    <View style={styles.shade} accessibilityViewIsModal role="dialog" aria-modal aria-label={dialog.title}>
+    <View
+      style={[styles.shade, { paddingBottom: Math.max(insets.bottom, MARGIN - 8) }]}
+      accessibilityViewIsModal
+      role="dialog"
+      aria-modal
+      aria-label={dialog.title}
+    >
       <View style={styles.panel}>
         <Txt kind="h2" accessibilityLiveRegion="assertive">
           {dialog.title}
@@ -40,16 +48,16 @@ const styles = StyleSheet.create({
   shade: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colour.shade,
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
     padding: MARGIN - 8,
   },
   panel: {
-    backgroundColor: colour.page,
+    backgroundColor: colour.card,
     borderRadius: RADIUS + 6,
-    padding: MARGIN,
+    padding: 24,
     gap: 14,
     width: '100%',
-    maxWidth: WIDTH - 80,
+    maxWidth: WIDTH - 24,
     alignSelf: 'center',
   },
   big: { letterSpacing: 0.5 },

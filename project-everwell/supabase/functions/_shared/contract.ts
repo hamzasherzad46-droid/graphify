@@ -166,7 +166,7 @@ If you are torn between "health" and something else, choose "health". If you are
 
 Only for "tech" and "chat", fill in "answer" with one or two sentences. If a "tech" answer needs doing on a device, put each action in "steps", one action per step, at most 8. Use the device they have if it is given. For every other kind, leave "answer" and "steps" empty.
 
-What this app can do: Today has a short daily plan. Move has gentle exercise. Memory saves things they tell it, and has names, faces and games. Tech help has Show me for a photo of a confusing screen, a check for scams, and lessons about AI.`,
+What this app can do: Today has a short daily plan. Exercise has gentle movements. Reminders keeps jobs with a day and time, things they want to remember, and names and faces. Exercise also has games. Tech help has Show me for a photo of a confusing screen, a check for scams, and lessons about AI.`,
 
   show_me: `Someone has taken a photo of a screen or a gadget they find confusing. Help with one step at a time.
 

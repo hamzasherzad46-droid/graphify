@@ -12,9 +12,9 @@ import {
   StepsScreen,
 } from '../screens/care';
 import { ContactEdit } from '../screens/contact';
-import { GameScreen } from '../screens/games';
+import { Games, GameScreen } from '../screens/games';
 import { Devices, Guides, GuideScreen, Lessons, LessonScreen } from '../screens/learn';
-import { Games, MemoryTab, NoteEdit, Notes, People, PersonEdit, Remember } from '../screens/memory';
+import { NoteEdit, Notes, People, PersonEdit, Remember, RemindersTab } from '../screens/reminders';
 import { Check, Finish, MoveTab, Ready, Session, Sessions, WeekScreen } from '../screens/move';
 import {
   About,
@@ -41,7 +41,7 @@ export const SCREENS: { [T in keyof Routes]: ScreenFor<T> } = {
   Setup,
   Today,
   Move: MoveTab,
-  Memory: MemoryTab,
+  Reminders: RemindersTab,
   Scams: ScamsTab,
   Tech: TechTab,
   Ask,

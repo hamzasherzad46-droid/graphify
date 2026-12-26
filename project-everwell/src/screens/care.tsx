@@ -25,7 +25,7 @@ import { showDialog, showNotice } from '../state/live';
 import { getState, setState, useApp } from '../state/store';
 import type { PainFeeling } from '../state/types';
 import { Draft, Lines, Sources, SpeakField } from '../ui/bits';
-import { Button, Choice, LinkButton, Row } from '../ui/press';
+import { Button, Choice, LinkButton, Row, Rows } from '../ui/press';
 import { Screen } from '../ui/screen';
 import { Steps } from '../ui/steps';
 import { Txt } from '../ui/text';
@@ -55,7 +55,6 @@ export const PageScreen = ({ id }: { id: string }) => {
       title={page.title}
       speak={page.sections.flatMap((s) => [s.heading, s.text, ...(s.list ?? [])])}
     >
-      <Draft item={page} by="a GP, nurse or pharmacist" />
       {page.sections.map((section, i) => (
         <View key={section.heading ?? i} style={styles.section}>
           {section.heading ? <Txt kind="h2">{section.heading}</Txt> : null}
@@ -64,6 +63,7 @@ export const PageScreen = ({ id }: { id: string }) => {
         </View>
       ))}
       <Sources ids={page.sources} item={page} />
+      <Draft item={page} by="a GP, nurse or pharmacist" />
     </Screen>
   );
 };
@@ -87,7 +87,7 @@ export const Falls = () => {
       speak={rows.length > 0 ? rows : [APPROVING]}
     >
       {rows.length === 0 ? <Txt>{APPROVING}</Txt> : null}
-      <View>
+      <Rows>
         {canShow(GETTING_UP) ? (
           <Row title={GETTING_UP.title} about="One step at a time" onPress={() => go('Steps', { id: 'getting-up' })} />
         ) : null}
@@ -104,7 +104,7 @@ export const Falls = () => {
           </>
         ) : null}
         <PageRow id="after-a-fall" />
-      </View>
+      </Rows>
       <Button kind="warning" label="I’ve fallen now" onPress={() => go('Emergency', { which: 'fall' })} />
     </Screen>
   );
@@ -152,7 +152,6 @@ export const HomeCheck = () => {
       <Txt kind="meta">
         Room {at + 1} of {HOME_CHECK.length}
       </Txt>
-      <Draft item={FALLS_CHECKS} by="a physiotherapist" />
       <Txt>Tick what’s already right.</Txt>
       <View style={styles.list}>
         {room.items.map((item) => (
@@ -166,6 +165,7 @@ export const HomeCheck = () => {
         ))}
       </View>
       <Button label={at === HOME_CHECK.length - 1 ? 'See what’s left' : 'Next room'} onPress={() => setAt(at + 1)} />
+      <Draft item={FALLS_CHECKS} by="a physiotherapist" />
     </Screen>
   );
 };
@@ -175,7 +175,6 @@ export const CheckUps = () => {
   const intro = 'Keeping up with these can help you stay steady. Press one when you’ve had it, and we’ll note the date.';
   return (
     <Screen back="Back" title="Your check-ups" speak={[intro, ...CHECK_UPS.flatMap((c) => [c.name, c.why])]}>
-      <Draft item={FALLS_CHECKS} by="a GP, nurse or pharmacist" />
       <Txt>{intro}</Txt>
       {CHECK_UPS.map(({ id, name, why }) => {
         const at = checkUps[id];
@@ -205,6 +204,7 @@ export const CheckUps = () => {
         );
       })}
       <Sources ids={FALLS_CHECKS.sources} item={FALLS_CHECKS} />
+      <Draft item={FALLS_CHECKS} by="a GP, nurse or pharmacist" />
     </Screen>
   );
 };
@@ -227,9 +227,9 @@ export const StepsScreen = ({ id }: { id: 'getting-up' | 'cant-get-up' | 'safe-p
       title={guide.title}
       steps={guide.steps}
       onDone={back}
-      above={<Draft item={guide} by="a physiotherapist" />}
       below={
         <>
+          <Draft item={guide} by="a physiotherapist" />
           <Button kind="stop" label="Call 999" onPress={() => call('999', '999')} />
           <Sources ids={guide.sources} item={guide} />
         </>
@@ -246,14 +246,14 @@ export const Bones = () => {
       title="Strong bones"
       speak={[bones.name, 'Food for strong bones', 'Vitamin D in winter', 'Moving safely with osteoporosis']}
     >
-      <View>
+      <Rows>
         {canShow(bones) ? (
           <Row title={bones.name} about={bones.about} onPress={() => startRoutine('bones')} />
         ) : null}
         <PageRow id="bone-food" />
         <PageRow id="vitamin-d" />
         <PageRow id="osteoporosis" />
-      </View>
+      </Rows>
     </Screen>
   );
 };
@@ -264,12 +264,12 @@ export const Pain = () => (
     title="Long-term pain"
     speak={['Pace a job', 'Pain diary', 'Living with long-term pain', 'Joints may be sore at first']}
   >
-    <View>
+    <Rows>
       <Row title="Pace a job" about="Split it into parts, with rests" onPress={() => go('Pacing')} />
       <Row title="Pain diary" about="One press a day, to show your GP" onPress={() => go('Diary')} />
       <PageRow id="living-with-pain" />
       <PageRow id="sore-at-first" />
-    </View>
+    </Rows>
   </Screen>
 );
 
@@ -317,21 +317,18 @@ export const Pacing = () => {
   );
   return (
     <Screen
-      back="Start again"
-      onBack={() => {
-        setJob(null);
-        setHurts(null);
-      }}
+      back="Back"
+      onBack={() => setHurts(null)}
       title={parts.length === 1 ? 'You can do it in one go' : `Do it in ${parts.length} parts`}
       speak={[...lines, 'Rest even if you feel fine']}
       page="result"
       aloud
     >
-      <Draft item={page} by="a physiotherapist" />
       <Lines items={lines} />
       <Txt>Rest even if you feel fine. Stop sooner if it starts to hurt.</Txt>
       <Button label="Finish" onPress={back} />
       <Sources ids={page.sources} item={page} />
+      <Draft item={page} by="a physiotherapist" />
     </Screen>
   );
 };
@@ -418,11 +415,11 @@ export const Diary = () => {
       {pain.length > 0 ? (
         <>
           <Txt kind="h2">In the last 28 days</Txt>
-          <View>
+          <Rows>
             {counts.map(([label, n]) => (
               <Row key={label} title={label} note={n === 1 ? '1 time' : `${n} times`} />
             ))}
-          </View>
+          </Rows>
           <Button label="Print a page for my GP" onPress={print} />
           <Txt kind="h2">Everything you’ve added</Txt>
           {newest.map((entry) => (

@@ -11,11 +11,11 @@ import { guidesOn } from '../rules/plan';
 import { finishGuide, finishLesson } from '../state/actions';
 import { setState, useApp } from '../state/store';
 import { Draft } from '../ui/bits';
-import { Button, Row } from '../ui/press';
+import { Button, Row, Rows } from '../ui/press';
 import { Screen } from '../ui/screen';
 import { Steps } from '../ui/steps';
 import { Txt } from '../ui/text';
-import { colour, RADIUS } from '../ui/theme';
+import { colour, RADIUS_SMALL } from '../ui/theme';
 
 export const Devices = () => {
   const mine = useApp((state) => state.device);
@@ -28,7 +28,7 @@ export const Devices = () => {
       speak={list.map((device) => `${device.name}. ${device.hint}`)}
       waiting
     >
-      <View>
+      <Rows>
         {list.map(({ id, name, hint }) => (
           <Row
             key={id}
@@ -42,7 +42,7 @@ export const Devices = () => {
             }}
           />
         ))}
-      </View>
+      </Rows>
     </Screen>
   );
 };
@@ -53,7 +53,7 @@ export const Guides = ({ device }: { device: Device }) => {
   const list = guidesOn(PREVIEW).filter((guide) => guide.device === device);
   return (
     <Screen back="Back" title={name} speak={list.map((guide) => guide.title)} waiting>
-      <View>
+      <Rows>
         {list.map((guide) => (
           <Row
             key={guide.id}
@@ -63,7 +63,7 @@ export const Guides = ({ device }: { device: Device }) => {
             onPress={() => go('Guide', { id: guide.id })}
           />
         ))}
-      </View>
+      </Rows>
     </Screen>
   );
 };
@@ -99,17 +99,12 @@ export const GuideScreen = ({ id }: { id: string }) => {
         finishGuide(id);
         back();
       }}
-      above={
-        guide.checked ? null : (
-          <View style={styles.draft}>
-            <Txt kind="meta">Draft. Still to be tried on a real device.</Txt>
-          </View>
-        )
-      }
       below={
         <Txt kind="meta">
-          {guide.checked ? `Last checked ${longDate(guide.checked.date)}, on ${guide.checked.software}. ` : ''}
-          We’ll never ask for a password, or for control of your screen.
+          We’ll never ask for a password, or for control of your screen.{' '}
+          {guide.checked
+            ? `Last checked ${longDate(guide.checked.date)}, on ${guide.checked.software}.`
+            : 'Draft. Still to be tried on a real device.'}
         </Txt>
       }
     />
@@ -127,7 +122,7 @@ export const Lessons = () => {
       waiting
     >
       <Txt>Short lessons, read to you. Each one ends with something to try.</Txt>
-      <View>
+      <Rows>
         {list.map((lesson) => (
           <Row
             key={lesson.id}
@@ -136,7 +131,7 @@ export const Lessons = () => {
             onPress={() => go('Lesson', { id: lesson.id })}
           />
         ))}
-      </View>
+      </Rows>
     </Screen>
   );
 };
@@ -155,7 +150,7 @@ export const LessonScreen = ({ id }: { id: string }) => {
         backLabel="Back"
         doneLabel="Have a go"
         onDone={() => setPractising(true)}
-        above={<Draft item={lesson} by="an editor" />}
+        below={<Draft item={lesson} by="an editor" />}
       />
     );
 
@@ -198,6 +193,5 @@ export const LessonScreen = ({ id }: { id: string }) => {
 };
 
 const styles = StyleSheet.create({
-  other: { gap: 12, backgroundColor: colour.bar, borderRadius: RADIUS, padding: 16 },
-  draft: { backgroundColor: colour.bar, borderRadius: RADIUS, paddingVertical: 8, paddingHorizontal: 12 },
+  other: { gap: 12, backgroundColor: colour.card, borderRadius: RADIUS_SMALL, padding: 20 },
 });

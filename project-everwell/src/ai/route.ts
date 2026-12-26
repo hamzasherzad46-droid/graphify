@@ -7,16 +7,17 @@ import { findArea } from '../rules/bodyArea';
 import { type Emergency, findEmergency } from '../rules/emergency';
 import { bestNote, looksLikeQuestion, noteToSave } from '../rules/notes';
 import { guidesOn } from '../rules/plan';
+import { readReminder } from '../rules/reminders';
 import { asksAboutScam } from '../rules/scam';
 import { findSecret, type Secret } from '../rules/secrets';
 import { tidy } from '../rules/text';
-import type { Note } from '../state/types';
+import type { Note, When } from '../state/types';
 import type { Turn } from '../../supabase/functions/_shared/contract';
 import type { Ai } from './client';
 
 export type Reply =
   | { kind: 'emergency'; which: Exclude<Emergency, null> }
-  | { kind: 'save'; text: string }
+  | { kind: 'save'; text: string; when?: When }
   | { kind: 'secret'; secret: Exclude<Secret, null> }
   | { kind: 'note'; note: Note }
   | { kind: 'noNote' }
@@ -88,6 +89,8 @@ export const answerHere = (said: string, { notes, device, preview }: Context): R
   if (emergency) return { kind: 'emergency', which: emergency };
 
   const secret = findSecret(said);
+  const job = readReminder(said);
+  if (job) return secret ? { kind: 'secret', secret } : { kind: 'save', ...job };
   const save = noteToSave(said);
   if (save) return secret ? { kind: 'secret', secret } : { kind: 'save', text: save };
 

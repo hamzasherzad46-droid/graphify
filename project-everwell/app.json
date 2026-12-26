@@ -6,7 +6,7 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#FFCB2E",
+    "backgroundColor": "#FFD84A",
     "scheme": "everwell",
     "ios": {
       "supportsTablet": true,
@@ -20,7 +20,7 @@
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#FFCB2E",
+        "backgroundColor": "#FFD84A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -45,7 +45,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#FFCB2E"
+          "backgroundColor": "#FFD84A"
         }
       ],
       [
@@ -61,6 +61,14 @@
           "cameraPermission": "Everwell uses the camera when you take a photo of something confusing, or of someone to remember.",
           "photosPermission": "Everwell only uses the photos you choose.",
           "microphonePermission": "Everwell listens only while you’re pressing Ask or saying something to remember."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#121316",
+          "enableBackgroundRemoteNotifications": false
         }
       ],
       "expo-iap",

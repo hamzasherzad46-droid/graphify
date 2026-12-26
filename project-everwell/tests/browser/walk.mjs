@@ -102,8 +102,9 @@ const measure = () => {
     if (box.right > width + 1) bad.push(`"${el.textContent.slice(0, 40)}" runs off the side`);
     if (el.scrollWidth > el.clientWidth + 2 && style.display !== 'inline') bad.push(`"${el.textContent.slice(0, 40)}" is cut off`);
   }
+  // One main button to a screen. The black news card is a card, with a card's corners.
   const main = [...top.querySelectorAll('button,[role=button]')].filter(
-    (el) => visible(el) && getComputedStyle(el).backgroundColor === 'rgb(11, 59, 191)' && !/^Card/.test(el.getAttribute('aria-label') ?? ''),
+    (el) => visible(el) && el.getAttribute('role') !== 'radio' && getComputedStyle(el).borderRadius === '34px' && getComputedStyle(el).backgroundColor === 'rgb(18, 19, 22)' && !/^Card/.test(el.getAttribute('aria-label') ?? ''),
   );
   if (main.length > 1) bad.push(`has ${main.length} main buttons: ${main.map((el) => el.textContent).join(', ')}`);
   return bad;
@@ -129,7 +130,16 @@ const open = async ({ width = 390, height = 844, size } = {}) => {
       });
     },
     choose: (name, role = 'radio') => page.getByRole(role, { name, exact: true }).last().click({ timeout: 4000 }),
-    tab: (name) => page.getByRole('tab', { name }).click(),
+    /** The tabs step aside part-way through something, so this goes back first if it has to. */
+    tab: async (name) => {
+      for (let i = 0; i < 8 && !(await page.getByRole('tab').count()); i++) {
+        await page.getByRole('button', { name: /^(Back|Leave|Close)/ }).first().click({ timeout: 4000 }).catch(() => {
+          throw new Error(`${label}: no way back from "${me.at}"`);
+        });
+        await page.waitForTimeout(40);
+      }
+      await page.getByRole('tab', { name }).click();
+    },
     at: '',
     /** Waits for a screen, measures it, hears it, and takes its picture. */
     check: async (words, { quiet } = {}) => {
@@ -140,10 +150,10 @@ const open = async ({ width = 390, height = 844, size } = {}) => {
       await page.waitForTimeout(40);
       for (const bad of await page.evaluate(measure)) problems.push(`${label}: "${words}" ${bad}`);
       if (!quiet) {
-        const stop = page.getByRole('button', { name: 'Stop reading' });
+        const stop = page.getByRole('button', { name: 'Quiet' });
         if (await stop.count()) await stop.click().catch(() => {});
         await page.evaluate(() => (window.spoken = []));
-        await me.press('Read aloud');
+        await me.press('Listen');
         await page.waitForTimeout(20);
         const said = await page.evaluate(() => window.spoken.join(' '));
         if (said.length < 5) problems.push(`${label}: "${words}" has nothing to read aloud`);
@@ -160,7 +170,7 @@ const example = async (options) => {
   const me = await open(options);
   await me.check('Welcome to Everwell');
   await me.press('Look around with an example');
-  await me.check('Today’s plan');
+  await me.check('Steady on your feet');
   if (options?.size) {
     await me.press('Settings');
     await me.press(/^Text size/);
@@ -201,7 +211,7 @@ const setup = async (options) => {
   await me.check('Arthur');
   await me.check('Easy knee movements');
   // Having fallen keeps every movement seated.
-  await me.press(/^Easy knee movements/);
+  await me.press('Start Easy knee movements');
   await me.check('Before we start');
   await me.press('None of these');
   await me.check('Seated');
@@ -214,7 +224,7 @@ const setup = async (options) => {
 
 const move = async (options) => {
   const me = await example(options);
-  await me.press('Start today’s plan');
+  await me.press('Start Steady on your feet');
   await me.check('Check you have');
   await me.press('I’m ready');
   await me.check('Step 1 of 6');
@@ -235,7 +245,7 @@ const move = async (options) => {
   await me.press('Harder');
   await me.check('As you felt worse');
   await me.press('Back to Today');
-  await me.check('Carry on with Matching pairs');
+  await me.check('Matching pairs');
 
   await me.tab('Exercise');
   await me.check('Where does it ache?');
@@ -261,7 +271,7 @@ const move = async (options) => {
   await me.press('I’m all right, I’ll finish here');
   await me.press('Ask');
   await me.press('I’d rather type');
-  await me.page.getByLabel('Or type your question').last().fill('How do I open a stiff jar?');
+  await me.page.getByLabel('Your question').last().fill('How do I open a stiff jar?');
   await me.press('Ask this');
   await me.check('jar opener');
   await me.tab('Exercise');
@@ -288,6 +298,7 @@ const move = async (options) => {
   await me.press('Back');
   await me.press('I’ve fallen now');
   await me.check('If you can’t get up, call 999');
+  await me.press('I don’t need this');
   await me.tab('Exercise');
   await me.press(/^Strong bones/);
   await me.check('Food for strong bones');
@@ -315,44 +326,110 @@ const move = async (options) => {
   await me.press('Undo');
   await me.check('Sore after the shops');
   await me.tab('Exercise');
-  await me.press(/this week$/);
+  await me.press(/done this week$/);
   await me.check('The aim is to move a little every day');
   await me.page.context().close();
 };
 
-const memory = async (options) => {
+const reminders = async (options) => {
   const me = await example(options);
   const { page } = me;
-  await me.tab('Memory');
-  await me.check('Tell us once. Ask us any time.');
-  await me.press('Show the name');
-  await me.check('Jean');
-  await me.press('Remember something');
-  await me.check('What should we remember?');
-  await page.getByLabel('Say it in your own words').fill('my PIN is 4821');
+  await me.tab('Reminders');
+  await me.check('Coming up');
+  await me.press('Add a reminder');
+  await me.check('What’s the reminder?');
+  await page.getByLabel('Say it or type it').fill('my PIN is 4821');
   await me.press('Next');
   await me.check('We won’t keep that');
-  await me.press('Remember something else');
-  await page.getByLabel('Say it in your own words').fill('the boiler man is called Dave');
+  await me.press('Start again');
+  await page.getByLabel('Say it or type it').fill('ring the surgery tomorrow at half past 9');
   await me.press('Next');
-  await me.check('Is this right?');
-  await me.press('Yes, remember it');
-  await me.check('The boiler man is called Dave.');
-  await me.press(/^The boiler man/);
-  await me.check('Change this');
-  await me.press('Delete this');
+  await me.check('We’ll remind you tomorrow at 9:30 am.');
+  await me.press('Later time');
+  await me.check('We’ll remind you tomorrow at 9:45 am.');
+  await me.choose('Every week');
+  await me.press('Later day');
+  await me.check('We’ll remind you every ');
+  await me.choose('Every day');
+  await me.check('We’ll remind you every day at 9:45 am.');
+  await me.choose('Another day');
+  await me.press('Later day');
+  await me.choose('Tomorrow');
+  await me.press('Save');
+  await me.check('Tomorrow, 9:45 am');
+  await me.press(/^Ring the surgery/);
+  await me.check('Change it');
+  await me.press('Earlier time');
+  await me.press('Save');
+  await me.check('Tomorrow, 9:30 am');
+  await me.press(/^Ring the surgery/);
+  await me.press('Delete it');
   await me.check('Deleted');
   await me.press('Undo');
+  await me.check('Ring the surgery');
+  await me.press('Add a reminder');
+  await page.getByLabel('Say it or type it').fill('the boiler man is called Dave');
+  await me.press('Next');
+  await me.choose('No date');
+  await me.check('No alarm. We’ll keep it');
+  await me.press('Save');
   await me.check('The boiler man is called Dave.');
-  await me.tab('Memory');
-  await me.press(/^Who’s who/);
+  await page.getByRole('checkbox', { name: 'Done: Ring Sarah' }).click();
+  await me.tab('Today');
+  await me.check('Ring Sarah');
+  if ((await page.getByRole('checkbox', { name: 'Done: Ring Sarah' }).getAttribute('aria-checked')) !== 'true')
+    problems.push('Ticking a reminder off does not show on Today');
+  await me.tab('Reminders');
+  for (const fact of ['my hat is on the hook', 'the stopcock is under the sink']) {
+    await me.press('Add a reminder');
+    await page.getByLabel('Say it or type it').fill(fact);
+    await me.press('Next');
+    await me.choose('No date');
+    await me.press('Save');
+  }
+  await me.press('See them all');
+  await me.check('All reminders');
+  await page.getByLabel('Find one').fill('glasses');
+  await me.check('blue tin');
+  await me.press('Back');
+  await me.press(/See everyone$/);
   await me.check('Bill and Tom');
   await me.press('Change Jean');
   await me.check('One thing to remember');
   await page.getByLabel('Their name').fill('Jean Bell');
   await me.press('Save');
   await me.check('Jean Bell');
-  await me.tab('Memory');
+  await page.context().close();
+};
+
+/** A reminder comes up by itself on whatever screen is open, and stays until it's answered. */
+const due = async () => {
+  const me = await open();
+  const { page } = me;
+  await page.clock.install({ time: new Date('2026-12-28T14:59:50') });
+  await page.reload();
+  await me.press('Look around with an example');
+  await me.press('Add a reminder');
+  await page.getByLabel('Say it or type it').fill('ring Pat at 3');
+  await me.press('Next');
+  await page.getByText('today at 3:00').waitFor({ timeout: 4000 });
+  await me.press('Save');
+  await me.tab('Tech');
+  await page.clock.runFor(15_000);
+  await page.getByRole('dialog', { name: 'Ring Pat' }).waitFor({ timeout: 4000 });
+  if (shots) await page.screenshot({ path: join(shots, 'due.png') });
+  await page.clock.runFor(120_000);
+  if (!(await page.getByRole('dialog', { name: 'Ring Pat' }).count())) problems.push('A due reminder went away by itself');
+  await me.press('Done');
+  await me.tab('Reminders');
+  await page.getByRole('checkbox', { name: 'Done: Ring Pat', checked: true }).waitFor({ timeout: 4000 });
+  await page.context().close();
+};
+
+const games = async (options) => {
+  const me = await example(options);
+  const { page } = me;
+  await me.tab('Exercise');
   await me.press(/^Games/);
   await me.check('Nobody has shown that games like these');
 
@@ -375,7 +452,8 @@ const memory = async (options) => {
     for (const n of pair) if (/face down/.test(await card(n).getAttribute('aria-label').catch(() => ''))) await card(n).click();
   }
   await me.check('That’s the end of the game');
-  await me.tab('Memory');
+  await me.press('Back to Today');
+  await me.tab('Exercise');
   await me.press(/^Games/);
   await me.press(/^Word recall/);
   await me.check('Read these words');
@@ -387,13 +465,14 @@ const memory = async (options) => {
   await me.press('Check them');
   await me.check('You remembered 1 of');
   await me.press('Finish');
-  await me.tab('Memory');
+  await me.press('Back to Today');
+  await me.tab('Exercise');
   await me.press(/^Games/);
   await me.press(/^What comes next/);
   await me.check('Question 1 of 5');
-  await page.getByRole('button').filter({ hasNotText: /Leave|Read|Ask/ }).first().click();
+  await page.getByRole('button').filter({ hasNotText: /Leave|Listen|Ask/ }).first().click();
   await me.check('It’s ', { quiet: true }).catch(() => me.check('it’s '));
-  await me.tab('Memory');
+  await me.tab('Exercise');
   await me.press(/^Games/);
   await me.press(/^Names and faces/);
   await me.check('Photo 1 of 2');
@@ -414,7 +493,7 @@ const tech = async (options) => {
   const me = await example(options);
   const { page } = me;
   await me.tab('Tech');
-  await me.check('Confused by a screen or a gadget?');
+  await me.check('Stuck on a screen?');
   await me.press('Show me');
   await me.check('Cover any bank details');
   const picking = page.waitForEvent('filechooser');
@@ -448,8 +527,8 @@ const tech = async (options) => {
 const scams = async (options) => {
   const me = await example(options);
   const { page } = me;
-  await me.press('See all scam news');
-  await me.check('What’s going round at the moment.');
+  await me.press('More scam news');
+  await me.check('Going round now.');
   await me.press(/^A text saying your Apple Pay/);
   await me.check('Forward the text to 7726');
   await me.press('Back');
@@ -461,7 +540,7 @@ const scams = async (options) => {
   await me.check('Nothing has been rung');
   await me.press('Close');
   await me.tab('Scams');
-  await me.press('Check something now');
+  await me.press('Check it now');
   await me.check('Show us the message or advert');
   await page.getByLabel('What does it say?').fill('Hi Mum, new number. Send £850 today. Don’t tell Dad.');
   await me.press('Check it');
@@ -469,12 +548,12 @@ const scams = async (options) => {
   await me.press('Report it');
   await me.check('Report Fraud on 0300 123 2040');
   await me.tab('Scams');
-  await me.press('Check something now');
+  await me.press('Check it now');
   await page.getByLabel('What does it say?').fill('See you on Sunday, love Jean');
   await me.press('Check it');
   await me.check('Be careful with this one.');
   await me.tab('Scams');
-  await me.press('Check something now');
+  await me.press('Check it now');
   await me.press(/^It was a phone call/);
   await me.check('How did they get in touch?');
   await me.press('A phone call');
@@ -499,7 +578,7 @@ const askThings = async (options) => {
   const me = await example(options);
   const { page } = me;
   const say = async (words) => {
-    await page.getByLabel('Or type your question').fill(words);
+    await page.getByLabel('Your question').fill(words);
     await me.press('Ask this');
   };
   await me.press('Ask');
@@ -526,7 +605,7 @@ const askThings = async (options) => {
   await say('I’ve got chest pain');
   await me.check('Call 999 now');
   await me.press('I don’t need this');
-  await me.check('Today’s plan');
+  await me.check('Steady on your feet');
   await page.context().close();
 };
 
@@ -576,11 +655,11 @@ const stuck = async () => {
   await page.context().close();
 };
 
-const walks = { setup, move, memory, scams, tech, askThings, settings };
+const walks = { setup, move, reminders, games, scams, tech, askThings, settings };
 const jobs = [];
 for (const options of [{}, { width: 360, height: 640 }, { width: 390, size: 'Largest' }, { width: 1024, height: 768 }])
   for (const [name, walk] of Object.entries(walks)) jobs.push([`${name} ${JSON.stringify(options)}`, () => walk(options)]);
-jobs.push(['stuck', stuck]);
+jobs.push(['stuck', stuck], ['due', due]);
 
 const only = process.env.ONLY;
 const queue = jobs.filter(([name]) => !only || name.includes(only));

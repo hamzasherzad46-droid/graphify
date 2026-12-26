@@ -18,11 +18,13 @@ import { getState, setState, useApp } from '../state/store';
 import type { Feel, NextTime } from '../state/types';
 import { Draft, Lines, Sources } from '../ui/bits';
 import { Icon } from '../ui/icon';
-import { Photo, PhotoNeeded } from '../ui/photo';
-import { Button, Choice, LinkButton, Press, Row, Tick } from '../ui/press';
+import { Card } from '../ui/card';
+import { Photo } from '../ui/photo';
+import { Button, Choice, LinkButton, Press, Row, Rows } from '../ui/press';
 import { Screen } from '../ui/screen';
+import { Along } from '../ui/steps';
 import { Txt } from '../ui/text';
-import { colour, FIELD, MARGIN, RADIUS, WIDTH } from '../ui/theme';
+import { colour, RADIUS, RADIUS_SMALL } from '../ui/theme';
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -35,24 +37,25 @@ const WeekStrip = () => {
   const done = days.filter(Boolean).length;
   const words = done === 0 ? 'No sessions yet this week' : `${done} ${done === 1 ? 'day' : 'days'} done this week`;
   return (
-    <Press onPress={() => go('Week')} style={({ pressed }) => [styles.week, pressed && styles.weekPressed]}>
-      <View style={styles.days} aria-hidden importantForAccessibility="no-hide-descendants">
-        {days.map((active, day) => (
-          <View key={day} style={styles.day}>
-            <Txt capped kind={day === today ? 'tabOn' : 'tab'}>
-              {DAYS[day]}
-            </Txt>
-            <View style={[styles.dot, active && styles.dotDone, day === today && !active && styles.dotToday]}>
-              {active ? <Tick ink={colour.onMain} /> : null}
-            </View>
-          </View>
-        ))}
-      </View>
+    <Press onPress={() => go('Week')} style={({ pressed }) => [styles.week, pressed && styles.pressed]}>
       <View style={styles.weekWords}>
         <Txt kind="strong" style={styles.grow}>
           {words}
         </Txt>
-        <Icon name="next" size={20} />
+        <Icon name="next" size={18} ink={colour.quiet} />
+      </View>
+      <View style={styles.days} aria-hidden importantForAccessibility="no-hide-descendants">
+        {days.map((active, day) => (
+          <View key={day} style={[styles.day, active && styles.dayDone, day === today && !active && styles.dayToday]}>
+            {active ? (
+              <Icon name="tick" size={20} />
+            ) : (
+              <Txt capped kind={day === today ? 'tabOn' : 'tab'}>
+                {DAYS[day]}
+              </Txt>
+            )}
+          </View>
+        ))}
       </View>
     </Press>
   );
@@ -63,48 +66,46 @@ export const MoveTab = () => {
   // The ones they've told us about come first.
   const areas = [...AREAS].sort((a, b) => Number(aches.includes(b.id)) - Number(aches.includes(a.id)));
   const more = [
-    { title: 'Preventing falls', about: 'Your home, your check-ups, and how to get up', open: () => go('Falls'), on: true },
-    { title: 'Strong bones', about: 'Movements, meals and vitamin D', open: () => go('Bones'), on: isOn('boneHealth') },
-    { title: 'Long-term pain', about: 'Pacing yourself, and a pain diary', open: () => go('Pain'), on: isOn('painDiary') },
+    { title: 'Preventing falls', open: () => go('Falls'), on: true },
+    { title: 'Strong bones', open: () => go('Bones'), on: isOn('boneHealth') },
+    { title: 'Long-term pain', open: () => go('Pain'), on: isOn('painDiary') },
+    { title: 'Games for your mind', open: () => go('Games'), on: true },
   ].filter((row) => row.on);
   return (
     <Screen
-      tab="Move"
       title="Exercise"
       speak={[
         'Where does it ache? Choose one, or press Ask and tell us.',
         areas.map((a) => a.name).join(', '),
         'Nothing aches today',
-        ...more.map((row) => `${row.title}. ${row.about}`),
+        ...more.map((row) => row.title),
       ]}
       waiting
-      top={<WeekStrip />}
     >
-      <Photo name="walking" height={210} flush />
-      <Txt kind="h1">Where does it ache?</Txt>
-      <View style={styles.grid}>
-        {areas.map(({ id, name }) => (
-          <Press
-            key={id}
-            onPress={() => go('Check', { area: id })}
-            style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
-          >
-            <Txt kind="h3" style={styles.grow}>
-              {name}
-            </Txt>
-            <Icon name="next" size={20} />
-          </Press>
-        ))}
-      </View>
-      <Button label="Nothing aches today" onPress={() => go('Sessions')} />
-      <View>
+      <Card photo={<Photo name="walking" height={200} flush />}>
+        <Txt kind="h2">Where does it ache?</Txt>
+        <View style={styles.grid}>
+          {areas.map(({ id, name }) => (
+            <Press
+              key={id}
+              onPress={() => go('Check', { area: id })}
+              style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
+            >
+              <Txt kind="strong">{name}</Txt>
+            </Press>
+          ))}
+        </View>
+        <Button label="Nothing aches today" onPress={() => go('Sessions')} />
+      </Card>
+      <WeekStrip />
+      <Rows>
         <Txt kind="h2" style={styles.heading}>
-          More to help you move
+          More
         </Txt>
-        {more.map(({ title, about, open }) => (
-          <Row key={title} title={title} about={about} onPress={open} />
+        {more.map(({ title, open }) => (
+          <Row key={title} title={title} onPress={open} />
         ))}
-      </View>
+      </Rows>
     </Screen>
   );
 };
@@ -116,11 +117,11 @@ export const Sessions = () => {
       {list.length === 0 ? (
         <NotReady />
       ) : (
-        <View>
+        <Rows>
           {list.map((routine) => (
             <Row key={routine.id} title={routine.name} about={routine.about} onPress={() => startRoutine(routine.id)} />
           ))}
-        </View>
+        </Rows>
       )}
     </Screen>
   );
@@ -188,11 +189,11 @@ export const Check = ({ area }: { area: Area }) => {
       speak={[step.question, ...step.signs]}
       waiting
     >
-      <Draft item={check} by="a GP, nurse or physiotherapist" />
-      <Txt kind="strong">{step.question}</Txt>
+      <Txt kind="big">{step.question}</Txt>
       <Lines items={step.signs} />
       <Button label="None of these" onPress={next} />
       <Button kind="warning" label="Yes, I have one of these" onPress={() => setStopped(true)} />
+      <Draft item={check} by="a GP, nurse or physiotherapist" />
     </Screen>
   );
 };
@@ -240,8 +241,7 @@ export const Ready = ({ routine: id }: { routine: string }) => {
         STOP_LINE,
       ]}
     >
-      <Draft item={routine} by="a physiotherapist" />
-      <Txt>{summary}</Txt>
+      <Txt kind="big">{summary}</Txt>
       {state.gpNoticeSeen ? null : <Txt kind="strong">{gp}</Txt>}
       <Txt kind="h2">Check you have</Txt>
       <Lines items={ready} />
@@ -255,6 +255,7 @@ export const Ready = ({ routine: id }: { routine: string }) => {
         }}
       />
       {careRow}
+      <Draft item={routine} by="a physiotherapist" />
     </Screen>
   );
 };
@@ -301,29 +302,15 @@ export const Session = ({ routine: id }: { routine: string }) => {
       page={at}
       aloud={speakSteps}
       speak={[pause, move.name, move.text, amount, at === 0 && STOP_LINE]}
-      header={
-        <View style={styles.header}>
-          <View style={styles.grow}>
-            <Txt kind="strong">{routine.name}</Txt>
-            <Txt kind="meta">
-              Step {at + 1} of {moves.length}
-            </Txt>
-          </View>
-          <Button kind="warning" label="Stop" onPress={() => setStopped(true)} style={styles.stop} />
-        </View>
-      }
+      corner={{ label: 'Stop', icon: 'quiet', warning: true, run: () => setStopped(true) }}
     >
-      {move.photo ? (
-        <Photo name={move.photo} height={260} />
-      ) : PREVIEW ? (
-        <PhotoNeeded of={`“${move.name}”, shown by an older person`} />
-      ) : null}
+      <Along at={at} of={moves.length} what={routine.name} />
+      {move.photo ? <Photo name={move.photo} height={280} /> : null}
       {pause ? <Txt kind="strong">{pause}</Txt> : null}
       <Txt kind="h1">{move.name}</Txt>
       <Txt kind="big">{move.text}</Txt>
-      <Txt kind="strong">{amount}</Txt>
-      <View style={styles.stopLine}>
-        <Txt kind="meta">{STOP_LINE}</Txt>
+      <View style={styles.amount}>
+        <Txt kind="strong">{amount}</Txt>
       </View>
       <View style={styles.buttons}>
         <Button kind="secondary" label="Back" onPress={() => (at > 0 ? setAt(at - 1) : setStopped(true))} style={styles.small} />
@@ -333,6 +320,7 @@ export const Session = ({ routine: id }: { routine: string }) => {
           style={styles.grow}
         />
       </View>
+      <Txt kind="meta">{STOP_LINE}</Txt>
     </Screen>
   );
 };
@@ -360,6 +348,7 @@ export const Finish = ({ log }: { log: string }) => {
   if (stage === 'feel')
     return (
       <Screen
+        corner={{ label: 'Close', run: () => openTab('Today') }}
         title={session.finished ? 'That’s the end. How do you feel now?' : 'How do you feel now?'}
         speak={FEELS.map((f) => f.label)}
         page={stage}
@@ -482,11 +471,11 @@ export const WeekScreen = () => {
   return (
     <Screen back="Back to Exercise" title="Your week so far" speak={[about, ...rows.map((r) => r.join(', '))]}>
       <Txt>{about}</Txt>
-      <View>
+      <Rows>
         {rows.map(([title, note]) => (
           <Row key={title} title={title} note={note} />
         ))}
-      </View>
+      </Rows>
       {rested > 0 ? (
         <Txt>
           We’re resting {rested === 1 ? 'one movement' : `${rested} movements`} that hurt.{' '}
@@ -507,51 +496,43 @@ export const WeekScreen = () => {
 export const areaName = (area: Area): string => areaById(area).name;
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: {
     flexBasis: '45%',
     flexGrow: 1,
-    minHeight: 76,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: RADIUS,
-    backgroundColor: colour.bar,
-  },
-  tilePressed: { backgroundColor: FIELD.Move.paper },
-  week: { backgroundColor: colour.page, borderRadius: RADIUS + 6, padding: 16, gap: 12 },
-  weekPressed: { backgroundColor: colour.bar },
-  weekWords: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  days: { flexDirection: 'row', justifyContent: 'space-between' },
-  day: { alignItems: 'center', gap: 6 },
-  dot: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 2,
-    borderColor: colour.rule,
+    minHeight: 68,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS_SMALL,
+    backgroundColor: colour.page,
   },
-  dotDone: { backgroundColor: colour.text, borderColor: colour.text },
-  dotToday: { borderColor: colour.text, borderWidth: 3 },
-  heading: { paddingBottom: 10, paddingTop: 8 },
-  grow: { flex: 1 },
-  list: { gap: 12 },
-  header: {
-    flexDirection: 'row',
+  tilePressed: { backgroundColor: colour.accent },
+  week: { backgroundColor: colour.card, borderRadius: RADIUS, padding: 20, gap: 14 },
+  pressed: { backgroundColor: colour.soft },
+  weekWords: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  days: { flexDirection: 'row', justifyContent: 'space-between' },
+  day: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: MARGIN,
-    paddingVertical: 12,
-    width: '100%',
-    maxWidth: WIDTH,
-    alignSelf: 'center',
+    justifyContent: 'center',
+    backgroundColor: colour.page,
   },
-  stop: { minWidth: 96, minHeight: 56, paddingVertical: 10 },
-  stopLine: { borderTopWidth: 1, borderTopColor: colour.rule, paddingTop: 12 },
+  dayDone: { backgroundColor: colour.accent },
+  dayToday: { backgroundColor: colour.card, borderColor: colour.text, borderWidth: 2.5 },
+  heading: { paddingTop: 10 },
+  grow: { flex: 1 },
+  list: { gap: 10 },
+  amount: {
+    alignSelf: 'flex-start',
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    borderRadius: 24,
+    backgroundColor: colour.accent,
+  },
   buttons: { flexDirection: 'row', gap: 12 },
-  small: { minWidth: 116 },
+  small: { minWidth: 104 },
 });

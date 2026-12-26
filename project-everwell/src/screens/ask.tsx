@@ -7,17 +7,19 @@ import { canShow } from '../content/signoff';
 import { call, callContact, contactLabel } from '../lib/call';
 import { longDate } from '../lib/dates';
 import { back, go, openTab, push, swap } from '../nav/nav';
+import { whenWords } from '../rules/reminders';
 import { whyNot } from '../rules/secrets';
-import { ask, type AskReply, clearAsk, typeInstead, useAsk } from '../state/ask';
+import { ask, type AskReply, clearAsk, finishAsking, typeInstead, useAsk } from '../state/ask';
 import { useApp } from '../state/store';
 import { Field, Lines } from '../ui/bits';
+import { Icon } from '../ui/icon';
 import { Button, LinkButton } from '../ui/press';
 import { Screen } from '../ui/screen';
 import { Txt } from '../ui/text';
 import { colour } from '../ui/theme';
 import { LISTEN_PROBLEMS } from '../voice/listen';
 
-const EXAMPLES = ['How do I make my text bigger?', 'Who has my spare key?', 'My neck is stiff', 'Is this message a scam?'];
+const EXAMPLES = ['Remind me to ring the surgery at 9', 'Who has my spare key?', 'My neck is stiff', 'Is this message a scam?'];
 const COMPUTER = 'You’re talking to a computer, and it can be wrong.';
 
 interface Shown {
@@ -36,23 +38,23 @@ const show = (reply: AskReply, contact: { name: string } | null): Shown => {
       return { title: '', lines: [] };
     case 'save':
       return {
-        title: 'Shall we remember this?',
-        lines: [`“${reply.text}”`],
-        button: { label: 'Check it and save it', onPress: () => push('Remember', { text: reply.text }) },
+        title: 'Shall we save this?',
+        lines: [`“${reply.text}”`, ...(reply.when ? [`${whenWords(reply.when, new Date())}.`] : [])],
+        button: { label: 'Check it and save it', onPress: () => push('Remember', { text: reply.text, ...reply.when }) },
       };
     case 'secret':
       return { title: 'We won’t keep that', lines: [whyNot(reply.secret)] };
     case 'note':
       return {
         title: reply.note.text,
-        lines: [`You told us on ${longDate(reply.note.at)}.`],
-        button: { label: 'See everything you’ve told us', onPress: () => push('Notes') },
+        lines: [reply.note.when ? `${whenWords(reply.note.when, new Date())}.` : `You added this on ${longDate(reply.note.at)}.`],
+        button: { label: 'See all reminders', onPress: () => push('Notes') },
       };
     case 'noNote':
       return {
-        title: 'You haven’t told us that yet',
-        lines: ['If you find out, tell us and we’ll remember it for you.'],
-        button: { label: 'Remember something', onPress: () => push('Remember') },
+        title: 'You haven’t added that yet',
+        lines: ['If you find out, add it and you can ask us next time.'],
+        button: { label: 'Add a reminder', onPress: () => push('Remember') },
       };
     case 'ache': {
       if (!reply.area)
@@ -113,7 +115,7 @@ const show = (reply: AskReply, contact: { name: string } | null): Shown => {
     case 'locked':
       return {
         title: 'That needs a subscription',
-        lines: ['Your notes, the scam check and emergency help still work without one.'],
+        lines: ['Your reminders, the scam check and emergency help still work without one.'],
         button: { label: 'See what it costs', onPress: () => push('Subscription') },
       };
   }
@@ -156,14 +158,14 @@ export const Ask = () => {
   const typeBox = (
     <View style={styles.steps}>
       <Field
-        label="Or type your question"
+        label="Your question"
         value={typed}
         onChangeText={setTyped}
         returnKeyType="send"
         onSubmitEditing={() => typed.trim() && ask(typed)}
       />
       <Button
-        kind="secondary"
+        kind={phase === 'idle' ? 'primary' : 'secondary'}
         label="Ask this"
         onPress={() => {
           if (!typed.trim()) return;
@@ -177,10 +179,13 @@ export const Ask = () => {
   if (phase === 'listening')
     return (
       <Screen title="We’re listening" speak={['Press I’ve finished when you’re done']} page="listening">
-        <Txt>Press “I’ve finished” below when you’re done.</Txt>
-        <Txt kind="big" accessibilityLiveRegion="polite">
+        <View style={styles.mic} aria-hidden importantForAccessibility="no-hide-descendants">
+          <Icon name="mic" size={56} />
+        </View>
+        <Txt kind={said ? 'h2' : 'big'} accessibilityLiveRegion="polite">
           {said ? `“${said}”` : 'Speak when you’re ready.'}
         </Txt>
+        <Button label="I’ve finished" onPress={finishAsking} />
         <Button kind="secondary" label="I’d rather type" onPress={typeInstead} />
       </Screen>
     );
@@ -218,7 +223,7 @@ export const Ask = () => {
         {shown.button ? <Button {...shown.button} /> : null}
         {shown.second ? <Button kind="secondary" {...shown.second} /> : null}
         {shown.computer ? <Txt kind="meta">{COMPUTER}</Txt> : null}
-        <Txt kind="meta">Not what you said? Press Ask and try again, or type it.</Txt>
+        <Txt kind="meta">Not what you said? Press Ask and try again.</Txt>
         {typeBox}
       </Screen>
     );
@@ -228,7 +233,7 @@ export const Ask = () => {
     <Screen
       back="Close"
       title="What would you like to know?"
-      speak={['Press Ask and talk. Press it again when you’ve finished. You could say', ...EXAMPLES, COMPUTER]}
+      speak={['Press Ask and talk. You could say', ...EXAMPLES, COMPUTER]}
       waiting
     >
       {problem ? (
@@ -236,7 +241,7 @@ export const Ask = () => {
           {LISTEN_PROBLEMS[problem]}
         </Txt>
       ) : (
-        <Txt>Press Ask and talk. Press it again when you’ve finished.</Txt>
+        <Txt>Press Ask and talk, or type it here.</Txt>
       )}
       {typeBox}
       <Txt kind="h2">You could say</Txt>
@@ -304,8 +309,17 @@ export const EmergencyScreen = ({ which }: { which: keyof typeof EMERGENCIES }) 
 
 const styles = StyleSheet.create({
   steps: { gap: 12 },
+  mic: {
+    width: 128,
+    height: 128,
+    borderRadius: 64,
+    marginVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colour.accent,
+  },
   buttons: { flexDirection: 'row', gap: 12 },
-  small: { minWidth: 116 },
+  small: { minWidth: 104 },
   grow: { flex: 1 },
   answer: { gap: 10 },
 });

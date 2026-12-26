@@ -1,18 +1,20 @@
 import { createNavigationContainerRef } from '@react-navigation/native';
+import { useEffect, useState } from 'react';
 import { PREVIEW } from '../config';
 import type { Device } from '../content/guides';
 import type { Area } from '../content/routines';
 import type { Emergency } from '../rules/emergency';
 import type { SignId } from '../rules/scam';
-import type { GameId } from '../state/types';
+import type { GameId, When } from '../state/types';
 import type { IconName } from '../ui/icons';
+import { clearOldNotice } from '../state/live';
 import { subscribed } from '../state/subscription';
 
 export type Routes = {
   Setup: undefined;
   Today: undefined;
   Move: undefined;
-  Memory: undefined;
+  Reminders: undefined;
   Scams: undefined;
   Tech: undefined;
 
@@ -35,7 +37,7 @@ export type Routes = {
   Diary: undefined;
   Week: undefined;
 
-  Remember: { text?: string } | undefined;
+  Remember: (Partial<When> & { text?: string }) | undefined;
   Notes: undefined;
   NoteEdit: { id: string };
   People: undefined;
@@ -67,16 +69,56 @@ export type Routes = {
   About: undefined;
 };
 
-export type Tab = 'Today' | 'Move' | 'Memory' | 'Scams' | 'Tech';
+export type Tab = 'Today' | 'Move' | 'Reminders' | 'Scams' | 'Tech';
 export const TABS: readonly { id: Tab; label: string; icon: IconName }[] = [
   { id: 'Today', label: 'Today', icon: 'today' },
   { id: 'Move', label: 'Exercise', icon: 'exercise' },
-  { id: 'Memory', label: 'Memory', icon: 'memory' },
+  { id: 'Reminders', label: 'Reminders', icon: 'reminders' },
   { id: 'Scams', label: 'Scams', icon: 'scams' },
   { id: 'Tech', label: 'Tech', icon: 'tech' },
 ];
 
 export const nav = createNavigationContainerRef<Routes>();
+
+/** Screens for doing one thing from start to finish. The tabs would only get in the way. */
+export const WHOLE: ReadonlySet<string> = new Set<keyof Routes>([
+  'Ask',
+  'Emergency',
+  'Check',
+  'Ready',
+  'Session',
+  'Finish',
+  'Steps',
+  'Pacing',
+  'Remember',
+  'NoteEdit',
+  'PersonEdit',
+  'Game',
+  'ShowMe',
+  'Real',
+  'RealResult',
+  'ScamCheck',
+  'ScamResult',
+  'Guide',
+  'Lesson',
+]);
+
+/** The tab underneath, and the screen on top of it. */
+export const useRoute = (): { root: string; top: string } => {
+  const [route, setRoute] = useState({ root: 'Today', top: 'Today' });
+  useEffect(() => {
+    const read = () => {
+      const state = nav.isReady() ? nav.getRootState() : undefined;
+      if (state) setRoute({ root: state.routes[0]!.name, top: state.routes[state.index]!.name });
+    };
+    read();
+    return nav.addListener('state', () => {
+      read();
+      clearOldNotice();
+    });
+  }, []);
+  return route;
+};
 
 /**
  * What the subscription pays for. Everything to do with safety stays open to everyone:

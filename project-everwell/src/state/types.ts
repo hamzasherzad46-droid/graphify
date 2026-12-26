@@ -23,11 +23,25 @@ export interface Contact {
   phone: string;
 }
 
+/** When a reminder is for, on the person's own calendar and clock. */
+export interface When {
+  /** "2026-12-27". For one that repeats, the first time. */
+  day: string;
+  /** "09:30". */
+  time: string;
+  repeat?: 'day' | 'week';
+}
+
+/** A reminder. Without a `when` it's just something worth knowing, such as who has the spare key. */
 export interface Note {
   id: string;
   text: string;
+  /** When it was added. */
   at: string;
   photo?: string;
+  when?: When;
+  /** The day it was last ticked off. */
+  done?: string;
 }
 
 export interface Person {

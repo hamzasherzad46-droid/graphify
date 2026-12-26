@@ -10,31 +10,29 @@ import { listen, LISTEN_PROBLEMS, type ListenProblem } from '../voice/listen';
 import { stopSpeaking } from '../voice/speak';
 import { Button } from './press';
 import { Txt } from './text';
-import { colour, font, RADIUS, SCALE } from './theme';
-
-export const Rule = () => <View style={styles.rule} />;
+import { colour, font, RADIUS_SMALL, SCALE } from './theme';
 
 export const Group = ({ children }: { children: ReactNode }) => <View style={styles.group}>{children}</View>;
 
-/** A list with a thin rule above every line. */
+/** A short list on one card. */
 export const Lines = ({ items }: { items: readonly string[] }) => (
-  <View accessibilityRole="list">
+  <View accessibilityRole="list" style={styles.lines}>
     {items.map((item) => (
       <View key={item} style={styles.line}>
-        <Txt>{item}</Txt>
+        <View style={styles.dot} />
+        <Txt style={styles.grow}>{item}</Txt>
       </View>
     ))}
-    <Rule />
   </View>
 );
 
 /** Marks anything a qualified person hasn't approved. It can only appear in preview builds. */
 export const Draft = ({ item, by }: { item: Signed; by: string }) =>
-  PREVIEW && !isApproved(item) ? (
-    <View style={styles.draft}>
-      <Txt kind="meta">Draft. Still to be approved by {by}.</Txt>
-    </View>
-  ) : null;
+  PREVIEW && !isApproved(item) ? <DraftNote text={`Draft. Still to be approved by ${by}.`} /> : null;
+
+export const DraftNote = ({ text }: { text: string }) => (
+  <Txt kind="meta">{text}</Txt>
+);
 
 /** Where health content comes from, and when a person last checked it. */
 export const Sources = ({ ids, item }: { ids: readonly SourceId[]; item?: Signed }) => (
@@ -63,7 +61,7 @@ export const Field = ({ label, ...rest }: TextInputProps & { label: string }) =>
       <Txt kind="strong">{label}</Txt>
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor={colour.soft}
+        placeholderTextColor={colour.quiet}
         {...rest}
         onPressIn={noteHit}
         onFocus={() => {
@@ -73,7 +71,7 @@ export const Field = ({ label, ...rest }: TextInputProps & { label: string }) =>
         onBlur={() => setActive(false)}
         style={[
           styles.input,
-          { fontSize: 20 * scale, minHeight: 60 * scale },
+          { fontSize: 22 * scale, minHeight: 66 * scale },
           rest.multiline && { minHeight: 120 * scale, textAlignVertical: 'top' },
           active && styles.active,
         ]}
@@ -148,21 +146,22 @@ export const SpeakField = ({ label, value, onChange, add, multiline, placeholder
 };
 
 const styles = StyleSheet.create({
-  rule: { height: 1, backgroundColor: colour.rule },
   group: { gap: 12 },
-  line: { paddingVertical: 12, borderTopWidth: 1, borderTopColor: colour.rule },
-  draft: { backgroundColor: colour.bar, borderRadius: RADIUS, paddingVertical: 10, paddingHorizontal: 14 },
-  sources: { gap: 4, paddingTop: 12, borderTopWidth: 1, borderTopColor: colour.rule },
+  lines: { backgroundColor: colour.card, borderRadius: RADIUS_SMALL, padding: 20, gap: 14 },
+  line: { flexDirection: 'row', gap: 14 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 11, backgroundColor: colour.text },
+  grow: { flex: 1 },
+  sources: { gap: 4, paddingTop: 4 },
   field: { gap: 8 },
   input: {
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: colour.edge,
-    borderRadius: RADIUS,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    borderRadius: RADIUS_SMALL,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
     fontFamily: font.body,
     color: colour.text,
-    backgroundColor: colour.onMain,
+    backgroundColor: colour.card,
   },
-  active: { borderColor: colour.main, borderWidth: 3, paddingHorizontal: 13, paddingVertical: 11 },
+  active: { borderColor: colour.main, borderWidth: 3, paddingHorizontal: 18.5, paddingVertical: 12.5 },
 });

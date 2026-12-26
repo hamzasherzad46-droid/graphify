@@ -12,88 +12,89 @@ import { findSigns, mergeSigns, REPORT, SCAM_QUESTIONS, type SignId, SIGNS, VERD
 import { liveAlerts, refreshAlerts, storiesOf } from '../state/alerts';
 import { showNotice } from '../state/live';
 import { useApp } from '../state/store';
-import { Lines, SpeakField } from '../ui/bits';
-import { Button, LinkButton, Press, Row } from '../ui/press';
+import { DraftNote, Lines, SpeakField } from '../ui/bits';
+import { Card } from '../ui/card';
+import { Icon } from '../ui/icon';
+import { Button, LinkButton, Press, Row, Rows } from '../ui/press';
 import { Screen } from '../ui/screen';
 import { Txt } from '../ui/text';
-import { colour, FIELD, RADIUS } from '../ui/theme';
-import { PHOTO_PROBLEMS } from './memory';
+import { colour, RADIUS, RADIUS_SMALL } from '../ui/theme';
+import { PHOTO_PROBLEMS } from './reminders';
 
 /** Keeps a phone number on one line. */
 const unbroken = (number: string): string => number.replace(/ /g, '\u00a0');
 
 const byline = (story: ScamAlert): string => `${SOURCES[story.source].name}, ${story.sourceDate}`;
 
-/** The first story, set large like the front page of a paper. */
-export const LeadStory = ({ story }: { story: ScamAlert }) => (
+/** One story. The lead is set larger, on black. */
+export const StoryCard = ({ story, lead }: { story: ScamAlert; lead?: boolean }) => (
   <Press
     onPress={() => go('Story', { id: story.id })}
-    style={({ pressed }) => [styles.lead, pressed && styles.leadPressed]}
+    style={({ pressed }) => [styles.story, lead && styles.lead, pressed && (lead ? styles.leadPressed : styles.pressed)]}
   >
-    <Txt kind="meta">{byline(story)}</Txt>
-    <Txt kind="h2">{story.title}</Txt>
-    <Txt>{story.why ?? story.happening.split('. ')[0] + '.'}</Txt>
-    <Txt kind="strong" colour={colour.main}>
-      Read more
+    <Txt kind={lead ? 'h2' : 'strong'} colour={lead ? colour.onMain : undefined} aria-level={3}>
+      {story.title}
     </Txt>
+    <View style={styles.under}>
+      <Txt kind="meta" colour={lead ? colour.onMain : undefined} style={styles.grow}>
+        {byline(story)}
+      </Txt>
+      <Icon name="next" size={lead ? 22 : 18} ink={lead ? colour.accent : colour.quiet} />
+    </View>
   </Press>
 );
 
 /** Marks anything no person has written yet. It can only appear in preview builds. */
-export const StoryDraft = ({ story }: { story: ScamAlert | undefined }) =>
+const StoryDraft = ({ story }: { story: ScamAlert | undefined }) =>
   PREVIEW && story && !story.writtenBy ? (
-    <View style={styles.draft}>
-      <Txt kind="meta">Draft. A person has to write these from the official source before they go live.</Txt>
-    </View>
+    <DraftNote text="Draft. A person has to write these before they go live." />
   ) : null;
 
 const KINDS: readonly { id: StoryKind; label: string; about: string }[] = [
-  { id: 'latest', label: 'Latest', about: 'What’s going round at the moment.' },
-  { id: 'trickiest', label: 'Trickiest', about: 'These fool careful people, because the usual checks don’t work.' },
+  { id: 'latest', label: 'Latest', about: 'Going round now.' },
+  { id: 'trickiest', label: 'Trickiest', about: 'These fool careful people.' },
 ];
+const FEW = 3;
 
 const ScamNews = ({ kind, onKind }: { kind: StoryKind; onKind: (kind: StoryKind) => void }) => {
   const alerts = useApp((state) => state.alerts);
-  const [lead, ...rest] = storiesOf({ alerts }, kind);
+  const [all, setAll] = useState(false);
+  const stories = storiesOf({ alerts }, kind);
   return (
-    <View style={styles.news}>
-      <Txt kind="h1">Scam news</Txt>
+    <Rows>
+      <Txt kind="h2" style={styles.heading}>
+        Scam news
+      </Txt>
       <View style={styles.switch} role="radiogroup">
         {KINDS.map(({ id, label }) => (
           <Press
             key={id}
-            onPress={() => onKind(id)}
+            onPress={() => {
+              setAll(false);
+              onKind(id);
+            }}
             accessibilityRole="radio"
             accessibilityState={{ checked: id === kind }}
             aria-checked={id === kind}
             style={[styles.side, id === kind && styles.sideOn]}
           >
-            <Txt kind={id === kind ? 'tabOn' : 'tab'} colour={id === kind ? colour.onMain : colour.text}>
-              {label}
-            </Txt>
+            <Txt kind={id === kind ? 'tabOn' : 'tab'}>{label}</Txt>
           </Press>
         ))}
       </View>
-      {lead ? (
+      {stories.length > 0 ? (
         <>
           <Txt>{KINDS.find(({ id }) => id === kind)!.about}</Txt>
-          <StoryDraft story={lead} />
-          <LeadStory story={lead} />
-          <View>
-            {rest.map((story) => (
-              <Row
-                key={story.id}
-                title={story.title}
-                about={byline(story)}
-                onPress={() => go('Story', { id: story.id })}
-              />
-            ))}
-          </View>
+          {stories.slice(0, all ? undefined : FEW).map((story, i) => (
+            <StoryCard key={story.id} story={story} lead={i === 0} />
+          ))}
+          {stories.length > FEW && !all ? <LinkButton label="Show more" onPress={() => setAll(true)} /> : null}
+          <StoryDraft story={stories[0]} />
         </>
       ) : (
         <Txt>There’s nothing here yet. We only show scam news that a person has written and checked.</Txt>
       )}
-    </View>
+    </Rows>
   );
 };
 
@@ -104,37 +105,35 @@ export const ScamsTab = () => {
     void refreshAlerts();
   }, []);
   const stories = storiesOf({ alerts: saved }, kind);
-  const about = 'Not sure about a message, a call or a visit? Don’t reply or pay until you’ve checked.';
+  const about = 'Don’t reply or pay. Check it here first.';
   return (
     <Screen
-      tab="Scams"
       title="Scams"
       speak={[
+        'Not sure about something?',
         about,
-        'Check something now',
         `Scam news, ${kind}`,
-        ...stories.map((story) => story.title),
+        ...stories.slice(0, FEW).map((story) => story.title),
       ]}
       waiting
-      top={
-        <>
-          <Txt colour={FIELD.Scams.ink}>{about}</Txt>
-          <Button kind="onDark" label="Check something now" onPress={() => go(isOn('isThisReal') ? 'Real' : 'ScamCheck')} />
-        </>
-      }
     >
+      <Card paper="accent">
+        <View style={styles.words}>
+          <Txt kind="h1" aria-level={2}>
+            Not sure about something?
+          </Txt>
+          <Txt>{about}</Txt>
+        </View>
+        <Button label="Check it now" onPress={() => go(isOn('isThisReal') ? 'Real' : 'ScamCheck')} />
+      </Card>
       <ScamNews kind={kind} onKind={setKind} />
-      <View>
+      <Rows>
         <Txt kind="h2" style={styles.heading}>
-          More help with scams
+          More
         </Txt>
-        <Row title="Report a scam" about="Who to ring, and what to do first" onPress={() => go('Report')} />
-        <Row
-          title="A family safe phrase"
-          about="For when a voice might be copied"
-          onPress={() => go('Steps', { id: 'safe-phrase' })}
-        />
-      </View>
+        <Row title="Report a scam" onPress={() => go('Report')} />
+        <Row title="A family safe phrase" onPress={() => go('Steps', { id: 'safe-phrase' })} />
+      </Rows>
     </Screen>
   );
 };
@@ -161,15 +160,13 @@ export const Story = ({ id }: { id: string }) => {
         ...story.todo,
       ]}
     >
-      <Txt kind="meta">{byline(story)}</Txt>
       <Txt kind="h1">{story.title}</Txt>
-      <StoryDraft story={story} />
       <Txt kind="big">{story.happening}</Txt>
       {story.why ? (
-        <View style={styles.why}>
+        <Card paper="accent" style={styles.why}>
           <Txt kind="h3">Why it fools people</Txt>
           <Txt>{story.why}</Txt>
-        </View>
+        </Card>
       ) : null}
       <Txt kind="h2">How to spot it</Txt>
       <Lines items={story.spot} />
@@ -180,6 +177,7 @@ export const Story = ({ id }: { id: string }) => {
       <Txt kind="meta">
         Source: {byline(story)}.{story.writtenBy ? ` Written by ${story.writtenBy}.` : ''}
       </Txt>
+      <StoryDraft story={story} />
     </Screen>
   );
 };
@@ -247,8 +245,10 @@ export const Real = () => {
         <Button kind="secondary" label="Take a photo" onPress={() => photo('camera')} style={styles.half} />
         <Button kind="secondary" label="Choose a photo" onPress={() => photo('library')} style={styles.half} />
       </View>
-      <Row title="It was a phone call or a visit" about="Answer three questions instead" onPress={() => go('ScamCheck')} />
-      <Row title="It sounded like my family" about="How a safe phrase can help" onPress={() => go('Steps', { id: 'safe-phrase' })} />
+      <Rows>
+        <Row title="It was a phone call or a visit" onPress={() => go('ScamCheck')} />
+        <Row title="It sounded like my family" onPress={() => go('Steps', { id: 'safe-phrase' })} />
+      </Rows>
     </Screen>
   );
 };
@@ -373,17 +373,20 @@ export const Report = () => {
 };
 
 const styles = StyleSheet.create({
-  list: { gap: 12 },
-  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  list: { gap: 10 },
+  words: { gap: 4 },
+  grow: { flex: 1 },
+  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   half: { flexBasis: '45%', flexGrow: 1 },
-  quote: { backgroundColor: colour.bar, borderRadius: RADIUS, padding: 16, gap: 4 },
-  draft: { backgroundColor: colour.bar, borderRadius: RADIUS, paddingVertical: 10, paddingHorizontal: 14 },
-  heading: { paddingBottom: 10, paddingTop: 8 },
-  news: { gap: 14 },
-  switch: { flexDirection: 'row', backgroundColor: colour.bar, borderRadius: RADIUS, padding: 4 },
-  side: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS - 4 },
-  sideOn: { backgroundColor: colour.text },
-  lead: { borderTopWidth: 4, borderTopColor: colour.text, paddingTop: 14, paddingBottom: 18, gap: 8 },
-  leadPressed: { backgroundColor: colour.bar },
-  why: { backgroundColor: FIELD.Today.paper, borderRadius: RADIUS, padding: 18, gap: 4 },
+  quote: { backgroundColor: colour.card, borderRadius: RADIUS_SMALL, padding: 20, gap: 4 },
+  heading: { paddingTop: 10 },
+  switch: { flexDirection: 'row', backgroundColor: colour.soft, borderRadius: 32, padding: 4 },
+  side: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 28 },
+  sideOn: { backgroundColor: colour.card },
+  story: { backgroundColor: colour.card, borderRadius: RADIUS_SMALL, padding: 20, gap: 6 },
+  under: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  lead: { backgroundColor: colour.main, borderRadius: RADIUS, padding: 24, gap: 14 },
+  leadPressed: { backgroundColor: colour.mainPressed },
+  pressed: { backgroundColor: colour.soft },
+  why: { gap: 4 },
 });

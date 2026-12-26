@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { ShowMeResult, Turn } from '../../supabase/functions/_shared/contract';
 import { ai } from '../ai/client';
 import { AiError, FAILURES } from '../ai/failures';
@@ -10,45 +10,42 @@ import { go, openTab } from '../nav/nav';
 import { guidesOn } from '../rules/plan';
 import { useApp } from '../state/store';
 import { SpeakField } from '../ui/bits';
+import { Card } from '../ui/card';
 import { Photo } from '../ui/photo';
-import { Button, LinkButton, Row } from '../ui/press';
+import { Button, LinkButton, Row, Rows } from '../ui/press';
 import { Screen } from '../ui/screen';
 import { Txt } from '../ui/text';
 import { colour } from '../ui/theme';
-import { PHOTO_PROBLEMS } from './memory';
+import { PHOTO_PROBLEMS } from './reminders';
 
 export const TechTab = () => {
   const contact = useApp((state) => state.contact);
   const rows = [
-    { title: 'Step-by-step guides', about: 'For your phone, tablet, TV or speaker', open: () => go('Devices'), on: guidesOn(PREVIEW).length > 0 },
-    { title: 'AI explained', about: 'Five short lessons, read to you', open: () => go('Lessons'), on: isOn('aiExplained') },
+    { title: 'Step-by-step guides', open: () => go('Devices'), on: guidesOn(PREVIEW).length > 0 },
+    { title: 'AI explained', open: () => go('Lessons'), on: isOn('aiExplained') },
   ].filter((row) => row.on);
-  const about = 'Confused by a screen or a gadget? Take a photo, and we’ll go through it one step at a time.';
+  const about = 'Take a photo of it. We’ll help you one step at a time.';
   return (
     <Screen
-      tab="Tech"
       title="Tech help"
-      speak={[about, 'Show me', ...rows.map((row) => `${row.title}. ${row.about}`)]}
+      speak={['Stuck on a screen?', about, ...rows.map((row) => row.title), contactLabel(contact)]}
       waiting
-      top={
-        <>
-          <Txt>{about}</Txt>
-          <Button icon="camera" label="Show me" onPress={() => go('ShowMe')} />
-        </>
-      }
     >
-      <Photo name="tablet" height={216} flush />
-      <View>
-        {rows.map(({ title, about: more, open }) => (
-          <Row key={title} title={title} about={more} onPress={open} />
+      <Card photo={<Photo name="tablet" height={240} flush />}>
+        <View style={styles.words}>
+          <Txt kind="h1" aria-level={2}>
+            Stuck on a screen?
+          </Txt>
+          <Txt>{about}</Txt>
+        </View>
+        <Button icon="camera" label="Show me" onPress={() => go('ShowMe')} />
+      </Card>
+      <Rows>
+        {rows.map(({ title, open }) => (
+          <Row key={title} title={title} onPress={open} />
         ))}
-      </View>
-      <Button
-        kind="secondary"
-        icon={contact ? 'phone' : undefined}
-        label={contact ? `${contactLabel(contact)} for help` : contactLabel(null)}
-        onPress={callContact}
-      />
+        <Row icon="phone" title={contactLabel(contact)} onPress={callContact} />
+      </Rows>
     </Screen>
   );
 };
@@ -167,3 +164,5 @@ export const ShowMe = () => {
     </Screen>
   );
 };
+
+const styles = StyleSheet.create({ words: { gap: 4 } });

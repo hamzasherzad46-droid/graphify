@@ -76,8 +76,7 @@ export const Setup = () => {
       id: 'welcome',
       title: 'Welcome to Everwell',
       text: [
-        'A little help each day with moving, remembering and technology.',
-        'We’ll ask seven short questions, one at a time. You can skip any of them.',
+        'A little help each day to move, remember and stay safe from scams.',
       ],
       own: (
         <>
@@ -148,10 +147,8 @@ export const Setup = () => {
   const first = at === 0;
   return (
     <Screen
-      tab={first ? 'Today' : undefined}
-      top={first ? words : undefined}
-      title={page.title}
-      speak={[page.number ? `Question ${page.number} of 7` : null, ...page.text]}
+      title={first ? undefined : page.title}
+      speak={[first && page.title, page.number ? `Question ${page.number} of 7` : null, ...page.text]}
       page={page.id}
       aloud={at > 0}
       waiting
@@ -159,7 +156,17 @@ export const Setup = () => {
       onBack={() => setAt(at - 1)}
     >
       {page.number ? <Txt kind="meta">Question {page.number} of 7</Txt> : null}
-      {first ? <Photo name="garden" height={230} flush /> : words}
+      {first ? (
+        <>
+          <Photo name="garden" height={330} />
+          <View style={styles.welcome}>
+            <Txt kind="title">{page.title}</Txt>
+            <Txt kind="big">{page.text[0]}</Txt>
+          </View>
+        </>
+      ) : (
+        words
+      )}
       {page.body}
       <View style={styles.buttons}>
         {page.own ?? (
@@ -184,4 +191,4 @@ const skip = (id: string, next: () => void) => {
   next();
 };
 
-const styles = StyleSheet.create({ buttons: { gap: 14, marginTop: 8 } });
+const styles = StyleSheet.create({ buttons: { gap: 12, marginTop: 4 }, welcome: { gap: 8 } });

@@ -3,7 +3,7 @@ import { AREAS } from '../content/routines';
 import { setHealth } from '../state/actions';
 import { setState, useApp } from '../state/store';
 import type { Avoid, TextSize } from '../state/types';
-import { Choice } from '../ui/press';
+import { Chip, Choice } from '../ui/press';
 import { Txt } from '../ui/text';
 
 /** The setup questions. Settings shows the same ones, so an answer can be changed at any time. */
@@ -31,7 +31,7 @@ export const AchesQuestion = () => {
   return (
     <View style={styles.grid}>
       {AREAS.map(({ id, name }) => (
-        <Choice
+        <Chip
           key={id}
           many
           label={name}

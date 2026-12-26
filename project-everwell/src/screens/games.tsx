@@ -1,26 +1,27 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { back, openTab } from '../nav/nav';
+import { back, go, openTab } from '../nav/nav';
 import {
   dealNext,
   dealPairs,
   dealRecall,
+  emptyLog,
   GAME_RULES,
   nextResult,
   pairsResult,
   recallResult,
 } from '../rules/games';
-import { GAMES } from '../rules/plan';
+import { GAMES, gamesOn, PEOPLE_FOR_QUIZ } from '../rules/plan';
 import { canQuiz, quizOrder } from '../rules/quiz';
 import { answerPerson, finishGame } from '../state/actions';
 import { getState, useApp } from '../state/store';
 import type { GameId } from '../state/types';
 import { Lines } from '../ui/bits';
 import { OwnPhoto } from '../ui/photo';
-import { Button, Choice, Press } from '../ui/press';
+import { Button, Choice, Press, Row, Rows } from '../ui/press';
 import { Screen } from '../ui/screen';
 import { Txt } from '../ui/text';
-import { colour, FIELD, RADIUS } from '../ui/theme';
+import { colour, RADIUS_SMALL } from '../ui/theme';
 
 const nameOf = (id: GameId) => GAMES.find((game) => game.id === id)!.name;
 
@@ -315,6 +316,32 @@ const Faces = ({ onEnd }: Play) => {
   );
 };
 
+export const Games = () => {
+  const people = useApp((state) => state.people);
+  const log = useApp((state) => state.games);
+  const list = gamesOn();
+  const honest = 'We play these for fun. Nobody has shown that games like these prevent memory loss.';
+  return (
+    <Screen back="Back to Exercise" title="Games" speak={[...list.map((g) => `${g.name}. ${GAME_RULES[g.id]}`), honest]}>
+      <Rows>
+        {list.map(({ id, name }) => {
+          const needsPeople = id === 'faces' && canQuiz(people).length < PEOPLE_FOR_QUIZ;
+          return (
+            <Row
+              key={id}
+              title={name}
+              about={needsPeople ? 'Add photos of two people first.' : GAME_RULES[id]}
+              note={(log[id] ?? emptyLog()).plays > 0 ? undefined : 'New'}
+              onPress={() => (needsPeople ? go('People') : go('Game', { id }))}
+            />
+          );
+        })}
+      </Rows>
+      <Txt kind="meta">{honest}</Txt>
+    </Screen>
+  );
+};
+
 const styles = StyleSheet.create({
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   list: { gap: 12 },
@@ -322,14 +349,14 @@ const styles = StyleSheet.create({
   cardBox: {
     flexGrow: 1,
     minHeight: 84,
-    borderRadius: RADIUS,
+    borderRadius: RADIUS_SMALL,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 6,
   },
-  cardDown: { backgroundColor: FIELD.Memory.paper, borderColor: FIELD.Memory.paper },
+  cardDown: { backgroundColor: colour.accent, borderColor: colour.accent },
   cardPressed: { borderColor: colour.text },
   cardUp: { backgroundColor: colour.page, borderColor: colour.text, borderWidth: 3 },
-  cardDone: { backgroundColor: colour.chosen },
+  cardDone: { backgroundColor: colour.soft },
 });

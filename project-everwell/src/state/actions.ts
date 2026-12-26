@@ -4,8 +4,9 @@ import { dayKey } from '../lib/dates';
 import { newId } from '../lib/id';
 import { afterGame } from '../rules/games';
 import { nextProgress, progressFor, restUntil } from '../rules/movement';
-import { tidyNote } from '../rules/notes';
+import { tidyNote, tidyTask } from '../rules/notes';
 import { makePlan, markDone } from '../rules/plan';
+import { tick } from '../rules/reminders';
 import { afterAnswer } from '../rules/quiz';
 import { offerUndo } from './live';
 import { getState, setState } from './store';
@@ -21,6 +22,7 @@ import {
   type Person,
   type PlanItem,
   type State,
+  type When,
 } from './types';
 
 /** Makes a new plan each day, and leaves today's alone. */
@@ -78,8 +80,8 @@ export const reviewSession = (log: string, feel: Feel, hurt: Move[], next: NextT
     };
   });
 
-export const addNote = (text: string, photo?: string): Note => {
-  const note: Note = { id: newId(), text: tidyNote(text), at: new Date().toISOString(), photo };
+export const addNote = (text: string, when?: When): Note => {
+  const note: Note = { id: newId(), text: when ? tidyTask(text) : tidyNote(text), at: new Date().toISOString(), when };
   setState((state) => ({ notes: [...state.notes, note] }));
   return note;
 };
@@ -88,6 +90,10 @@ export const changeNote = (id: string, change: Partial<Note>): void =>
   setState((state) => ({
     notes: state.notes.map((note) => (note.id === id ? { ...note, ...change } : note)),
   }));
+
+/** Ticks a reminder off, or takes the tick away again. */
+export const tickNote = (id: string): void =>
+  setState((state) => ({ notes: state.notes.map((note) => (note.id === id ? tick(note, new Date()) : note)) }));
 
 /** Puts something back where it was. */
 const restoreAt = <T>(list: T[], item: T, at: number): T[] => [...list.slice(0, at), item, ...list.slice(at)];

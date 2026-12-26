@@ -35,7 +35,7 @@ export const saveNow = async (): Promise<void> => {
   await save();
 };
 
-const subscribe = (listener: () => void) => {
+export const listenToState = (listener: () => void) => {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -44,7 +44,7 @@ const subscribe = (listener: () => void) => {
 
 export const useApp = <T>(select: (state: State) => T): T =>
   useSyncExternalStore(
-    subscribe,
+    listenToState,
     () => select(state),
     () => select(state),
   );

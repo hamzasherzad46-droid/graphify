@@ -1,6 +1,6 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
 import { useApp } from '../state/store';
-import { SCALE, type, type TypeKind } from './theme';
+import { font, SCALE, type, type TypeKind } from './theme';
 
 interface Props extends TextProps {
   kind?: TypeKind;
@@ -16,6 +16,7 @@ export const Txt = ({ kind = 'body', colour, centre, capped, style, ...rest }: P
   const spec = type[kind];
   const size = Math.round(spec.size * (capped ? Math.min(chosen, 1.1) : chosen));
   const level = kind === 'title' || kind === 'h1' ? 1 : kind === 'h2' ? 2 : undefined;
+  const large = spec.size >= 22 && spec.fontFamily === font.heading;
   return (
     <Text
       accessibilityRole={level ? 'header' : undefined}
@@ -29,7 +30,7 @@ export const Txt = ({ kind = 'body', colour, centre, capped, style, ...rest }: P
           lineHeight: Math.round(size * spec.line),
           color: colour ?? spec.colour,
           // Large bold letters look loose without this.
-          letterSpacing: spec.size >= 25 ? -0.015 * size : 0,
+          letterSpacing: large ? (spec.size >= 34 ? -0.028 : -0.018) * size : 0,
         },
         centre && styles.centre,
         style,

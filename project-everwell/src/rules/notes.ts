@@ -98,6 +98,9 @@ export const tidyNote = (text: string): string => {
   return /[.!?]$/.test(upper) ? upper : `${upper}.`;
 };
 
+/** A job reads better without a full stop: "Ring the surgery". */
+export const tidyTask = (text: string): string => tidyNote(text).replace(/\.$/, '');
+
 export const looksLikeQuestion = (said: string): boolean =>
   /\?\s*$|^(?:who|where|what|when|which|why|how|did|do|does|is|are|was|has|have|can|could|will|find|remind me|tell me)\b/i.test(
     said.trim(),

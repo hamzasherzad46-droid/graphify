@@ -1,34 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { colour, contrast, FIELD, TOUCH, type } from '../src/ui/theme';
+import { colour, contrast, TOUCH, type } from '../src/ui/theme';
 
 describe('accessibility rules from the spec', () => {
   it('keeps every text colour at 7:1 or better', () => {
+    const papers = [colour.page, colour.card, colour.soft, colour.softPressed];
     const pairs: [string, string][] = [
-      ...[colour.text, colour.soft, colour.main, colour.red].flatMap(
-        (ink): [string, string][] => [[ink, colour.page]],
-      ),
-      [colour.text, colour.bar],
-      [colour.tab, colour.bar],
-      [colour.main, colour.bar],
-      [colour.text, colour.chosen],
-      [colour.main, colour.chosen],
+      ...papers.map((paper): [string, string] => [colour.text, paper]),
+      [colour.quiet, colour.page],
+      [colour.quiet, colour.card],
+      [colour.quiet, colour.soft],
+      [colour.text, colour.accent],
+      [colour.text, colour.accentPressed],
       [colour.onMain, colour.main],
       [colour.onMain, colour.mainPressed],
       [colour.onMain, colour.red],
       [colour.onMain, colour.redPressed],
-      [colour.soft, colour.bar],
-      [colour.tab, colour.page],
-      ...Object.values(FIELD).map(({ paper, ink }): [string, string] => [ink, paper]),
+      [colour.red, colour.page],
+      [colour.red, colour.card],
+      [colour.accent, colour.main],
     ];
     for (const [ink, paper] of pairs)
       expect(contrast(ink, paper), `${ink} on ${paper}`).toBeGreaterThanOrEqual(7);
+    // On its own pale red as well.
+    expect(contrast(colour.red, colour.redSoft)).toBeGreaterThanOrEqual(7);
   });
 
   it('has clear edges on things you can press, and big enough text and buttons', () => {
-    expect(contrast(colour.edge, colour.page)).toBeGreaterThanOrEqual(3);
-    for (const tab of ['Today', 'Move', 'Memory', 'Tech'] as const)
-      expect(contrast(colour.main, FIELD[tab].paper), tab).toBeGreaterThanOrEqual(3);
+    for (const paper of [colour.page, colour.card]) expect(contrast(colour.edge, paper)).toBeGreaterThanOrEqual(3);
+    for (const paper of [colour.page, colour.card, colour.accent])
+      expect(contrast(colour.main, paper)).toBeGreaterThanOrEqual(3);
     expect(type.body.size).toBeGreaterThanOrEqual(20);
+    expect(Math.min(...Object.values(type).map(({ size }) => size))).toBeGreaterThanOrEqual(18);
     expect(TOUCH).toBeGreaterThanOrEqual(56);
   });
 });

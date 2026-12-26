@@ -12,7 +12,7 @@ npm run web                # in a browser
 EXPO_PUBLIC_MODE=preview npm run web   # with the drafts showing, and an example to look around
 ```
 
-On a phone, speech and payments need a development build (`npx expo run:ios` or `npx expo run:android`). Expo Go doesn't include them.
+On a phone, speech, reminders and payments need a development build (`npx expo run:ios` or `npx expo run:android`). Expo Go doesn't include them.
 
 ## How it's put together
 
@@ -31,15 +31,17 @@ These hold everywhere:
 - The AI never answers a health question. Rules catch most of them first, and a check on its answers catches the rest.
 - The scam check never says something is safe.
 - What someone tells the app stays on their phone unless they turn on backup.
+- The phone rings its own reminders, so they work with no internet and the server never sees when they're due.
 - The AI key is only ever on the server.
 
 ## How it looks
 
 Everything visual is in `src/ui/theme.ts`.
 
-- White pages, near-black text and one blue for the main button. Red is only for Stop and warnings.
-- Five tabs: Today, Exercise, Memory, Scams and Tech. Each has its own colour across the top, and its name is always there as well.
-- The typeface is Atkinson Hyperlegible, drawn by the Braille Institute for people with low vision.
+- White cards on a pale grey page, near-black words, a black main button and one yellow. Red is only for Stop and warnings.
+- One job on each screen. Listen and Ask stay in the top corner, and the way back is in the other one.
+- Five tabs: Today, Exercise, Reminders, Scams and Tech. They step aside while someone is part-way through something.
+- The typeface is Google Sans Flex (SIL Open Font Licence).
 - The icons in `src/ui/icons.ts` are from Phosphor Icons (MIT licence), and never appear without a word beside them.
 - Real photographs only. No drawings of people, and no pictures made by AI.
 
@@ -107,8 +109,14 @@ If the model declines a question, an older one is tried automatically. The cost 
 
 The app checks the subscription with the shop on the phone. The server doesn't check it yet.
 
+## Reminders
+
+`src/rules/reminders.ts` works out dates and times, and turns "ring the surgery tomorrow at 9" into a reminder. `src/lib/alarms.ts` hands them to the phone. In a browser they only come up while the page is open.
+
+Still to check on real phones: that they ring with the app closed, after a restart, and on time on Android. Android may hold one back for a few minutes to save battery.
+
 ## Not built
 
 - Push notifications for scam alerts. They appear on Today when the app is opened.
 - Checking a subscription on the server.
-- Everything on the "parked for later" list, such as medicine reminders.
+- Everything on the "parked for later" list, such as mental wellbeing and dementia support.

@@ -24,6 +24,8 @@ export const longDate = (value: Date | string, now: Date = new Date()): string =
 /** "26 December". */
 export const shortDate = (date: Date): string => `${date.getDate()} ${MONTHS[date.getMonth()]}`;
 
+export const weekdayName = (date: Date): string => DAYS[date.getDay()]!;
+
 const partOfDay = (hour: number): string =>
   hour < 5 ? 'night' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : hour < 21 ? 'evening' : 'night';
 

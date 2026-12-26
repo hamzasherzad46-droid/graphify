@@ -3,7 +3,7 @@ import { Image, type ImageSourcePropType, StyleSheet, useWindowDimensions, View 
 import type { PHOTO_CREDITS } from '../content/photos';
 import { photoUri } from '../lib/photos';
 import { Txt } from './text';
-import { colour, MARGIN, RADIUS, WIDTH } from './theme';
+import { colour, MARGIN, RADIUS, RADIUS_SMALL, WIDTH } from './theme';
 
 export type PhotoName = keyof typeof PHOTO_CREDITS;
 
@@ -33,7 +33,7 @@ export const PHOTOS = {
   liftOneFoot: {
     source: require('../../assets/photos/one-foot.jpg'),
     shape: 780 / 520,
-    face: 0.3,
+    face: 0.03,
     alt: 'An older woman standing on one leg, holding the back of a chair',
   },
   garden: {
@@ -56,18 +56,20 @@ interface FramedProps {
   shape: number;
   face: number;
   height: number;
-  wide: boolean;
+  flush?: boolean;
 }
 
 /** Fills the frame and crops from the bottom before the top, so people keep their heads. */
-const Framed = ({ source, label, shape, face, height, wide }: FramedProps) => {
+const Framed = ({ source, label, shape, face, height: asked, flush }: FramedProps) => {
   const window = useWindowDimensions();
-  const [width, setWidth] = useState(Math.min(window.width, WIDTH) - (wide ? 0 : MARGIN * 2));
+  const [width, setWidth] = useState(Math.min(window.width, WIDTH) - MARGIN * 2);
+  // A tablet or a computer has room for more of the picture.
+  const height = width > 480 && asked >= 200 ? Math.max(asked, Math.round(width * 0.44)) : asked;
   const across = Math.max(width, height * shape);
   const down = across / shape;
   return (
     <View
-      style={[{ height, overflow: 'hidden' }, wide ? styles.wide : styles.card]}
+      style={[{ height, overflow: 'hidden' }, flush ? null : styles.card]}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
     >
       <Image
@@ -80,20 +82,16 @@ const Framed = ({ source, label, shape, face, height, wide }: FramedProps) => {
   );
 };
 
-/** Runs to both edges of the screen, past the side margin. `flush` puts it right under a tab's block of colour. */
-export const Photo = ({ name, height, flush }: { name: PhotoName; height: number; flush?: boolean }) => {
+/** `flush` leaves the corners square, for the top of a card that rounds them itself. */
+export const Photo = ({ name, height, flush = false }: { name: PhotoName; height: number; flush?: boolean }) => {
   const { source, alt, shape, face } = PHOTOS[name];
-  return (
-    <View style={flush ? styles.flush : undefined}>
-      <Framed source={source} label={alt} shape={shape} face={face} height={height} wide />
-    </View>
-  );
+  return <Framed source={source} label={alt} shape={shape} face={face} height={height} flush={flush} />;
 };
 
 const TALLEST = 320;
 
 /** A photo someone took themselves. The preview's made-up people use the photos in the app. */
-export const OwnPhoto = ({ kept, label, height = 220 }: { kept: string; label: string; height?: number }) => {
+export const OwnPhoto = ({ kept, label, height = 220, flush }: { kept: string; label: string; height?: number; flush?: boolean }) => {
   const example = kept.startsWith('example:') ? PHOTOS[kept.slice(8) as PhotoName] : null;
   const uri = example ? null : photoUri(kept);
   const [shape, setShape] = useState<number>(example?.shape ?? 4 / 3);
@@ -115,35 +113,25 @@ export const OwnPhoto = ({ kept, label, height = 220 }: { kept: string; label: s
       face={example?.face ?? 0.25}
       // Phones are usually held upright for a photo of a person, so those get a taller frame.
       height={shape <= 1.1 ? Math.max(height, TALLEST) : height}
-      wide={false}
+      flush={flush}
     />
   );
 };
 
-/** Says plainly that a real photo is still to come, instead of showing one that doesn't match. */
-export const PhotoNeeded = ({ of }: { of: string }) => (
-  <View style={styles.needed}>
-    <Txt kind="meta" centre>
-      Photo needed
-    </Txt>
-    <Txt centre>{of}</Txt>
-  </View>
-);
+/** A face in a circle, for a row of people. */
+export const RoundPhoto = ({ kept, label, size }: { kept: string; label: string; size: number }) => {
+  const example = kept.startsWith('example:') ? PHOTOS[kept.slice(8) as PhotoName] : null;
+  return (
+    <Image
+      source={example ? example.source : { uri: photoUri(kept)! }}
+      alt={label}
+      accessibilityLabel={label || undefined}
+      resizeMode="cover"
+      style={{ width: size, height: size, borderRadius: size / 2 }}
+    />
+  );
+};
 
 const styles = StyleSheet.create({
-  wide: { marginHorizontal: -MARGIN },
-  flush: { marginTop: -24 },
-  card: { borderRadius: RADIUS + 6 },
-  needed: {
-    marginHorizontal: -MARGIN,
-    minHeight: 150,
-    padding: MARGIN,
-    gap: 4,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: colour.bar,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: colour.rule,
-  },
+  card: { borderRadius: RADIUS },
 });

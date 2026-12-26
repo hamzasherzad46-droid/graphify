@@ -5,6 +5,7 @@ import { shown } from '../content/signoff';
 import { dayKey, daysBetween } from '../lib/dates';
 import type { GameId, Plan, PlanItem, State } from '../state/types';
 import { buildSession, LIMITS, minutesFor, worseStreak } from './movement';
+import { canQuiz } from './quiz';
 import { weekSoFar } from './week';
 
 export const GAMES: readonly { id: GameId; name: string; minutes: number; feature?: Feature }[] = [
@@ -69,7 +70,7 @@ const pickRoutine = (state: State, now: Date, preview: boolean): string | null =
 
 const pickGame = (state: State): string => {
   const options = gamesOn().filter(
-    (game) => game.id !== 'faces' || state.people.length >= PEOPLE_FOR_QUIZ,
+    (game) => game.id !== 'faces' || canQuiz(state.people).length >= PEOPLE_FOR_QUIZ,
   );
   const last = (id: GameId) => state.games[id]?.last ?? '';
   return [...options].sort((a, b) => last(a.id).localeCompare(last(b.id)))[0]!.id;

@@ -9,6 +9,9 @@ export const afterAnswer = (person: Person, knewIt: boolean, now: Date): Person 
   return { ...person, box, due: dayKey(addDays(now, GAPS[box]!)) };
 };
 
+/** The quiz needs a photo to show. */
+export const canQuiz = (people: Person[]): Person[] => people.filter((person) => person.photo);
+
 /** Who to show, soonest due first, then the least well known. */
 export const quizOrder = (people: Person[], now: Date, most = 6): Person[] => {
   const today = dayKey(now);

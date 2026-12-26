@@ -1,0 +1,571 @@
+/**
+ * Walks through the preview build the way a person would, and checks every screen on the way.
+ *
+ *   npm run preview:web && node tests/browser/walk.mjs [folder for screenshots]
+ *
+ * Needs Playwright with Chromium. The AI is replaced with fixed replies, so nothing is sent anywhere.
+ */
+import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { extname, join, resolve } from 'node:path';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = resolve('dist/web');
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.ttf': 'font/ttf' };
+const server = createServer((request, response) => {
+  let file = join(root, decodeURIComponent(request.url.split('?')[0]));
+  if (!file.startsWith(root) || !existsSync(file) || statSync(file).isDirectory()) file = join(root, 'index.html');
+  response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+  createReadStream(file).pipe(response);
+});
+await new Promise((done) => server.listen(0, done));
+const url = `http://localhost:${server.address().port}/`;
+
+const problems = [];
+const seen = new Set();
+const browser = await chromium.launch();
+
+/** Stands in for the voice and the AI, and records what each was given. */
+const stubs = () => {
+  window.spoken = [];
+  window.sent = [];
+  let current;
+  Object.defineProperty(window, 'speechSynthesis', {
+    value: {
+      speak(utterance) {
+        window.spoken.push(utterance.text);
+        current = setTimeout(() => utterance.onend?.({}), 5);
+      },
+      cancel: () => clearTimeout(current),
+      getVoices: () => [],
+      pause() {},
+      resume() {},
+    },
+  });
+  const reply = (input) => {
+    if (input.includes('"signs"')) return { signs: ['pretending', 'link'] };
+    if (input.includes('"private"'))
+      return { what: 'This is a Wi-Fi settings screen.', step: 'Press the blue switch at the top right.', done: false, sure: true, private: false, scam: false };
+    return {
+      kind: 'tech',
+      answer: 'The screen turns round when you turn the phone.',
+      steps: ['Swipe down from the top right corner.', 'Press the picture of a padlock.'],
+      sure: true,
+      area: null,
+      page: null,
+    };
+  };
+  window.claude = {
+    use: async (name) => {
+      if (name !== 'sample') throw Object.assign(new Error(), { code: 'not_declared' });
+      return {
+        json: async (input, options) => {
+          window.sent.push({ input, images: options.images?.length ?? 0 });
+          return reply(input);
+        },
+      };
+    },
+  };
+};
+
+/** The rules from the spec that a browser can measure. */
+const measure = () => {
+  const bad = [];
+  const top = document.querySelector('[role=dialog]') ?? document;
+  const width = document.documentElement.clientWidth;
+  if (document.documentElement.scrollWidth > width) bad.push('the page scrolls sideways');
+  const visible = (el) => {
+    const box = el.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 && !el.closest('[aria-hidden="true"]') && getComputedStyle(el).visibility !== 'hidden';
+  };
+  for (const el of document.querySelectorAll('button,[role=button],[role=tab],[role=radio],[role=checkbox],input,textarea')) {
+    if (!visible(el)) continue;
+    const box = el.getBoundingClientRect();
+    const name = el.getAttribute('aria-label') ?? el.textContent;
+    if (box.height < 55.5 || box.width < 44) bad.push(`"${name}" is only ${Math.round(box.width)}x${Math.round(box.height)}`);
+    if (box.right > width + 1 || box.left < -1) bad.push(`"${name}" runs off the side`);
+    if (!name?.trim()) bad.push('a button has no words');
+  }
+  for (const el of document.querySelectorAll('[dir=auto]')) {
+    if (!visible(el) || !el.textContent.trim()) continue;
+    const style = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    if (parseFloat(style.fontSize) < 18) bad.push(`"${el.textContent.slice(0, 40)}" is ${style.fontSize}`);
+    if (box.right > width + 1) bad.push(`"${el.textContent.slice(0, 40)}" runs off the side`);
+    if (el.scrollWidth > el.clientWidth + 2 && style.display !== 'inline') bad.push(`"${el.textContent.slice(0, 40)}" is cut off`);
+  }
+  const main = [...top.querySelectorAll('button,[role=button]')].filter(
+    (el) => visible(el) && getComputedStyle(el).backgroundColor === 'rgb(30, 68, 52)' && !/^Card/.test(el.getAttribute('aria-label') ?? ''),
+  );
+  if (main.length > 1) bad.push(`has ${main.length} main buttons: ${main.map((el) => el.textContent).join(', ')}`);
+  return bad;
+};
+
+const open = async ({ width = 390, height = 844, size } = {}) => {
+  const context = await browser.newContext({ viewport: { width, height } });
+  const page = await context.newPage();
+  const label = `${width}px${size ? ` ${size}` : ''}`;
+  page.on('pageerror', (error) => problems.push(`${label}: ${error.message}`));
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`${label}: console: ${message.text().slice(0, 200)}`);
+  });
+  await page.addInitScript(stubs);
+  await page.goto(url);
+
+  const me = {
+    page,
+    press: async (name) => {
+      const button = page.getByRole('button', { name, exact: typeof name === 'string' }).last();
+      await button.click({ timeout: 4000 }).catch(() => {
+        throw new Error(`${label}: couldn't press "${name}" on "${me.at}"`);
+      });
+    },
+    choose: (name, role = 'radio') => page.getByRole(role, { name, exact: true }).last().click({ timeout: 4000 }),
+    tab: (name) => page.getByRole('tab', { name }).click(),
+    at: '',
+    /** Waits for a screen, measures it, hears it, and takes its picture. */
+    check: async (words, { quiet } = {}) => {
+      await page.getByText(words, { exact: false }).last().waitFor({ timeout: 4000 }).catch(() => {
+        throw new Error(`${label}: never saw "${words}" after "${me.at}"`);
+      });
+      me.at = words;
+      await page.waitForTimeout(40);
+      for (const bad of await page.evaluate(measure)) problems.push(`${label}: "${words}" ${bad}`);
+      if (!quiet) {
+        const stop = page.getByRole('button', { name: 'Stop reading' });
+        if (await stop.count()) await stop.click().catch(() => {});
+        await page.evaluate(() => (window.spoken = []));
+        await me.press('Read aloud');
+        await page.waitForTimeout(20);
+        const said = await page.evaluate(() => window.spoken.join(' '));
+        if (said.length < 5) problems.push(`${label}: "${words}" has nothing to read aloud`);
+      }
+      const name = `${String(seen.size).padStart(2, '0')}-${words.replace(/[^a-z0-9]+/gi, '-').slice(0, 30)}`;
+      if (shots && !size && width === 390 && !seen.has(words)) await page.screenshot({ path: join(shots, `${name}.png`) });
+      seen.add(words);
+    },
+  };
+  return me;
+};
+
+const example = async (options) => {
+  const me = await open(options);
+  await me.check('Welcome to Everwell');
+  await me.press('Look around with an example');
+  await me.check('Today’s plan');
+  if (options?.size) {
+    await me.press('Settings');
+    await me.press(/^Text size/);
+    await me.choose(options.size);
+    await me.check('These words change');
+    await me.tab('Today');
+  }
+  return me;
+};
+
+const setup = async (options) => {
+  const me = await open(options);
+  const { page } = me;
+  await me.press('Start');
+  await me.check('What should we call you?');
+  await page.getByLabel('Your first name').fill('Arthur');
+  await me.press('Next');
+  await me.check('Which size is easiest to read?');
+  await me.press('Next');
+  await me.check('May we keep your health answers?');
+  await me.press('Yes, keep them on this phone');
+  await me.check('Where do you ache, or feel stiff?');
+  await me.choose('Knees', 'checkbox');
+  await me.press('Next');
+  await me.check('Can you stand without holding on');
+  await me.choose('Yes, I can');
+  await me.press('Next');
+  await me.check('Have you fallen in the last year?');
+  await me.choose('Yes');
+  await me.check('Please ask your GP for a falls check');
+  await me.press('Next');
+  await me.check('Do you have osteoporosis');
+  await me.press('Skip this question');
+  await me.check('Is there someone you trust to help?');
+  await me.press('Save and finish');
+  await me.check('Please add their name.');
+  await me.press('Skip this question');
+  await me.check('Arthur');
+  await me.check('Easy knee movements');
+  // Having fallen keeps every movement seated.
+  await me.press(/^Easy knee movements/);
+  await me.check('Before we start');
+  await me.press('None of these');
+  await me.check('Seated');
+  // Everything is still there after closing and opening the app.
+  await page.waitForTimeout(300);
+  await page.reload();
+  await me.check('Arthur');
+  await page.context().close();
+};
+
+const move = async (options) => {
+  const me = await example(options);
+  await me.press('Start today’s plan');
+  await me.check('Check you have');
+  await me.press('I’m ready');
+  await me.check('Step 1 of 6');
+  await me.press('Next step');
+  await me.check('Step 2 of 6');
+  await me.press('Stop');
+  await me.check('You’ve stopped');
+  await me.press('Carry on');
+  for (let i = 0; i < 4; i++) await me.press('Next step');
+  await me.check('Step 6 of 6');
+  await me.press('Finish');
+  await me.check('How do you feel now?');
+  await me.press('Worse');
+  await me.check('Did any of them hurt?');
+  await me.page.getByRole('checkbox').first().click();
+  await me.press('Next');
+  await me.check('Easier, the same or harder next time?');
+  await me.press('Harder');
+  await me.check('As you felt worse');
+  await me.press('Back to Today');
+  await me.check('Carry on with Matching pairs');
+
+  await me.tab('Move');
+  await me.check('Where does it ache?');
+  await me.press('Continue');
+  await me.check('Do you have any of these with your neck pain?');
+  await me.press('Yes, I have one of these');
+  await me.check('Call 999 or go to A&E now');
+  await me.press('Call 999');
+  await me.check('Nothing has been rung');
+  await me.press('Close');
+  await me.press('I pressed yes by mistake');
+  await me.press('None of these');
+  await me.check('Pins and needles');
+  await me.press('Yes, I have one of these');
+  await me.check('See your GP first');
+  await me.tab('Move');
+  await me.choose('Hands');
+  await me.press('Continue');
+  await me.press('None of these');
+  await me.check('Jars, taps, buttons and stairs');
+  await me.tab('Move');
+  await me.press('Nothing aches today');
+  await me.check('Choose a session');
+  await me.tab('Move');
+  await me.press(/^Preventing falls/);
+  await me.check('Preventing falls');
+  await me.press(/^Getting up after a fall/);
+  await me.check('Stay still for a couple of minutes');
+  await me.press('Next');
+  await me.check('Step 2 of 6');
+  await me.press('Leave this');
+  await me.press(/^Check your home/);
+  await me.check('Room 1 of 5');
+  await me.page.getByRole('checkbox').first().click();
+  for (let i = 0; i < 4; i++) await me.press('Next room');
+  await me.press('See what’s left');
+  await me.check('Still to sort out');
+  await me.press('Finish');
+  await me.press(/^Your check-ups/);
+  await me.press('I’ve had this');
+  await me.check('Done ');
+  await me.press('Back');
+  await me.press('I’ve fallen now');
+  await me.check('If you can’t get up, call 999');
+  await me.tab('Move');
+  await me.press(/^Strong bones/);
+  await me.check('Food for strong bones');
+  await me.press(/^Vitamin D/);
+  await me.check('10 micrograms');
+  await me.tab('Move');
+  await me.press(/^Long-term pain/);
+  await me.check('Pace a job');
+  await me.press(/^Pace a job/);
+  await me.check('How long will the job take?');
+  await me.press('60 min');
+  await me.check('How soon does it usually start to hurt?');
+  await me.press('30 min');
+  await me.check('Do it in 3 parts');
+  await me.press('Finish');
+  await me.press(/^Pain diary/);
+  await me.check('How is your pain today?');
+  await me.press('Moderate');
+  await me.check('Moderate today');
+  await me.page.getByLabel('Your words').fill('Sore after the shops');
+  await me.press('Save');
+  await me.check('Sore after the shops');
+  await me.press('Delete');
+  await me.check('Deleted');
+  await me.press('Undo');
+  await me.check('Sore after the shops');
+  await me.tab('Move');
+  await me.press('Your week so far');
+  await me.check('The aim is to move a little every day');
+  await me.page.context().close();
+};
+
+const memory = async (options) => {
+  const me = await example(options);
+  const { page } = me;
+  await me.tab('Memory');
+  await me.check('Tell us once. Ask us any time.');
+  await me.press('Show the name');
+  await me.check('Jean');
+  await me.press('Remember something');
+  await me.check('What should we remember?');
+  await page.getByLabel('Say it in your own words').fill('my PIN is 4821');
+  await me.press('Next');
+  await me.check('We won’t keep that');
+  await me.press('Remember something else');
+  await page.getByLabel('Say it in your own words').fill('the boiler man is called Dave');
+  await me.press('Next');
+  await me.check('Is this right?');
+  await me.press('Yes, remember it');
+  await me.check('The boiler man is called Dave.');
+  await me.press(/^The boiler man/);
+  await me.check('Change this');
+  await me.press('Delete this');
+  await me.check('Deleted');
+  await me.press('Undo');
+  await me.check('The boiler man is called Dave.');
+  await me.tab('Memory');
+  await me.press(/^Who’s who/);
+  await me.check('Bill and Tom');
+  await me.press('Change Jean');
+  await me.check('One thing to remember');
+  await page.getByLabel('Their name').fill('Jean Bell');
+  await me.press('Save');
+  await me.check('Jean Bell');
+  await me.tab('Memory');
+  await me.press(/^Games/);
+  await me.check('Nobody has shown that games like these');
+
+  await me.press(/^Matching pairs/);
+  await me.check('Turn over two cards');
+  const card = (n) => page.getByRole('button', { name: new RegExp(`^Card ${n},`) });
+  const words = {};
+  const count = await page.getByRole('button', { name: /^Card/ }).count();
+  for (let i = 1; i <= count; i++) {
+    if (await page.getByText('That’s the end of the game').count()) break;
+    if (/found/.test((await card(i).getAttribute('aria-label')) ?? '')) continue;
+    await card(i).click();
+    const label = await card(i).getAttribute('aria-label').catch(() => null);
+    if (label) (words[label.split(', ')[1]] ??= []).push(i);
+  }
+  for (const pair of Object.values(words)) {
+    if (await page.getByText('That’s the end of the game').count()) break;
+    if (pair.length < 2 || /found/.test(await card(pair[0]).getAttribute('aria-label'))) continue;
+    if (!/face down/.test(await card(pair[0]).getAttribute('aria-label'))) await page.waitForTimeout(10);
+    for (const n of pair) if (/face down/.test(await card(n).getAttribute('aria-label').catch(() => ''))) await card(n).click();
+  }
+  await me.check('That’s the end of the game');
+  await me.tab('Memory');
+  await me.press(/^Games/);
+  await me.press(/^Word recall/);
+  await me.check('Read these words');
+  await me.press('I’ve read them');
+  await me.check('Which words did you read?');
+  await page.getByRole('checkbox').first().click();
+  await me.press('Check them');
+  await me.check('You remembered');
+  await me.press('Finish');
+  await me.tab('Memory');
+  await me.press(/^Games/);
+  await me.press(/^What comes next/);
+  await me.check('Question 1 of 5');
+  await page.getByRole('button').filter({ hasNotText: /Leave|Read|Ask/ }).first().click();
+  await me.check('It’s ', { quiet: true }).catch(() => me.check('it’s '));
+  await me.tab('Memory');
+  await me.press(/^Games/);
+  await me.press(/^Names and faces/);
+  await me.check('Photo 1 of 2');
+  await me.press('Show the name');
+  await me.press('Not this time');
+  await me.press('Show the name');
+  await me.press('Yes, I knew');
+  await me.check('We’ll show you the ones you missed again soon.');
+  await page.context().close();
+};
+
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC',
+  'base64',
+);
+
+const tech = async (options) => {
+  const me = await example(options);
+  const { page } = me;
+  await me.tab('Tech help');
+  await me.check('One step at a time, in plain English.');
+  await me.press(/^Show me/);
+  await me.check('Cover any bank details');
+  const picking = page.waitForEvent('filechooser');
+  await me.press('Choose a photo you’ve taken');
+  await (await picking).setFiles({ name: 'screen.png', mimeType: 'image/png', buffer: PIXEL });
+  await me.check('This is a Wi-Fi settings screen.');
+  if ((await page.evaluate(() => window.sent.at(-1).images)) !== 1) problems.push('Show me did not send the photo');
+  await me.tab('Tech help');
+  await me.press(/^Is this real/);
+  await me.check('Show us the message or advert');
+  await page.getByLabel('What does it say?').fill('Hi Mum, new number. Send £850 today. Don’t tell Dad.');
+  await me.press('Check it');
+  await me.check('Stop. This looks like a scam.');
+  await me.press('Report it');
+  await me.check('Report Fraud on 0300 123 2040');
+  await me.tab('Tech help');
+  await me.press(/^Is this real/);
+  await page.getByLabel('What does it say?').fill('See you on Sunday, love Jean');
+  await me.press('Check it');
+  await me.check('Be careful with this one.');
+  await me.tab('Tech help');
+  await me.press(/^Is this real/);
+  await me.press(/^It was a phone call/);
+  await me.check('How did they get in touch?');
+  await me.press('A phone call');
+  await me.check('Did they ask you to move money');
+  await me.press('No');
+  await me.press('No');
+  await me.check('Did they tell you to hurry');
+  await me.press('No');
+  await me.check('We can’t be sure.');
+  await me.press('Back');
+  await me.press('Yes');
+  await me.check('Hang up, or shut the door.');
+  await me.tab('Tech help');
+  await me.press(/^AI explained/);
+  await me.check('Short lessons, read to you.');
+  await me.press(/^What AI is/);
+  await me.check('Step 1 of 4');
+  for (let i = 0; i < 3; i++) await me.press('Next');
+  await me.press('Have a go');
+  await me.check('An AI writes');
+  await me.press('It’s a person typing');
+  await me.check('You said:');
+  await me.press('Finish');
+  await me.tab('Tech help');
+  await me.press(/^Step-by-step guides/);
+  await me.check('What would you like help with?');
+  await me.press(/^iPhone/);
+  await me.check('Make your text bigger');
+  await me.press(/^Make your text bigger/);
+  await me.check('Find Settings and tap it.');
+  await me.press('Mine looks different');
+  await me.check('Show us a photo of it');
+  await me.tab('Tech help');
+  await me.press(/^Scam alerts/);
+  await me.check('Example only.');
+  await me.tab('Tech help');
+  await me.press(/^A family safe phrase/);
+  await me.check('Scammers can copy a voice.');
+  await page.context().close();
+};
+
+const askThings = async (options) => {
+  const me = await example(options);
+  const { page } = me;
+  const say = async (words) => {
+    await page.getByLabel('Or type your question').fill(words);
+    await me.press('Ask this');
+  };
+  await me.press('Ask');
+  await me.check('Speak when you’re ready.', { quiet: true });
+  await me.press('I’d rather type');
+  await me.check('What would you like to know?');
+  await say('Who has my spare key?');
+  await me.check('My spare key is with Jean.');
+  await say('My neck is stiff');
+  await me.check('Is it your neck?');
+  await say('Remember my password is rosebud');
+  await me.check('We won’t keep that');
+  await say('Should I take more tablets?');
+  await me.check('Ask your GP or pharmacist');
+  await say('Is this message a scam?');
+  await me.check('Let’s check it together');
+  await say('How do I make my text bigger?');
+  await me.check('We can show you how, one step at a time.');
+  if ((await page.evaluate(() => window.sent.length)) > 0) problems.push('The AI was asked something the phone could answer');
+  await say('Why has my picture gone sideways?');
+  await me.check('The screen turns round');
+  await me.press('Show me the steps');
+  await me.check('Step 1 of 2');
+  await say('I’ve got chest pain');
+  await me.check('Call 999 now');
+  await me.press('I don’t need this');
+  await me.check('Today’s plan');
+  await page.context().close();
+};
+
+const settings = async (options) => {
+  const me = await example(options);
+  const { page } = me;
+  const from = async (row, words) => {
+    await me.tab('Today');
+    await me.press('Settings');
+    await me.press(row);
+    await me.check(words);
+  };
+  await me.press('Settings');
+  await me.check('Someone you trust');
+  await from(/^Voice/, 'Should we read each step');
+  await from(/^Someone you trust/, 'Their phone number');
+  await from(/^Your answers/, 'It’s saved as you go.');
+  await from(/^Your subscription/, '£7.99 a month');
+  await me.press('Start for £7.99 a month');
+  await me.check('Nothing has been charged.');
+  await me.press('Close');
+  await from(/^Backup/, 'Everything you tell us stays on this phone.');
+  await from(/^About/, 'Fixed rules choose your movements, not AI.');
+  await from(/^Privacy/, 'We never show adverts');
+  await me.press('Delete my health answers');
+  await me.check('Delete your health answers?');
+  await me.press('Delete them');
+  await me.press('Delete everything');
+  await me.check('It can’t be undone.');
+  await me.page.getByRole('dialog').getByRole('button', { name: 'Delete everything' }).click();
+  await me.check('Welcome to Everwell');
+  await page.waitForTimeout(300);
+  await page.reload();
+  await me.check('Welcome to Everwell');
+  await page.context().close();
+};
+
+const stuck = async () => {
+  const me = await example();
+  const { page } = me;
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.click(200, 366);
+    await page.waitForTimeout(200);
+  }
+  await me.check('Would you like some help?');
+  await me.press('No, I’m all right');
+  await page.context().close();
+};
+
+const walks = { setup, move, memory, tech, askThings, settings };
+const jobs = [];
+for (const options of [{}, { width: 360, height: 640 }, { width: 390, size: 'Largest' }, { width: 1024, height: 768 }])
+  for (const [name, walk] of Object.entries(walks)) jobs.push([`${name} ${JSON.stringify(options)}`, () => walk(options)]);
+jobs.push(['stuck', stuck]);
+
+const only = process.env.ONLY;
+const queue = jobs.filter(([name]) => !only || name.includes(only));
+await Promise.all(
+  Array.from({ length: 6 }, async () => {
+    for (let job = queue.shift(); job; job = queue.shift()) {
+      const [name, run] = job;
+      await run().catch((error) => problems.push(`${name}: ${error.message}`));
+    }
+  }),
+);
+await browser.close();
+server.close();
+console.log(`${seen.size} different screens checked, at four sizes.`);
+if (problems.length > 0) {
+  console.log([...new Set(problems)].join('\n'));
+  process.exit(1);
+}
+console.log('No problems.');

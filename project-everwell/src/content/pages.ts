@@ -417,6 +417,9 @@ export const CANT_GET_UP: StepGuide = {
   signOff: null,
 };
 
+/** The home check and the list of check-ups, approved together. */
+export const FALLS_CHECKS: Signed & { sources: SourceId[] } = { sources: ['nhsFalls'], signOff: null };
+
 export const HOME_CHECK: readonly { room: string; items: { id: string; text: string }[] }[] = [
   {
     room: 'Living room',

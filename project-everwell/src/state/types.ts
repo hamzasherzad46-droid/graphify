@@ -1,3 +1,4 @@
+import type { ScamAlert } from '../content/alerts';
 import type { Device } from '../content/guides';
 import type { Level } from '../content/moves';
 import type { Area } from '../content/routines';
@@ -111,6 +112,10 @@ export interface State {
   guidesDone: Record<string, string>;
   lessonsDone: Record<string, string>;
   plan: Plan | null;
+  /** Prompts already opened, so they are only offered once. */
+  seen: Record<string, string>;
+  /** The latest alerts from our server, kept so they can be read without the internet. */
+  alerts: ScamAlert[];
   backup: { on: boolean; email: string | null; last: string | null };
 }
 
@@ -149,6 +154,8 @@ export const emptyState = (): State => ({
   guidesDone: {},
   lessonsDone: {},
   plan: null,
+  seen: {},
+  alerts: [],
   backup: { on: false, email: null, last: null },
 });
 

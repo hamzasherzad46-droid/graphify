@@ -26,6 +26,8 @@ export interface Routine extends Signed {
   /** In order. Seated moves come first, so they double as a warm-up. */
   moves: string[];
   feature?: Feature;
+  /** Anything to have ready, besides the chair and shoes. */
+  needs?: string;
   /** Shown between moves where the spec asks for a pause. */
   pause?: boolean;
 }
@@ -136,6 +138,16 @@ export const ROUTINES: readonly Routine[] = [
       'calf-stretch',
       'step-up',
     ],
+    signOff: null,
+  },
+  {
+    id: 'hands',
+    name: 'Easy hand movements',
+    about: 'Fingers, thumbs and wrists',
+    area: 'hands',
+    counts: ['flexibility'],
+    moves: ['wrist-turn', 'hand-lift', 'hand-wave', 'finger-fists', 'thumb-across', 'finger-squeeze'],
+    needs: 'A table, and a small towel',
     signOff: null,
   },
   {

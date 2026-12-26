@@ -242,7 +242,16 @@ const move = async (options) => {
   await me.choose('Hands');
   await me.press('Continue');
   await me.press('None of these');
-  await me.check('Jars, taps, buttons and stairs');
+  await me.check('A table, and a small towel');
+  await me.press('I’m ready');
+  await me.check('Turn your palm over');
+  await me.press('Stop');
+  await me.press('I’m all right, I’ll finish here');
+  await me.press('Ask');
+  await me.press('I’d rather type');
+  await me.page.getByLabel('Or type your question').last().fill('How do I open a stiff jar?');
+  await me.press('Ask this');
+  await me.check('jar opener');
   await me.tab('Move');
   await me.press('Nothing aches today');
   await me.check('Choose a session');

@@ -176,6 +176,7 @@ export const Ready = ({ routine: id }: { routine: string }) => {
 
   const hardest = Math.max(...moves.map((move) => move.level)) as Level;
   const summary = `${moves.length} movements, about ${minutesFor(moves.length)} minutes. ${LEVEL_NAMES[hardest]}${at.gentle ? ', and gentler than usual' : ''}.`;
+  const ready = routine.needs ? [...READY_LIST, routine.needs] : READY_LIST;
   const gp =
     'Speak to your GP first if you haven’t exercised for some time, or you have a medical condition.';
   const sore = 'Your joints may hurt a little more when you first start. Regular practice is what pays off.';
@@ -187,7 +188,7 @@ export const Ready = ({ routine: id }: { routine: string }) => {
         summary,
         !state.gpNoticeSeen && gp,
         'Check you have',
-        ...READY_LIST,
+        ...ready,
         routine.area ? sore : null,
         STOP_LINE,
       ]}
@@ -196,7 +197,7 @@ export const Ready = ({ routine: id }: { routine: string }) => {
       <Txt>{summary}</Txt>
       {state.gpNoticeSeen ? null : <Txt kind="strong">{gp}</Txt>}
       <Txt kind="h2">Check you have</Txt>
-      <Lines items={READY_LIST} />
+      <Lines items={ready} />
       {routine.area ? <Txt>{sore}</Txt> : null}
       <Txt kind="meta">{STOP_LINE}</Txt>
       <Button

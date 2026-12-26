@@ -145,6 +145,12 @@ export const SOURCES = {
     url: 'https://www.royalfree.nhs.uk/patients-and-visitors/patient-information-leaflets/strategies-for-managing-chronic-pain',
     reviewed: null,
   },
+  arthritisHands: {
+    name: 'Arthritis UK',
+    title: 'Exercises for the fingers, hands and wrists',
+    url: 'https://www.arthritis-uk.org/information-and-support/living-with-arthritis/health-and-wellbeing/exercising-with-arthritis/exercises-for-healthy-joints/exercises-for-the-fingers-hands-and-wrists/',
+    reviewed: null,
+  },
   alzheimersBrainTraining: {
     name: 'Alzheimer’s Society',
     title: 'Brain training and dementia',

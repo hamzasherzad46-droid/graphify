@@ -14,6 +14,8 @@ EXPO_PUBLIC_MODE=preview npm run web   # with the drafts showing, and an example
 
 On a phone, speech, reminders and payments need a development build (`npx expo run:ios` or `npx expo run:android`). Expo Go doesn't include them.
 
+The voice is the most natural British man's voice the phone already has (`src/voice/voices.ts`), slowed down. An iPhone sounds best with a free download: Settings, Accessibility, Spoken Content, Voices, English (UK), then Jamie or Daniel.
+
 ## How it's put together
 
 | Folder | What's in it |

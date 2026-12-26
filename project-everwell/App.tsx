@@ -24,7 +24,7 @@ import { StuckWatch } from './src/ui/stuckWatch';
 import { colour } from './src/ui/theme';
 import { TopBar } from './src/ui/topBar';
 import { preparePreviewListening } from './src/voice/listen';
-import { preparePreviewVoice, stopSpeaking } from './src/voice/speak';
+import { chooseVoice, preparePreviewVoice, stopSpeaking } from './src/voice/speak';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -42,6 +42,7 @@ const ROUTES = (Object.keys(SCREENS) as (keyof Routes)[]).map((name) => ({
 }));
 
 const start = async () => {
+  void chooseVoice();
   await Promise.all([load(), preparePreviewVoice(), preparePreviewListening()]);
   const { notes, people } = getState();
   cleanPhotos([...notes, ...people].map((item) => item.photo));

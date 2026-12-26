@@ -90,7 +90,7 @@ export const VoiceScreen = () => {
       <Button
         kind="secondary"
         label="Hear the voice"
-        onPress={() => speak('Hello. This is how we’ll sound. We speak slowly, so there’s time to follow.')}
+        onPress={() => speak('Hello. This is how we’ll sound. There’s no rush. Sit back, get comfortable, and we’ll take it slowly.')}
       />
       <Txt>{silent}</Txt>
     </Screen>

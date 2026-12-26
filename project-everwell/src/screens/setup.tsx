@@ -158,7 +158,7 @@ export const Setup = () => {
       {page.number ? <Txt kind="meta">Question {page.number} of 7</Txt> : null}
       {first ? (
         <>
-          <Photo name="garden" height={330} />
+          <Photo name="tea" height={330} />
           <View style={styles.welcome}>
             <Txt kind="title">{page.title}</Txt>
             <Txt kind="big">{page.text[0]}</Txt>

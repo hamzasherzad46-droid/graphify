@@ -27,8 +27,8 @@ export const exampleState = (now: Date): State => {
       { id: 'n7', text: 'Eye test at the optician', at: ago(6), when: { day: on(5), time: '11:15' } },
     ],
     people: [
-      { id: 'p1', name: 'Jean', fact: 'Your neighbour. She has your spare key.', photo: 'example:garden', box: 0, due: dayKey(now) },
-      { id: 'p2', name: 'Bill and Tom', fact: 'From the walking group on Thursdays.', photo: 'example:walking', box: 0, due: dayKey(now) },
+      { id: 'p1', name: 'Jean', fact: 'Your neighbour. She has your spare key.', photo: 'example:door', box: 0, due: dayKey(now) },
+      { id: 'p2', name: 'Bill', fact: 'From the walking group. He has two dogs.', photo: 'example:dogs', box: 0, due: dayKey(now) },
     ],
     pain: [
       { id: 'd1', at: ago(6), feeling: 'moderate', note: 'Neck stiff after gardening.' },

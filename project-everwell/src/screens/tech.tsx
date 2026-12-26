@@ -31,7 +31,7 @@ export const TechTab = () => {
       speak={['Stuck on a screen?', about, ...rows.map((row) => row.title), contactLabel(contact)]}
       waiting
     >
-      <Card photo={<Photo name="tablet" height={240} flush />}>
+      <Card photo={<Photo name="screen" height={240} flush />}>
         <View style={styles.words}>
           <Txt kind="h1" aria-level={2}>
             Stuck on a screen?

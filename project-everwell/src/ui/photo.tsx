@@ -18,35 +18,59 @@ interface PhotoInfo {
 
 /** Real photographs only. Never drawings, and never pictures made by AI. */
 export const PHOTOS = {
-  walking: {
-    source: require('../../assets/photos/walking.jpg'),
-    shape: 780 / 400,
-    face: 0.1,
-    alt: 'Two older men walking and talking together outdoors',
+  tea: {
+    source: require('../../assets/photos/tea.jpg'),
+    shape: 1400 / 876,
+    face: 0.12,
+    alt: 'An older man and a woman laughing over a glass of tea in a garden',
   },
-  park: {
-    source: require('../../assets/photos/park.jpg'),
-    shape: 780 / 300,
-    face: 0.3,
-    alt: 'An older woman out walking in a park',
+  band: {
+    source: require('../../assets/photos/band.jpg'),
+    shape: 1400 / 933,
+    face: 0.35,
+    alt: 'An older woman laughing as she stretches an exercise band above her head',
+  },
+  hoop: {
+    source: require('../../assets/photos/hoop.jpg'),
+    shape: 1400 / 931,
+    face: 0.12,
+    alt: 'An older woman in the park with a hula hoop',
+  },
+  river: {
+    source: require('../../assets/photos/river.jpg'),
+    shape: 1400 / 925,
+    face: 0.1,
+    alt: 'Three people walking and talking beside a river',
+  },
+  laptop: {
+    source: require('../../assets/photos/laptop.jpg'),
+    shape: 1400 / 950,
+    face: 0.5,
+    alt: 'An older couple on a sofa, being shown something on a laptop',
+  },
+  screen: {
+    source: require('../../assets/photos/screen.jpg'),
+    shape: 1400 / 933,
+    face: 0.05,
+    alt: 'An older woman pressing the screen of a small gadget on her table',
+  },
+  door: {
+    source: require('../../assets/photos/door.jpg'),
+    shape: 1344 / 1400,
+    face: 0.12,
+    alt: 'An older woman smiling at her front door',
+  },
+  dogs: {
+    source: require('../../assets/photos/dogs.jpg'),
+    shape: 1400 / 1197,
+    face: 0.05,
+    alt: 'An older man holding two small dogs',
   },
   liftOneFoot: {
     source: require('../../assets/photos/one-foot.jpg'),
     shape: 780 / 520,
     face: 0.03,
     alt: 'An older woman standing on one leg, holding the back of a chair',
-  },
-  garden: {
-    source: require('../../assets/photos/garden.jpg'),
-    shape: 780 / 319,
-    face: 0.05,
-    alt: 'An older woman in a garden, talking on her phone',
-  },
-  tablet: {
-    source: require('../../assets/photos/tablet.jpg'),
-    shape: 780 / 379,
-    face: 0.15,
-    alt: 'An older woman using a tablet computer',
   },
 } as const satisfies Record<PhotoName, PhotoInfo>;
 

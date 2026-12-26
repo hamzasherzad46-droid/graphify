@@ -393,7 +393,7 @@ const reminders = async (options) => {
   await me.check('blue tin');
   await me.press('Back');
   await me.press(/See everyone$/);
-  await me.check('Bill and Tom');
+  await me.check('He has two dogs');
   await me.press('Change Jean');
   await me.check('One thing to remember');
   await page.getByLabel('Their name').fill('Jean Bell');

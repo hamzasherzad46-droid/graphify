@@ -82,7 +82,7 @@ export const MoveTab = () => {
       ]}
       waiting
     >
-      <Card photo={<Photo name="walking" height={200} flush />}>
+      <Card photo={<Photo name="hoop" height={200} flush />}>
         <Txt kind="h2">Where does it ache?</Txt>
         <View style={styles.grid}>
           {areas.map(({ id, name }) => (

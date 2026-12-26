@@ -40,7 +40,7 @@ const readFor = (state: State, now: Date): { title: string; open: () => void } |
 };
 
 const photoFor = ({ kind, id }: PlanItem): PhotoName | null =>
-  kind === 'game' ? null : kind === 'tip' ? 'tablet' : id === 'steady' ? 'liftOneFoot' : 'walking';
+  kind === 'game' ? null : kind === 'tip' ? 'laptop' : id === 'steady' ? 'band' : 'river';
 
 const KINDS: Record<PlanItem['kind'], string> = { move: 'Exercise', game: 'Game', tip: 'Tech tip' };
 

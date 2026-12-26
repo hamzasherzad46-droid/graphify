@@ -72,7 +72,7 @@ signOff: { name: 'Their name', role: 'physiotherapist', registration: 'PH000000'
 - **Safety questions and health pages:** a GP, nurse or pharmacist.
 - **Guides:** someone follows the steps on a real device and fills in `checked`, then an editor signs it off.
 - **Scam news:** a person writes each story from the official source. They go in the `scam_alerts` table with no links, and at most one new one a week. `kind` is `latest` or `trickiest`, and the trickiest have to say why they fool people. The stories in `src/content/alerts.ts` are drafts with a `page` address to check them against.
-- **Photos:** add the licence to `src/content/photos.ts`.
+- **Photos:** add the licence to `src/content/photos.ts`. All but one are from the Centre for Ageing Better's free image library (CC0).
 
 The release check asks for everything to be looked at again after a year.
 

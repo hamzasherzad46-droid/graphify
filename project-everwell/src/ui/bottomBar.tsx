@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { go, nav, openTab, type Tab, TABS } from '../nav/nav';
 import { finishAsking, isListening, startAsking, useAsk } from '../state/ask';
 import { clearOldNotice, getLive, setLive, showNotice, useLive } from '../state/live';
 import { speak, stopSpeaking, useSpeaking } from '../voice/speak';
+import { Icon } from './icon';
+import type { IconName } from './icons';
 import { Button, Press } from './press';
 import { joined } from './screen';
 import { Txt } from './text';
-import { colour, MARGIN, WIDTH } from './theme';
+import { colour, FIELD, MARGIN, RADIUS, type, WIDTH } from './theme';
 
 let toldAboutSilent = false;
 /** True while Ask is being held down. */
@@ -30,7 +32,7 @@ const useRoute = () => {
   return route;
 };
 
-/** The same on every screen, in the same place: Read aloud, Ask, and the four tabs. */
+/** The same on every screen, in the same place: Read aloud, Ask, and the five tabs. */
 export const BottomBar = () => {
   const insets = useSafeAreaInsets();
   const speaking = useSpeaking();
@@ -38,6 +40,7 @@ export const BottomBar = () => {
   const { root, top } = useRoute();
   const notice = useLive((live) => live.notice);
   const listening = phase === 'listening';
+  const narrow = useWindowDimensions().width < 380;
 
   const readAloud = () => {
     if (speaking) return stopSpeaking();
@@ -80,6 +83,7 @@ export const BottomBar = () => {
         ) : null}
         <View style={styles.tools}>
           <Press onPress={readAloud} style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
+            <Icon name={speaking ? 'quiet' : 'speaker'} />
             <Txt kind="tabOn" capped>
               {speaking ? 'Stop reading' : 'Read aloud'}
             </Txt>
@@ -105,7 +109,8 @@ export const BottomBar = () => {
             accessibilityHint="Hold it and talk, or press once to start and once to finish"
             style={({ pressed }) => [styles.tool, listening && styles.listening, pressed && styles.pressed]}
           >
-            <Txt kind="tabOn" capped colour={listening ? colour.onGreen : colour.green}>
+            <Icon name="mic" ink={listening ? colour.onMain : colour.text} />
+            <Txt kind="tabOn" capped colour={listening ? colour.onMain : colour.text}>
               {listening ? 'I’ve finished' : 'Ask'}
             </Txt>
           </Press>
@@ -113,7 +118,7 @@ export const BottomBar = () => {
         {root === 'Setup' ? null : (
           <View style={styles.tabs} role="tablist">
             {TABS.map((tab) => (
-              <TabButton key={tab.id} {...tab} active={root === tab.id} />
+              <TabButton key={tab.id} {...tab} active={root === tab.id} narrow={narrow} />
             ))}
           </View>
         )}
@@ -122,47 +127,60 @@ export const BottomBar = () => {
   );
 };
 
-const TabButton = ({ id, label, active }: { id: Tab; label: string; active: boolean }) => (
+interface TabProps {
+  id: Tab;
+  label: string;
+  icon: IconName;
+  active: boolean;
+  /** On a small phone the five names only fit at their normal size. */
+  narrow: boolean;
+}
+
+/** The tab you're in has a filled patch and heavier words, so it doesn't depend on seeing the colour. */
+const TabButton = ({ id, label, icon, active, narrow }: TabProps) => (
   <Press
     onPress={() => openTab(id)}
     accessibilityRole="tab"
     accessibilityState={{ selected: active }}
     aria-selected={active}
-    style={[styles.tab, active && styles.activeTab]}
+    style={styles.tab}
   >
-    <Txt kind={active ? 'tabOn' : 'tab'} capped>
+    <View style={[styles.patch, active && { backgroundColor: FIELD[id].paper }]}>
+      <Icon name={icon} size={26} ink={active ? FIELD[id].ink : colour.tab} />
+    </View>
+    <Txt
+      kind={active ? 'tabOn' : 'tab'}
+      capped
+      numberOfLines={1}
+      maxFontSizeMultiplier={narrow ? 1 : 1.1}
+      style={narrow && styles.narrow}
+    >
       {label}
     </Txt>
   </Press>
 );
 
 const styles = StyleSheet.create({
-  bar: { backgroundColor: colour.bar, borderTopWidth: 1, borderTopColor: colour.rule, paddingTop: 12 },
-  inner: { width: '100%', maxWidth: WIDTH, alignSelf: 'center', paddingHorizontal: MARGIN, gap: 6 },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 8 },
+  bar: { backgroundColor: colour.page, borderTopWidth: 1, borderTopColor: colour.rule, paddingTop: 10 },
+  inner: { width: '100%', maxWidth: WIDTH, alignSelf: 'center', gap: 8 },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 4, paddingHorizontal: MARGIN },
   grow: { flex: 1 },
-  tools: { flexDirection: 'row', gap: 12 },
+  tools: { flexDirection: 'row', gap: 10, paddingHorizontal: MARGIN - 8 },
   tool: {
     flex: 1,
     minHeight: 56,
     paddingHorizontal: 6,
+    flexDirection: 'row',
+    gap: 8,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: colour.green,
-    borderRadius: 6,
-    backgroundColor: colour.page,
+    borderRadius: RADIUS,
+    backgroundColor: colour.bar,
   },
-  listening: { backgroundColor: colour.green },
-  pressed: { backgroundColor: colour.chosen },
-  tabs: { flexDirection: 'row', justifyContent: 'space-between' },
-  tab: {
-    minHeight: 56,
-    minWidth: 56,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderBottomWidth: 3,
-    borderBottomColor: 'transparent',
-  },
-  activeTab: { borderBottomColor: colour.green },
+  listening: { backgroundColor: colour.main },
+  pressed: { backgroundColor: colour.rule },
+  tabs: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10 },
+  tab: { minHeight: 60, minWidth: 56, justifyContent: 'center', alignItems: 'center', gap: 2 },
+  narrow: { fontSize: type.tab.size, lineHeight: 22 },
+  patch: { width: 56, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

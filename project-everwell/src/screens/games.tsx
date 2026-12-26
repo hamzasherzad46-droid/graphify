@@ -20,7 +20,7 @@ import { OwnPhoto } from '../ui/photo';
 import { Button, Choice, Press } from '../ui/press';
 import { Screen } from '../ui/screen';
 import { Txt } from '../ui/text';
-import { colour, RADIUS } from '../ui/theme';
+import { colour, FIELD, RADIUS } from '../ui/theme';
 
 const nameOf = (id: GameId) => GAMES.find((game) => game.id === id)!.name;
 
@@ -122,7 +122,7 @@ const Pairs = ({ level, onEnd }: Play) => {
                 pressed && !up && styles.cardPressed,
               ]}
             >
-              <Txt kind="strong" centre colour={up ? colour.text : colour.onGreen} numberOfLines={1} adjustsFontSizeToFit>
+              <Txt kind="strong" centre colour={colour.text} numberOfLines={1} adjustsFontSizeToFit>
                 {up ? word : String(key + 1)}
               </Txt>
               {done ? <Txt kind="meta">Found</Txt> : null}
@@ -328,8 +328,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 6,
   },
-  cardDown: { backgroundColor: colour.green, borderColor: colour.green },
-  cardPressed: { backgroundColor: colour.greenPressed },
-  cardUp: { backgroundColor: colour.onGreen, borderColor: colour.green, borderWidth: 2.5 },
+  cardDown: { backgroundColor: FIELD.Memory.paper, borderColor: FIELD.Memory.paper },
+  cardPressed: { borderColor: colour.text },
+  cardUp: { backgroundColor: colour.page, borderColor: colour.text, borderWidth: 3 },
   cardDone: { backgroundColor: colour.chosen },
 });

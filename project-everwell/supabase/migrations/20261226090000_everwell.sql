@@ -114,21 +114,25 @@ create table public.scam_alerts (
   happening text not null check (length(happening) between 20 and 600),
   spot text[] not null check (cardinality(spot) between 1 and 6),
   todo text[] not null check (cardinality(todo) between 1 and 6),
-  source text not null check (source in ('reportFraud', 'ageUkScams')),
+  source text not null check (source in ('reportFraud', 'ageUkScams', 'which', 'tradingStandards')),
   source_date text not null check (length(source_date) between 4 and 40),
   written_by text not null check (length(trim(written_by)) >= 3 and written_by !~* '\m(?:ai|claude|chatgpt|gemini|copilot)\M'),
   -- Empty until it's ready. A date in the future waits until then.
   published timestamptz,
+  -- New, or one of the scams that fool careful people. Those have to say why.
+  kind text not null default 'latest' check (kind in ('latest', 'trickiest')),
+  why text check (length(why) between 10 and 200),
+  constraint trickiest_says_why check (kind = 'latest' or why is not null),
   -- Nothing in an alert should ever look like something to press.
   constraint no_links check (
-    title || ' ' || happening || ' ' || array_to_string(spot, ' ', '') || ' ' || array_to_string(todo, ' ', '')
+    title || ' ' || happening || ' ' || coalesce(why, '') || ' ' || array_to_string(spot, ' ', '') || ' ' || array_to_string(todo, ' ', '')
       !~* '(?:https?://|www\.|\m[a-z0-9-]+\.(?:com|co\.uk|org|net|gov\.uk|police\.uk|info|link)\M)'
   )
 );
 
--- No more than one a week, Monday to Sunday.
+-- No more than one new alert a week, Monday to Sunday.
 create unique index one_alert_a_week on public.scam_alerts (date_trunc('week', published at time zone 'Europe/London'))
-  where published is not null;
+  where published is not null and kind = 'latest';
 
 alter table public.scam_alerts enable row level security;
 revoke all on public.scam_alerts from public, anon, authenticated;

@@ -125,8 +125,13 @@ select test.refused(test.alert('nobody', 'A text says your parcel is waiting and
 select test.refused(test.alert('robot', 'A text says your parcel is waiting and asks for a fee.', 'Claude AI', null), 'the author can’t be an AI');
 select test.refused(test.alert('link', 'Find out more at https://example.com about this.', 'J. Smith', null), 'an alert can’t have a link');
 select test.refused(test.alert('site', 'Find out more at actionfraud.police.uk today.', 'J. Smith', null), 'an alert can’t name a website');
+select test.refused($$update public.scam_alerts set kind = 'trickiest' where id = 'draft'$$, 'the trickiest scams have to say why');
+select test.refused($$update public.scam_alerts set why = 'Read more at example.com today.' where id = 'draft'$$, 'the reason can’t have a link');
+insert into public.scam_alerts (id, title, happening, spot, todo, source, source_date, written_by, published, kind, why)
+  values ('tricky', 'A copied voice', 'Someone rings and sounds like your family.', '{They rush you.}', '{Hang up.}', 'ageUkScams',
+    'August 2026', 'J. Smith', '2026-01-08 09:00+00', 'trickiest', 'The voice can sound exactly right.');
 set role anon;
-select test.ok((select array_agg(id order by id) from public.scam_alerts) = '{next-week,parcels}', 'only published alerts are seen');
+select test.ok((select array_agg(id order by id) from public.scam_alerts) = '{next-week,parcels,tricky}', 'only published alerts are seen');
 select test.refused($$delete from public.scam_alerts$$, 'nobody can delete alerts from the app');
 set role authenticated;
 select test.refused($$update public.scam_alerts set title = 'Changed'$$, 'nobody can change alerts from the app');

@@ -44,7 +44,7 @@ for (const file of wanted) {
 }
 
 const about =
-  'A private preview of Everwell, a daily companion app for older adults in the UK. It has gentle movement, notes and memory games, help with technology and a scam check. The health content is a draft that no clinician has approved.';
+  'A private preview of Everwell, a daily companion app for older adults in the UK. It has five coloured tabs: Today with a clock and a daily plan, Exercise, Memory, Scams with the latest and trickiest scams, and Tech help. The health content and scam news are drafts that nobody has approved.';
 const page = relative(readFileSync(join(from, html), 'utf8')).replace(
   '<title>Everwell</title>',
   `<title>Everwell preview</title>\n    <meta name="claude:search" content="${about}" />`,

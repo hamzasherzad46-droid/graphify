@@ -1,6 +1,6 @@
-import { LibreCaslonText_400Regular } from '@expo-google-fonts/libre-caslon-text/400Regular';
-import { SourceSans3_400Regular } from '@expo-google-fonts/source-sans-3/400Regular';
-import { SourceSans3_600SemiBold } from '@expo-google-fonts/source-sans-3/600SemiBold';
+import { AtkinsonHyperlegibleNext_400Regular } from '@expo-google-fonts/atkinson-hyperlegible-next/400Regular';
+import { AtkinsonHyperlegibleNext_600SemiBold } from '@expo-google-fonts/atkinson-hyperlegible-next/600SemiBold';
+import { AtkinsonHyperlegibleNext_800ExtraBold } from '@expo-google-fonts/atkinson-hyperlegible-next/800ExtraBold';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFonts } from 'expo-font';
@@ -48,9 +48,9 @@ const start = async () => {
 
 export default function App() {
   const [fontsReady, fontProblem] = useFonts({
-    LibreCaslonText_400Regular,
-    SourceSans3_400Regular,
-    SourceSans3_600SemiBold,
+    AtkinsonHyperlegibleNext_400Regular,
+    AtkinsonHyperlegibleNext_600SemiBold,
+    AtkinsonHyperlegibleNext_800ExtraBold,
   });
   const [started, setStarted] = useState(false);
   const ready = started && (fontsReady || fontProblem !== null);

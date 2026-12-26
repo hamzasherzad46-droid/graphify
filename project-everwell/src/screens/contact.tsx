@@ -50,10 +50,10 @@ export const ContactEdit = () => {
     <Screen
       back="Back"
       title="Someone you trust"
-      speak={['We’ll put a button in Tech help that calls them. They won’t be told, and we never contact them ourselves.']}
+      speak={['We’ll put a button in the Tech tab that calls them. They won’t be told, and we never contact them ourselves.']}
       waiting
     >
-      <Txt>We’ll put a button in Tech help that calls them. They won’t be told, and we never contact them ourselves.</Txt>
+      <Txt>We’ll put a button in the Tech tab that calls them. They won’t be told, and we never contact them ourselves.</Txt>
       <ContactForm
         saveLabel="Save"
         onSaved={() => {

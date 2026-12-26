@@ -25,7 +25,7 @@ const FEATURES = {
   moreGames: 2,
   aiExplained: 2,
   isThisReal: 2,
-  scamAlerts: 2,
+  scamAlerts: 1,
   stuckHelp: 3,
 } as const;
 

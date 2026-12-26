@@ -32,3 +32,10 @@ export const weekSoFar = (sessions: SessionLog[], now: Date): Week => {
     flexibility: days.flexibility.size,
   };
 };
+
+/** Monday to Sunday, and whether a session was finished that day. */
+export const activeDays = (sessions: SessionLog[], now: Date): boolean[] => {
+  const done = new Set(sessions.filter((session) => session.finished).map((session) => dayKey(session.at)));
+  const from = weekStart(now);
+  return [0, 1, 2, 3, 4, 5, 6].map((day) => done.has(dayKey(addDays(from, day))));
+};

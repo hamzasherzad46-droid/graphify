@@ -6,6 +6,7 @@ import { setHealthConsent } from '../state/actions';
 import { exampleState } from '../state/example';
 import { getState, replaceState, setState, useApp } from '../state/store';
 import { SpeakField } from '../ui/bits';
+import { Photo } from '../ui/photo';
 import { Button, LinkButton } from '../ui/press';
 import { Screen } from '../ui/screen';
 import { Txt } from '../ui/text';
@@ -132,7 +133,7 @@ export const Setup = () => {
       id: 'contact',
       number: 7,
       title: 'Is there someone you trust to help?',
-      text: ['We’ll put a button in Tech help that calls them.'],
+      text: ['We’ll put a button in the Tech tab that calls them.'],
       own: (
         <>
           <ContactForm saveLabel="Save and finish" onSaved={finish} />
@@ -143,8 +144,12 @@ export const Setup = () => {
   ];
 
   const page = pages[Math.min(at, pages.length - 1)]!;
+  const words = page.text.map((line) => <Txt key={line}>{line}</Txt>);
+  const first = at === 0;
   return (
     <Screen
+      tab={first ? 'Today' : undefined}
+      top={first ? words : undefined}
       title={page.title}
       speak={[page.number ? `Question ${page.number} of 7` : null, ...page.text]}
       page={page.id}
@@ -154,9 +159,7 @@ export const Setup = () => {
       onBack={() => setAt(at - 1)}
     >
       {page.number ? <Txt kind="meta">Question {page.number} of 7</Txt> : null}
-      {page.text.map((line) => (
-        <Txt key={line}>{line}</Txt>
-      ))}
+      {first ? <Photo name="garden" height={230} flush /> : words}
       {page.body}
       <View style={styles.buttons}>
         {page.own ?? (

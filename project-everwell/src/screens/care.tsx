@@ -82,7 +82,7 @@ export const Falls = () => {
   ].filter((row) => row !== false);
   return (
     <Screen
-      back="Back to Move"
+      back="Back to Exercise"
       title="Preventing falls"
       speak={rows.length > 0 ? rows : [APPROVING]}
     >
@@ -219,7 +219,7 @@ export const StepsScreen = ({ id }: { id: 'getting-up' | 'cant-get-up' | 'safe-p
         title="A safe phrase for your family"
         steps={SAFE_PHRASE_STEPS.map((text) => ({ text }))}
         onDone={back}
-        backLabel="Back to Tech help"
+        backLabel="Leave this"
       />
     );
   return (
@@ -242,7 +242,7 @@ export const Bones = () => {
   const bones = routineById('bones')!;
   return (
     <Screen
-      back="Back to Move"
+      back="Back to Exercise"
       title="Strong bones"
       speak={[bones.name, 'Food for strong bones', 'Vitamin D in winter', 'Moving safely with osteoporosis']}
     >
@@ -260,7 +260,7 @@ export const Bones = () => {
 
 export const Pain = () => (
   <Screen
-    back="Back to Move"
+    back="Back to Exercise"
     title="Long-term pain"
     speak={['Pace a job', 'Pain diary', 'Living with long-term pain', 'Joints may be sore at first']}
   >

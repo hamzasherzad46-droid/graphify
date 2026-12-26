@@ -15,11 +15,11 @@ export const Txt = ({ kind = 'body', colour, centre, capped, style, ...rest }: P
   const chosen = SCALE[useApp((state) => state.textSize)];
   const spec = type[kind];
   const size = Math.round(spec.size * (capped ? Math.min(chosen, 1.1) : chosen));
-  const heading = kind === 'h1' || kind === 'h2';
+  const level = kind === 'title' || kind === 'h1' ? 1 : kind === 'h2' ? 2 : undefined;
   return (
     <Text
-      accessibilityRole={heading ? 'header' : undefined}
-      aria-level={kind === 'h1' ? 1 : kind === 'h2' ? 2 : undefined}
+      accessibilityRole={level ? 'header' : undefined}
+      aria-level={level}
       maxFontSizeMultiplier={capped ? 1.25 : undefined}
       {...rest}
       style={[
@@ -28,6 +28,8 @@ export const Txt = ({ kind = 'body', colour, centre, capped, style, ...rest }: P
           fontSize: size,
           lineHeight: Math.round(size * spec.line),
           color: colour ?? spec.colour,
+          // Large bold letters look loose without this.
+          letterSpacing: spec.size >= 25 ? -0.015 * size : 0,
         },
         centre && styles.centre,
         style,

@@ -27,7 +27,8 @@ import {
   VoiceScreen,
 } from '../screens/settings';
 import { Setup } from '../screens/setup';
-import { Alerts, Real, RealResult, Report, ScamCheck, ScamResult, ShowMe, TechTab } from '../screens/tech';
+import { Real, RealResult, Report, ScamCheck, ScamResult, ScamsTab, Story } from '../screens/scams';
+import { ShowMe, TechTab } from '../screens/tech';
 import { Today } from '../screens/today';
 import type { Routes } from './nav';
 
@@ -41,6 +42,7 @@ export const SCREENS: { [T in keyof Routes]: ScreenFor<T> } = {
   Today,
   Move: MoveTab,
   Memory: MemoryTab,
+  Scams: ScamsTab,
   Tech: TechTab,
   Ask,
   Emergency: EmergencyScreen,
@@ -72,7 +74,7 @@ export const SCREENS: { [T in keyof Routes]: ScreenFor<T> } = {
   ScamCheck,
   ScamResult,
   Report,
-  Alerts,
+  Story,
   Devices,
   Guides,
   Guide: GuideScreen,

@@ -80,10 +80,14 @@ const Framed = ({ source, label, shape, face, height, wide }: FramedProps) => {
   );
 };
 
-/** Runs to both edges of the screen, past the side margin. */
-export const Photo = ({ name, height }: { name: PhotoName; height: number }) => {
+/** Runs to both edges of the screen, past the side margin. `flush` puts it right under a tab's block of colour. */
+export const Photo = ({ name, height, flush }: { name: PhotoName; height: number; flush?: boolean }) => {
   const { source, alt, shape, face } = PHOTOS[name];
-  return <Framed source={source} label={alt} shape={shape} face={face} height={height} wide />;
+  return (
+    <View style={flush ? styles.flush : undefined}>
+      <Framed source={source} label={alt} shape={shape} face={face} height={height} wide />
+    </View>
+  );
 };
 
 const TALLEST = 320;
@@ -128,7 +132,8 @@ export const PhotoNeeded = ({ of }: { of: string }) => (
 
 const styles = StyleSheet.create({
   wide: { marginHorizontal: -MARGIN },
-  card: { borderRadius: RADIUS },
+  flush: { marginTop: -24 },
+  card: { borderRadius: RADIUS + 6 },
   needed: {
     marginHorizontal: -MARGIN,
     minHeight: 150,

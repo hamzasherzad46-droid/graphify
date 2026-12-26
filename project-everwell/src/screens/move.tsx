@@ -12,51 +12,98 @@ import { startRoutine } from '../nav/start';
 import { useScreenOn } from '../lib/screenOn';
 import { atTop, buildSession, isResting, minutesFor, shouldSeeGp } from '../rules/movement';
 import { routinesOn } from '../rules/plan';
-import { weekSoFar } from '../rules/week';
+import { activeDays, weekSoFar } from '../rules/week';
 import { logSession, reviewSession } from '../state/actions';
-import { showNotice } from '../state/live';
 import { getState, setState, useApp } from '../state/store';
 import type { Feel, NextTime } from '../state/types';
 import { Draft, Lines, Sources } from '../ui/bits';
+import { Icon } from '../ui/icon';
 import { Photo, PhotoNeeded } from '../ui/photo';
-import { Button, Choice, LinkButton, Row } from '../ui/press';
+import { Button, Choice, LinkButton, Press, Row, Tick } from '../ui/press';
 import { Screen } from '../ui/screen';
 import { Txt } from '../ui/text';
-import { colour, MARGIN, WIDTH } from '../ui/theme';
+import { colour, FIELD, MARGIN, RADIUS, WIDTH } from '../ui/theme';
+
+const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+/** This week at a glance. A ticked day had a finished session. Nothing is lost by missing one. */
+const WeekStrip = () => {
+  const sessions = useApp((state) => state.sessions);
+  const now = new Date();
+  const days = activeDays(sessions, now);
+  const today = (now.getDay() + 6) % 7;
+  const done = days.filter(Boolean).length;
+  const words = done === 0 ? 'No sessions yet this week' : `${done} ${done === 1 ? 'day' : 'days'} done this week`;
+  return (
+    <Press onPress={() => go('Week')} style={({ pressed }) => [styles.week, pressed && styles.weekPressed]}>
+      <View style={styles.days} aria-hidden importantForAccessibility="no-hide-descendants">
+        {days.map((active, day) => (
+          <View key={day} style={styles.day}>
+            <Txt capped kind={day === today ? 'tabOn' : 'tab'}>
+              {DAYS[day]}
+            </Txt>
+            <View style={[styles.dot, active && styles.dotDone, day === today && !active && styles.dotToday]}>
+              {active ? <Tick ink={colour.onMain} /> : null}
+            </View>
+          </View>
+        ))}
+      </View>
+      <View style={styles.weekWords}>
+        <Txt kind="strong" style={styles.grow}>
+          {words}
+        </Txt>
+        <Icon name="next" size={20} />
+      </View>
+    </Press>
+  );
+};
 
 export const MoveTab = () => {
   const aches = useApp((state) => state.health.aches);
-  const [area, setArea] = useState<Area | null>(aches[0] ?? null);
+  // The ones they've told us about come first.
+  const areas = [...AREAS].sort((a, b) => Number(aches.includes(b.id)) - Number(aches.includes(a.id)));
+  const more = [
+    { title: 'Preventing falls', about: 'Your home, your check-ups, and how to get up', open: () => go('Falls'), on: true },
+    { title: 'Strong bones', about: 'Movements, meals and vitamin D', open: () => go('Bones'), on: isOn('boneHealth') },
+    { title: 'Long-term pain', about: 'Pacing yourself, and a pain diary', open: () => go('Pain'), on: isOn('painDiary') },
+  ].filter((row) => row.on);
   return (
     <Screen
-      title="Where does it ache?"
-      speak={['Choose one, or press Ask and tell us.', AREAS.map((a) => a.name).join(', ')]}
+      tab="Move"
+      title="Exercise"
+      speak={[
+        'Where does it ache? Choose one, or press Ask and tell us.',
+        areas.map((a) => a.name).join(', '),
+        'Nothing aches today',
+        ...more.map((row) => `${row.title}. ${row.about}`),
+      ]}
       waiting
+      top={<WeekStrip />}
     >
-      <Txt>Choose one, or press Ask and tell us.</Txt>
-      <Photo name="park" height={172} />
-      <View style={styles.grid} role="radiogroup">
-        {AREAS.map(({ id, name }) => (
-          <Choice key={id} label={name} chosen={area === id} onPress={() => setArea(id)} style={styles.half} />
+      <Photo name="walking" height={210} flush />
+      <Txt kind="h1">Where does it ache?</Txt>
+      <View style={styles.grid}>
+        {areas.map(({ id, name }) => (
+          <Press
+            key={id}
+            onPress={() => go('Check', { area: id })}
+            style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
+          >
+            <Txt kind="h3" style={styles.grow}>
+              {name}
+            </Txt>
+            <Icon name="next" size={20} />
+          </Press>
         ))}
       </View>
-      <Button
-        label="Continue"
-        onPress={() => (area ? go('Check', { area }) : showNotice('Choose where it aches first.'))}
-      />
-      <LinkButton label="Nothing aches today" onPress={() => go('Sessions')} />
+      <Button label="Nothing aches today" onPress={() => go('Sessions')} />
       <View>
         <Txt kind="h2" style={styles.heading}>
           More to help you move
         </Txt>
-        <Row title="Preventing falls" about="Your home, your check-ups, and how to get up" onPress={() => go('Falls')} />
-        {isOn('boneHealth') ? (
-          <Row title="Strong bones" about="Movements, meals and vitamin D" onPress={() => go('Bones')} />
-        ) : null}
-        {isOn('painDiary') ? (
-          <Row title="Long-term pain" about="Pacing yourself, and a pain diary" onPress={() => go('Pain')} />
-        ) : null}
-        <Row title="Your week so far" onPress={() => go('Week')} />
+        {more.map(({ title, about, open }) => (
+          <Row key={title} title={title} about={about} onPress={open} />
+        ))}
       </View>
     </Screen>
   );
@@ -65,7 +112,7 @@ export const MoveTab = () => {
 export const Sessions = () => {
   const list = routinesOn().filter((routine) => routine.area === null);
   return (
-    <Screen back="Back to Move" title="Choose a session" speak={list.map((r) => `${r.name}. ${r.about}`)} waiting>
+    <Screen back="Back to Exercise" title="Choose a session" speak={list.map((r) => `${r.name}. ${r.about}`)} waiting>
       {list.length === 0 ? (
         <NotReady />
       ) : (
@@ -93,7 +140,7 @@ export const Check = ({ area }: { area: Area }) => {
 
   if (!canShow(check))
     return (
-      <Screen back="Back to Move" title="Not ready yet" speak={[NOT_READY, WORRIED]}>
+      <Screen back="Back to Exercise" title="Not ready yet" speak={[NOT_READY, WORRIED]}>
         <NotReady />
         <Txt>{WORRIED}</Txt>
       </Screen>
@@ -106,7 +153,7 @@ export const Check = ({ area }: { area: Area }) => {
         speak={[outcome.title, ...outcome.text]}
         page="stopped"
         aloud
-        back="Back to Move"
+        back="Back to Exercise"
         onBack={() => openTab('Move')}
       >
         <Txt kind="h1" colour={colour.red} accessibilityLiveRegion="assertive">
@@ -133,7 +180,7 @@ export const Check = ({ area }: { area: Area }) => {
 
   return (
     <Screen
-      back="Back to Move"
+      back="Back to Exercise"
       onBack={() => (at > 0 ? setAt(at - 1) : back())}
       title="Before we start"
       page={at}
@@ -433,7 +480,7 @@ export const WeekScreen = () => {
   const about = 'The aim is to move a little every day, and to work on each of these on two days a week.';
   const page = pageById('weekly-aim')!;
   return (
-    <Screen back="Back to Move" title="Your week so far" speak={[about, ...rows.map((r) => r.join(', '))]}>
+    <Screen back="Back to Exercise" title="Your week so far" speak={[about, ...rows.map((r) => r.join(', '))]}>
       <Txt>{about}</Txt>
       <View>
         {rows.map(([title, note]) => (
@@ -461,7 +508,35 @@ export const areaName = (area: Area): string => areaById(area).name;
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  half: { flexBasis: '45%', flexGrow: 1 },
+  tile: {
+    flexBasis: '45%',
+    flexGrow: 1,
+    minHeight: 76,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: RADIUS,
+    backgroundColor: colour.bar,
+  },
+  tilePressed: { backgroundColor: FIELD.Move.paper },
+  week: { backgroundColor: colour.page, borderRadius: RADIUS + 6, padding: 16, gap: 12 },
+  weekPressed: { backgroundColor: colour.bar },
+  weekWords: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  days: { flexDirection: 'row', justifyContent: 'space-between' },
+  day: { alignItems: 'center', gap: 6 },
+  dot: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: colour.rule,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dotDone: { backgroundColor: colour.text, borderColor: colour.text },
+  dotToday: { borderColor: colour.text, borderWidth: 3 },
   heading: { paddingBottom: 10, paddingTop: 8 },
   grow: { flex: 1 },
   list: { gap: 12 },

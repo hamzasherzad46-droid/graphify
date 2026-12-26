@@ -1,4 +1,4 @@
-import { ALERTS, type ScamAlert } from '../content/alerts';
+import { ALERTS, type ScamAlert, type StoryKind } from '../content/alerts';
 import { isOn, PREVIEW } from '../config';
 import { hasServer, supabase } from '../lib/supabase';
 import { SOURCES, type SourceId } from '../content/sources';
@@ -16,8 +16,13 @@ export const liveAlerts = (state: Pick<State, 'alerts'>): ScamAlert[] => {
     .sort((a, b) => (b.published ?? '').localeCompare(a.published ?? ''));
 };
 
+export const storiesOf = (state: Pick<State, 'alerts'>, kind: StoryKind): ScamAlert[] =>
+  liveAlerts(state).filter((alert) => alert.kind === kind);
+
 interface AlertRow {
   id: string;
+  kind: StoryKind;
+  why: string | null;
   title: string;
   happening: string;
   spot: string[];
@@ -33,16 +38,18 @@ export const refreshAlerts = async (): Promise<void> => {
   if (!hasServer() || !isOn('scamAlerts')) return;
   const { data } = await supabase()
     .from('scam_alerts')
-    .select('id, title, happening, spot, todo, source, source_date, written_by, published')
+    .select('id, kind, title, why, happening, spot, todo, source, source_date, written_by, published')
     .order('published', { ascending: false })
-    .limit(10);
+    .limit(30);
   if (!data) return;
   setState({
     alerts: (data as AlertRow[])
       .filter((row) => row.source in SOURCES)
       .map((row) => ({
         id: row.id,
+        kind: row.kind,
         title: row.title,
+        why: row.why,
         happening: row.happening,
         spot: row.spot,
         todo: row.todo,

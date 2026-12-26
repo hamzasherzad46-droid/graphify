@@ -9,12 +9,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { back as goBack } from '../nav/nav';
+import { back as goBack, type Tab } from '../nav/nav';
 import { setLive } from '../state/live';
 import { speak as say, stopSpeaking } from '../voice/speak';
 import { LinkButton } from './press';
 import { Txt } from './text';
-import { colour, MARGIN, WIDTH } from './theme';
+import { colour, FIELD, MARGIN, WIDTH } from './theme';
 
 interface Props {
   /** Everything on the screen worth hearing, in order. */
@@ -28,6 +28,9 @@ interface Props {
   aloud?: boolean;
   /** Changes when the screen moves on to something new, such as the next step. */
   page?: string | number;
+  /** For the first screen of a tab: a block of that tab's colour across the top, holding the title and `top`. */
+  tab?: Tab;
+  top?: ReactNode;
   /** Stays in view above the scrolling part. */
   header?: ReactNode;
   children: ReactNode;
@@ -40,7 +43,7 @@ export const joined = (parts: Props['speak']): string =>
     .join(' ');
 
 /** One job, one main button, the same margins, and something for Read aloud to read. */
-export const Screen = ({ speak, title, back, onBack, waiting = false, aloud, page, header, children }: Props) => {
+export const Screen = ({ speak, title, back, onBack, waiting = false, aloud, page, tab, top, header, children }: Props) => {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const scroll = useRef<ScrollViewInstance>(null);
@@ -68,11 +71,32 @@ export const Screen = ({ speak, title, back, onBack, waiting = false, aloud, pag
         ref={scroll}
         style={styles.fill}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.content, { paddingTop: header ? 0 : insets.top + (back === undefined ? 28 : 12) }]}
       >
-        {back ? <LinkButton label={back} onPress={onBack ?? goBack} style={styles.back} /> : null}
-        {title ? <Txt kind="h1">{title}</Txt> : null}
-        {children}
+        {tab ? (
+          <View style={{ backgroundColor: FIELD[tab].paper }}>
+            {/* More of the same colour above, for when the page is pulled down. */}
+            <View style={[styles.above, { backgroundColor: FIELD[tab].paper }]} />
+            <View style={[styles.column, styles.top, { paddingTop: insets.top + 20 }]}>
+              {title ? (
+                <Txt kind="title" colour={FIELD[tab].ink}>
+                  {title}
+                </Txt>
+              ) : null}
+              {top}
+            </View>
+          </View>
+        ) : null}
+        <View
+          style={[
+            styles.column,
+            styles.content,
+            { paddingTop: tab ? 24 : header ? 0 : insets.top + (back === undefined ? 28 : 14) },
+          ]}
+        >
+          {back ? <LinkButton icon="back" label={back} onPress={onBack ?? goBack} /> : null}
+          {title && !tab ? <Txt kind="h1">{title}</Txt> : null}
+          {children}
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -80,14 +104,8 @@ export const Screen = ({ speak, title, back, onBack, waiting = false, aloud, pag
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colour.page },
-  content: {
-    paddingHorizontal: MARGIN,
-    paddingBottom: 32,
-    gap: 16,
-    width: '100%',
-    maxWidth: WIDTH,
-    alignSelf: 'center',
-    overflow: 'hidden',
-  },
-  back: { marginBottom: -8 },
+  column: { paddingHorizontal: MARGIN, width: '100%', maxWidth: WIDTH, alignSelf: 'center', gap: 16 },
+  content: { paddingBottom: 36, overflow: 'hidden' },
+  top: { paddingBottom: 24 },
+  above: { position: 'absolute', left: 0, right: 0, bottom: '100%', height: 900 },
 });

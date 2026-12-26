@@ -159,14 +159,26 @@ export const SOURCES = {
   },
   reportFraud: {
     name: 'Report Fraud',
-    title: 'Courier fraud, 2025 figures',
-    url: 'https://reportfraud.police.uk/courierfraud2026/',
+    title: 'News and alerts',
+    url: 'https://www.reportfraud.police.uk/news/',
     reviewed: null,
   },
   ageUkScams: {
     name: 'Age UK',
     title: 'AI scams: how to spot them and stay safe',
-    url: 'https://www.ageuk.org.uk/information-advice/money-legal/scams-fraud/ai-scams-how-to-spot-them-and-stay-safe/',
+    url: 'https://www.ageuk.org.uk/information-advice/money-legal/scams-fraud/ai-scams/',
+    reviewed: '2026-08-19',
+  },
+  which: {
+    name: 'Which?',
+    title: 'The latest scam alerts from Which?',
+    url: 'https://www.which.co.uk/news/article/the-latest-scam-alerts-from-which-aBRLy2b02WkC',
+    reviewed: '2026-12-21',
+  },
+  tradingStandards: {
+    name: 'National Trading Standards',
+    title: 'Phone scams take sinister twist as victims’ voices cloned',
+    url: 'https://www.nationaltradingstandards.uk/news/phone-scams-take-sinister-twist-as-victims-voices-cloned/',
     reviewed: null,
   },
 } as const satisfies Record<string, Source>;

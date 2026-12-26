@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
   },
   panel: {
     backgroundColor: colour.page,
-    borderRadius: RADIUS,
+    borderRadius: RADIUS + 6,
     padding: MARGIN,
     gap: 14,
     width: '100%',

@@ -23,7 +23,7 @@ export const Devices = () => {
   const list = DEVICES.filter((device) => guides.some((guide) => guide.device === device.id));
   return (
     <Screen
-      back="Back to Tech help"
+      back="Back to Tech"
       title="What would you like help with?"
       speak={list.map((device) => `${device.name}. ${device.hint}`)}
       waiting
@@ -121,7 +121,7 @@ export const Lessons = () => {
   const list = LESSONS.filter((lesson) => canShow(lesson));
   return (
     <Screen
-      back="Back to Tech help"
+      back="Back to Tech"
       title="AI explained"
       speak={['Five short lessons, read to you.', ...list.map((lesson) => lesson.title)]}
       waiting

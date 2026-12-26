@@ -134,6 +134,7 @@ export const SpeakField = ({ label, value, onChange, add, multiline, placeholder
       />
       <Button
         kind="secondary"
+        icon={stop ? 'quiet' : 'mic'}
         label={stop ? 'Stop listening' : 'Say it instead'}
         onPress={stop ?? start}
       />
@@ -150,18 +151,18 @@ const styles = StyleSheet.create({
   rule: { height: 1, backgroundColor: colour.rule },
   group: { gap: 12 },
   line: { paddingVertical: 12, borderTopWidth: 1, borderTopColor: colour.rule },
-  draft: { backgroundColor: colour.bar, borderRadius: RADIUS, paddingVertical: 8, paddingHorizontal: 12 },
+  draft: { backgroundColor: colour.bar, borderRadius: RADIUS, paddingVertical: 10, paddingHorizontal: 14 },
   sources: { gap: 4, paddingTop: 12, borderTopWidth: 1, borderTopColor: colour.rule },
   field: { gap: 8 },
   input: {
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: colour.edge,
     borderRadius: RADIUS,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontFamily: font.body,
     color: colour.text,
-    backgroundColor: colour.onGreen,
+    backgroundColor: colour.onMain,
   },
-  active: { borderColor: colour.green, borderWidth: 2.5, paddingHorizontal: 13, paddingVertical: 11 },
+  active: { borderColor: colour.main, borderWidth: 3, paddingHorizontal: 13, paddingVertical: 11 },
 });

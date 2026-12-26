@@ -2,7 +2,7 @@
 
 A daily companion app for older adults in the UK. It helps with moving, remembering things, and coping with technology and scams.
 
-**Nothing here is ready for the public yet.** The movements, safety questions and health pages are drafts based on NHS pages, and no clinician has approved them. Release builds hide everything unapproved. `npm run check:release` lists what's left.
+**Nothing here is ready for the public yet.** The movements, safety questions and health pages are drafts based on NHS and charity pages, and no clinician has approved them. The scam news is a draft too. Release builds hide everything unapproved. `npm run check:release` lists what's left.
 
 ## Try it
 
@@ -33,6 +33,18 @@ These hold everywhere:
 - What someone tells the app stays on their phone unless they turn on backup.
 - The AI key is only ever on the server.
 
+## How it looks
+
+Everything visual is in `src/ui/theme.ts`.
+
+- White pages, near-black text and one blue for the main button. Red is only for Stop and warnings.
+- Five tabs: Today, Exercise, Memory, Scams and Tech. Each has its own colour across the top, and its name is always there as well.
+- The typeface is Atkinson Hyperlegible, drawn by the Braille Institute for people with low vision.
+- The icons in `src/ui/icons.ts` are from Phosphor Icons (MIT licence), and never appear without a word beside them.
+- Real photographs only. No drawings of people, and no pictures made by AI.
+
+`tests/theme.test.ts` keeps every text colour at 7:1 contrast or better.
+
 ## Checks
 
 ```sh
@@ -57,7 +69,7 @@ signOff: { name: 'Their name', role: 'physiotherapist', registration: 'PH000000'
 - **Movements and sessions:** a physiotherapist.
 - **Safety questions and health pages:** a GP, nurse or pharmacist.
 - **Guides:** someone follows the steps on a real device and fills in `checked`, then an editor signs it off.
-- **Scam alerts:** a person writes them from the official source. They go in the `scam_alerts` table, one a week at most, with no links.
+- **Scam news:** a person writes each story from the official source. They go in the `scam_alerts` table with no links, and at most one new one a week. `kind` is `latest` or `trickiest`, and the trickiest have to say why they fool people. The stories in `src/content/alerts.ts` are drafts with a `page` address to check them against.
 - **Photos:** add the licence to `src/content/photos.ts`.
 
 The release check asks for everything to be looked at again after a year.

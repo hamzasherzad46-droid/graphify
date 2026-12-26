@@ -37,6 +37,19 @@ const stubs = () => {
       resume() {},
     },
   });
+  // Browsers let one page listen at a time, and these walks run side by side. This one never hears anything.
+  class Listening extends EventTarget {
+    start() {
+      setTimeout(() => this.dispatchEvent(new Event('start')), 5);
+    }
+    stop() {
+      setTimeout(() => this.dispatchEvent(new Event('end')), 5);
+    }
+    abort() {
+      this.stop();
+    }
+  }
+  window.SpeechRecognition = window.webkitSpeechRecognition = Listening;
   const reply = (input) => {
     if (input.includes('"signs"')) return { signs: ['pretending', 'link'] };
     if (input.includes('"private"'))
@@ -90,7 +103,7 @@ const measure = () => {
     if (el.scrollWidth > el.clientWidth + 2 && style.display !== 'inline') bad.push(`"${el.textContent.slice(0, 40)}" is cut off`);
   }
   const main = [...top.querySelectorAll('button,[role=button]')].filter(
-    (el) => visible(el) && getComputedStyle(el).backgroundColor === 'rgb(30, 68, 52)' && !/^Card/.test(el.getAttribute('aria-label') ?? ''),
+    (el) => visible(el) && getComputedStyle(el).backgroundColor === 'rgb(11, 59, 191)' && !/^Card/.test(el.getAttribute('aria-label') ?? ''),
   );
   if (main.length > 1) bad.push(`has ${main.length} main buttons: ${main.map((el) => el.textContent).join(', ')}`);
   return bad;
@@ -224,9 +237,9 @@ const move = async (options) => {
   await me.press('Back to Today');
   await me.check('Carry on with Matching pairs');
 
-  await me.tab('Move');
+  await me.tab('Exercise');
   await me.check('Where does it ache?');
-  await me.press('Continue');
+  await me.press('Neck');
   await me.check('Do you have any of these with your neck pain?');
   await me.press('Yes, I have one of these');
   await me.check('Call 999 or go to A&E now');
@@ -238,9 +251,8 @@ const move = async (options) => {
   await me.check('Pins and needles');
   await me.press('Yes, I have one of these');
   await me.check('See your GP first');
-  await me.tab('Move');
-  await me.choose('Hands');
-  await me.press('Continue');
+  await me.tab('Exercise');
+  await me.press('Hands');
   await me.press('None of these');
   await me.check('A table, and a small towel');
   await me.press('I’m ready');
@@ -252,10 +264,10 @@ const move = async (options) => {
   await me.page.getByLabel('Or type your question').last().fill('How do I open a stiff jar?');
   await me.press('Ask this');
   await me.check('jar opener');
-  await me.tab('Move');
+  await me.tab('Exercise');
   await me.press('Nothing aches today');
   await me.check('Choose a session');
-  await me.tab('Move');
+  await me.tab('Exercise');
   await me.press(/^Preventing falls/);
   await me.check('Preventing falls');
   await me.press(/^Getting up after a fall/);
@@ -276,12 +288,12 @@ const move = async (options) => {
   await me.press('Back');
   await me.press('I’ve fallen now');
   await me.check('If you can’t get up, call 999');
-  await me.tab('Move');
+  await me.tab('Exercise');
   await me.press(/^Strong bones/);
   await me.check('Food for strong bones');
   await me.press(/^Vitamin D/);
   await me.check('10 micrograms');
-  await me.tab('Move');
+  await me.tab('Exercise');
   await me.press(/^Long-term pain/);
   await me.check('Pace a job');
   await me.press(/^Pace a job/);
@@ -302,8 +314,8 @@ const move = async (options) => {
   await me.check('Deleted');
   await me.press('Undo');
   await me.check('Sore after the shops');
-  await me.tab('Move');
-  await me.press('Your week so far');
+  await me.tab('Exercise');
+  await me.press(/this week$/);
   await me.check('The aim is to move a little every day');
   await me.page.context().close();
 };
@@ -401,30 +413,68 @@ const PIXEL = Buffer.from(
 const tech = async (options) => {
   const me = await example(options);
   const { page } = me;
-  await me.tab('Tech help');
-  await me.check('One step at a time, in plain English.');
-  await me.press(/^Show me/);
+  await me.tab('Tech');
+  await me.check('Confused by a screen or a gadget?');
+  await me.press('Show me');
   await me.check('Cover any bank details');
   const picking = page.waitForEvent('filechooser');
   await me.press('Choose a photo you’ve taken');
   await (await picking).setFiles({ name: 'screen.png', mimeType: 'image/png', buffer: PIXEL });
   await me.check('This is a Wi-Fi settings screen.');
   if ((await page.evaluate(() => window.sent.at(-1).images)) !== 1) problems.push('Show me did not send the photo');
-  await me.tab('Tech help');
-  await me.press(/^Is this real/);
+  await me.tab('Tech');
+  await me.press(/^AI explained/);
+  await me.check('Short lessons, read to you.');
+  await me.press(/^What AI is/);
+  await me.check('Step 1 of 4');
+  for (let i = 0; i < 3; i++) await me.press('Next');
+  await me.press('Have a go');
+  await me.check('An AI writes');
+  await me.press('It’s a person typing');
+  await me.check('You said:');
+  await me.press('Finish');
+  await me.tab('Tech');
+  await me.press(/^Step-by-step guides/);
+  await me.check('What would you like help with?');
+  await me.press(/^iPhone/);
+  await me.check('Make your text bigger');
+  await me.press(/^Make your text bigger/);
+  await me.check('Find Settings and tap it.');
+  await me.press('Mine looks different');
+  await me.check('Show us a photo of it');
+  await page.context().close();
+};
+
+const scams = async (options) => {
+  const me = await example(options);
+  const { page } = me;
+  await me.press('See all scam news');
+  await me.check('What’s going round at the moment.');
+  await me.press(/^A text saying your Apple Pay/);
+  await me.check('Forward the text to 7726');
+  await me.press('Back');
+  await me.choose('Trickiest');
+  await me.check('These fool careful people');
+  await me.press(/A call that sounds just like your family/);
+  await me.check('Why it fools people');
+  await me.press('Call my bank on 159');
+  await me.check('Nothing has been rung');
+  await me.press('Close');
+  await me.tab('Scams');
+  await me.press('Check something now');
   await me.check('Show us the message or advert');
   await page.getByLabel('What does it say?').fill('Hi Mum, new number. Send £850 today. Don’t tell Dad.');
   await me.press('Check it');
   await me.check('Stop. This looks like a scam.');
   await me.press('Report it');
   await me.check('Report Fraud on 0300 123 2040');
-  await me.tab('Tech help');
-  await me.press(/^Is this real/);
+  await me.tab('Scams');
+  await me.press('Check something now');
   await page.getByLabel('What does it say?').fill('See you on Sunday, love Jean');
   await me.press('Check it');
   await me.check('Be careful with this one.');
-  await me.tab('Tech help');
-  await me.press(/^Is this real/);
+  await me.tab('Scams');
+  await me.press('Check something now');
   await me.press(/^It was a phone call/);
   await me.check('How did they get in touch?');
   await me.press('A phone call');
@@ -437,32 +487,11 @@ const tech = async (options) => {
   await me.press('Back');
   await me.press('Yes');
   await me.check('Hang up, or shut the door.');
-  await me.tab('Tech help');
-  await me.press(/^AI explained/);
-  await me.check('Short lessons, read to you.');
-  await me.press(/^What AI is/);
-  await me.check('Step 1 of 4');
-  for (let i = 0; i < 3; i++) await me.press('Next');
-  await me.press('Have a go');
-  await me.check('An AI writes');
-  await me.press('It’s a person typing');
-  await me.check('You said:');
-  await me.press('Finish');
-  await me.tab('Tech help');
-  await me.press(/^Step-by-step guides/);
-  await me.check('What would you like help with?');
-  await me.press(/^iPhone/);
-  await me.check('Make your text bigger');
-  await me.press(/^Make your text bigger/);
-  await me.check('Find Settings and tap it.');
-  await me.press('Mine looks different');
-  await me.check('Show us a photo of it');
-  await me.tab('Tech help');
-  await me.press(/^Scam alerts/);
-  await me.check('Example only.');
-  await me.tab('Tech help');
+  await me.tab('Scams');
   await me.press(/^A family safe phrase/);
   await me.check('Scammers can copy a voice.');
+  await me.press('Leave this');
+  await me.check('Scam news');
   await page.context().close();
 };
 
@@ -547,7 +576,7 @@ const stuck = async () => {
   await page.context().close();
 };
 
-const walks = { setup, move, memory, tech, askThings, settings };
+const walks = { setup, move, memory, scams, tech, askThings, settings };
 const jobs = [];
 for (const options of [{}, { width: 360, height: 640 }, { width: 390, size: 'Largest' }, { width: 1024, height: 768 }])
   for (const [name, walk] of Object.entries(walks)) jobs.push([`${name} ${JSON.stringify(options)}`, () => walk(options)]);

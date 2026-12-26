@@ -64,6 +64,7 @@ export const MemoryTab = () => {
   const person = isOn('namesFaces') ? quizOrder(canQuiz(people), new Date(), 1)[0] : undefined;
   return (
     <Screen
+      tab="Memory"
       title="Memory"
       speak={[
         'Tell us once. Ask us any time.',
@@ -72,9 +73,13 @@ export const MemoryTab = () => {
         person && 'Who’s this?',
       ]}
       waiting
+      top={
+        <>
+          <Txt>Tell us once. Ask us any time.</Txt>
+          <Button label="Remember something" onPress={() => go('Remember')} />
+        </>
+      }
     >
-      <Txt>Tell us once. Ask us any time.</Txt>
-      <Button label="Remember something" onPress={() => go('Remember')} />
       <View>
         <Txt kind="h2" style={styles.heading}>
           What you’ve told us
@@ -283,7 +288,11 @@ export const People = () => {
           <View style={styles.cardText}>
             <Txt kind="h2">{person.name}</Txt>
             {person.fact ? <Txt>{person.fact}</Txt> : null}
-            <LinkButton label={`Change ${person.name}`} onPress={() => go('PersonEdit', { id: person.id })} />
+            <LinkButton
+              label={`Change ${person.name}`}
+              onPress={() => go('PersonEdit', { id: person.id })}
+              style={styles.onCard}
+            />
           </View>
         </View>
       ))}
@@ -365,7 +374,8 @@ const styles = StyleSheet.create({
   list: { gap: 8 },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   half: { flexBasis: '45%', flexGrow: 1 },
-  card: { borderWidth: 1, borderColor: colour.rule, borderRadius: RADIUS, overflow: 'hidden' },
-  cardText: { padding: 16, gap: 10 },
-  quote: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: colour.rule, paddingVertical: 16 },
+  card: { backgroundColor: colour.bar, borderRadius: RADIUS + 6, overflow: 'hidden' },
+  cardText: { padding: 18, gap: 10 },
+  onCard: { backgroundColor: colour.page },
+  quote: { backgroundColor: colour.bar, borderRadius: RADIUS, padding: 18 },
 });

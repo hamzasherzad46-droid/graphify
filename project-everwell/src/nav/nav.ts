@@ -5,6 +5,7 @@ import type { Area } from '../content/routines';
 import type { Emergency } from '../rules/emergency';
 import type { SignId } from '../rules/scam';
 import type { GameId } from '../state/types';
+import type { IconName } from '../ui/icons';
 import { subscribed } from '../state/subscription';
 
 export type Routes = {
@@ -12,6 +13,7 @@ export type Routes = {
   Today: undefined;
   Move: undefined;
   Memory: undefined;
+  Scams: undefined;
   Tech: undefined;
 
   Ask: undefined;
@@ -47,7 +49,7 @@ export type Routes = {
   ScamCheck: undefined;
   ScamResult: { yes: boolean };
   Report: undefined;
-  Alerts: undefined;
+  Story: { id: string };
   Devices: undefined;
   Guides: { device: Device };
   Guide: { id: string };
@@ -65,12 +67,13 @@ export type Routes = {
   About: undefined;
 };
 
-export type Tab = 'Today' | 'Move' | 'Memory' | 'Tech';
-export const TABS: readonly { id: Tab; label: string }[] = [
-  { id: 'Today', label: 'Today' },
-  { id: 'Move', label: 'Move' },
-  { id: 'Memory', label: 'Memory' },
-  { id: 'Tech', label: 'Tech help' },
+export type Tab = 'Today' | 'Move' | 'Memory' | 'Scams' | 'Tech';
+export const TABS: readonly { id: Tab; label: string; icon: IconName }[] = [
+  { id: 'Today', label: 'Today', icon: 'today' },
+  { id: 'Move', label: 'Exercise', icon: 'exercise' },
+  { id: 'Memory', label: 'Memory', icon: 'memory' },
+  { id: 'Scams', label: 'Scams', icon: 'scams' },
+  { id: 'Tech', label: 'Tech', icon: 'tech' },
 ];
 
 export const nav = createNavigationContainerRef<Routes>();

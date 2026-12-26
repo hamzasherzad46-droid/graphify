@@ -6,7 +6,7 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#F7F1E4",
+    "backgroundColor": "#FFCB2E",
     "scheme": "everwell",
     "ios": {
       "supportsTablet": true,
@@ -20,7 +20,7 @@
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#1E4434",
+        "backgroundColor": "#FFCB2E",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -45,7 +45,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#F7F1E4"
+          "backgroundColor": "#FFCB2E"
         }
       ],
       [

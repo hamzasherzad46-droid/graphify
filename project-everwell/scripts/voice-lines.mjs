@@ -14,6 +14,7 @@ const load = async (name) => (await runnerImport(`./src/${name}.ts`, { logLevel:
 const { sentences } = await load('voice/lines');
 const { exampleState } = await load('state/example');
 const { WORDS } = await load('rules/games');
+const { PRICE } = await load('config');
 
 const groups = {};
 const seen = new Set();
@@ -39,6 +40,8 @@ add('screens', example.contact.name, ...example.notes.map((note) => note.text), 
 
 add('screens', 'Hello', 'There’s no rush', 'Sit back, get comfortable, and we’ll take it slowly');
 add('screens', 'This voice was made by a computer', 'It isn’t a real person');
+add('screens', 'For example, ring the surgery tomorrow at 9', 'Remind me to ring the surgery at 9', 'Ring the surgery');
+add('screens', 'If you start today', `You pay ${PRICE} now`, `Then ${PRICE}`, 'The same every month until you cancel');
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MONTHS = { January: 31, February: 29, March: 31, April: 30, May: 31, June: 30, July: 31, August: 31, September: 30, October: 31, November: 30, December: 31 };

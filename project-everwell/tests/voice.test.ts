@@ -64,6 +64,7 @@ describe('what gets read', () => {
     expect(read('Bins, Every Monday, 6:30 pm.')).toEqual(['phone: Bins.', 'Every Monday.', '6:30 pm.']);
     expect(read('Eye test, Friday 1 January 2027, 6:30 pm.')).toEqual(['phone: Eye test.', 'Friday.', '1 January.', '2027.', '6:30 pm.']);
     expect(read('It’s 6:21 in the evening.')).toEqual(['It’s 6:21.', 'In the evening.']);
+    expect(read('Then something on Friday 1 January 2027, and more.')).toEqual(['phone: Then something.', 'Friday.', '1 January.', '2027.', 'phone: More.']);
     expect(read('We’ll remind you tomorrow at 6:30 pm.')).toEqual(['We’ll remind you.', 'Tomorrow.', '6:30 pm.']);
     expect(read('We’ll remind you on Friday 1 January at 6:30 pm.')).toEqual(['We’ll remind you.', 'Friday.', '1 January.', '6:30 pm.']);
   });

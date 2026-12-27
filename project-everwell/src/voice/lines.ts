@@ -33,7 +33,7 @@ const cut = (line: string): string[] =>
     .replace(/[.:]$/, '')
     .replace(/^(It’s \d{1,2}:\d\d) (in the \w+|at night)$/, '$1, $2')
     .replace(/^(We’ll remind you) (?:on )?(.+) at (\d{1,2}:\d\d [ap]m)$/, '$1, $2, $3')
-    .replace(/^(You added this) on (.+)$/, '$1, $2')
+    .replace(/ on (?=\w+day \d{1,2} \w+)/, ', ')
     .replace(/^(Card \d+) is (.+)$/, '$1, $2')
     .replace(/^(Yes, )?it’s (\w+)$/i, '$1$2')
     .split(/, and |, |: /)

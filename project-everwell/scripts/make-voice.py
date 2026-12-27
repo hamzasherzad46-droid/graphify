@@ -132,34 +132,31 @@ def record(line):
     return made.stdout
 
 
-def already():
-    """What's been recorded before, so adding a line doesn't mean doing them all again."""
-    if not (OUT / 'lines.json').exists():
-        return {}
-    files = [path.read_bytes() for path in sorted(OUT.glob('voice-*.mp3'))]
+def already(lines):
+    """What's been recorded before. Those files are left alone, and new lines go on the end."""
+    if '--again' in sys.argv or not (OUT / 'lines.json').exists():
+        return [bytearray()], {}
+    files = [bytearray(path.read_bytes()) for path in sorted(OUT.glob('voice-*.mp3'))]
     index = json.loads((OUT / 'lines.json').read_text())
-    return {line: files[at][start : start + long] for line, (at, start, long) in index.items()}
+    return files or [bytearray()], {line: clip for line, clip in index.items() if line in lines}
 
 
 def main():
     groups = json.loads(Path(sys.argv[1]).read_text())
-    lines = [line for group in groups.values() for line in group]
+    lines = {line: None for group in groups.values() for line in group}
     folder = os.path.abspath(sys.argv[2])
     OUT.mkdir(parents=True, exist_ok=True)
-    kept = {} if '--again' in sys.argv else already()
-    new = [line for line in lines if line not in kept]
-    files, index = [bytearray()], {}
+    files, index = already(lines)
+    new = [line for line in lines if line not in index]
     first = {group[0] for group in groups.values() if group}
     with ProcessPoolExecutor(os.cpu_count(), initializer=ready, initargs=(folder,)) as pool:
-        fresh = pool.map(record, new, chunksize=8)
-        for at, line in enumerate(lines):
-            made = kept[line] if line in kept else next(fresh)
+        for at, (line, made) in enumerate(zip(new, pool.map(record, new, chunksize=8))):
             if files[-1] and (len(files[-1]) + len(made) > MOST or (line in first and len(files[-1]) > MOST / 2)):
                 files.append(bytearray())
             index[line] = [len(files) - 1, len(files[-1]), len(made)]
             files[-1] += made
             if at % 250 == 0:
-                print(at, 'of', len(lines), flush=True)
+                print(at, 'of', len(new), flush=True)
     for old in OUT.glob('*.mp3'):
         old.unlink()
     for at, data in enumerate(files):

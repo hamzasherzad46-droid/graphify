@@ -6,7 +6,7 @@ The model folder needs model.onnx, tokenizer.json and bm_lewis.bin from
 https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX (Apache 2.0, trained on permissively licensed audio).
 Needs Python 3.12 with onnxruntime, numpy, misaki[en] and en_core_web_sm, and ffmpeg with MP3.
 It writes assets/voice/*.mp3 and lines.json, and src/voice/pack.ts. Nothing is sent anywhere.
-Lines that are already recorded are kept, unless you add --again.
+Lines that are already recorded are kept, unless you add --again. To redo one, take it out of lines.json first.
 """
 import json
 import os
@@ -23,6 +23,8 @@ OUT = Path('assets/voice')
 
 ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()
 TENS = 'x x twenty thirty forty fifty sixty seventy eighty ninety'.split()
+# Said more like part of a sentence, because they came out unclear by themselves.
+RETAKE = {'Knees.': 40, 'Living room.': 40}
 MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December'
 FIRST = {1: 'first', 2: 'second', 3: 'third', 5: 'fifth', 8: 'eighth', 9: 'ninth', 12: 'twelfth', 20: 'twentieth', 30: 'thirtieth'}
 
@@ -72,6 +74,7 @@ def spoken(line):
         (rf'\b(\d{{1,2}}) ({MONTHS})\b', lambda m: f'{"The" if m.start() == 0 else "the"} {nth(int(m[1]))} of {m[2]}'),
         (r'\b0\d{2,4}(?: \d{3,4}){1,2}\b', lambda m: ', '.join(digits(part) for part in m[0].split())),
         (r'\b(999|159|111|101|1471|7726)\b(?! reports)', lambda m: digits(m[0])),
+        (r'\b0(?=\.$| of )', 'none'),
         (r'A&E', 'A and E'),
         (r' ?& ?', ' and '),
         (r'\bPIN(s?)\b', r'pin\1'),
@@ -113,7 +116,7 @@ def record(line):
     sounds = speak_as(spoken(line))[0]
     ids = [vocab[sound] for sound in sounds if sound in vocab]
     names = [part.name for part in model.get_inputs()]
-    sound = model.run(None, {names[0]: np.array([[0, *ids, 0]], np.int64), 'style': voice[len(ids)], 'speed': np.array([SPEED], np.float32)})[0].reshape(-1)
+    sound = model.run(None, {names[0]: np.array([[0, *ids, 0]], np.int64), 'style': voice[RETAKE.get(line, len(ids))], 'speed': np.array([SPEED], np.float32)})[0].reshape(-1)
 
     loud = np.flatnonzero(np.abs(sound) > 0.012)
     sound = sound[max(0, loud[0] - RATE // 25) : loud[-1] + RATE // 8]

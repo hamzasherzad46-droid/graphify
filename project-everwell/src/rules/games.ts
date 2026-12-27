@@ -28,7 +28,7 @@ export const afterGame = (log: GameLog | undefined, result: -1 | 0 | 1, now: Dat
   };
 };
 
-const WORDS = [
+export const WORDS = [
   'Teapot', 'Garden', 'Slipper', 'Bicycle', 'Kettle', 'Robin', 'Umbrella', 'Marmalade',
   'Button', 'Postcard', 'Ladder', 'Piano', 'Lantern', 'Cushion', 'Biscuit', 'Harbour',
   'Scarf', 'Orchard', 'Clock', 'Basket', 'Bridge', 'Candle', 'Pebble', 'Violin',

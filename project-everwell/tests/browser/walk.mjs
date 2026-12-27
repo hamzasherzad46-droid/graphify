@@ -2,10 +2,11 @@
  * Walks through the preview build the way a person would, and checks every screen on the way.
  *
  *   npm run preview:web && node tests/browser/walk.mjs [folder for screenshots]
+ *   SCRIPT=lines.txt node tests/browser/walk.mjs   also writes down everything read out that has no recording
  *
  * Needs Playwright with Chromium. The AI is replaced with fixed replies, so nothing is sent anywhere.
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { serve } from './serve.mjs';
@@ -17,6 +18,8 @@ if (shots) mkdirSync(shots, { recursive: true });
 const { url, close } = await serve(process.env.BUILD ?? 'dist/web');
 
 const problems = [];
+const script = process.env.SCRIPT;
+const unrecorded = new Set();
 const seen = new Set();
 const browser = await chromium.launch();
 
@@ -29,6 +32,7 @@ const stubs = () => {
     value: {
       speak(utterance) {
         window.spoken.push(utterance.text);
+        window.unrecorded?.(utterance.text);
         current = setTimeout(() => utterance.onend?.({}), 5);
       },
       cancel: () => clearTimeout(current),
@@ -37,6 +41,12 @@ const stubs = () => {
       resume() {},
     },
   });
+  // Recordings finish as soon as they start, so there's no waiting for an hour of talking.
+  AudioBufferSourceNode.prototype.start = function () {
+    window.spoken.push('a recording');
+    setTimeout(() => this.onended?.(new Event('ended')), 5);
+  };
+  AudioBufferSourceNode.prototype.stop = () => {};
   // Browsers let one page listen at a time, and these walks run side by side. This one never hears anything.
   class Listening extends EventTarget {
     start() {
@@ -118,6 +128,14 @@ const open = async ({ width = 390, height = 844, size } = {}) => {
   page.on('console', (message) => {
     if (message.type() === 'error') problems.push(`${label}: console: ${message.text().slice(0, 200)}`);
   });
+  if (script) {
+    await page.exposeFunction('unrecorded', (words) => void unrecorded.add(words));
+    // No breaths between lines, so there's time to hear every screen out.
+    await page.addInitScript(() => {
+      const wait = window.setTimeout;
+      window.setTimeout = (run, ms, ...rest) => wait(run, ms === 400 || ms === 150 ? 0 : ms, ...rest);
+    });
+  }
   await page.addInitScript(stubs);
   await page.goto(url);
 
@@ -154,7 +172,8 @@ const open = async ({ width = 390, height = 844, size } = {}) => {
         if (await stop.count()) await stop.click().catch(() => {});
         await page.evaluate(() => (window.spoken = []));
         await me.press('Listen');
-        await page.waitForTimeout(20);
+        await page.waitForFunction(() => window.spoken.length > 0, null, { timeout: 3000 }).catch(() => {});
+        if (script) await page.getByRole('button', { name: 'Quiet' }).waitFor({ state: 'detached', timeout: 8000 });
         const said = await page.evaluate(() => window.spoken.join(' '));
         if (said.length < 5) problems.push(`${label}: "${words}" has nothing to read aloud`);
       }
@@ -673,6 +692,7 @@ await Promise.all(
 );
 await browser.close();
 close();
+if (script) writeFileSync(script, [...unrecorded].join('\n'));
 console.log(`${seen.size} different screens checked, at four sizes.`);
 if (problems.length > 0) {
   console.log([...new Set(problems)].join('\n'));

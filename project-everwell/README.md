@@ -14,8 +14,6 @@ EXPO_PUBLIC_MODE=preview npm run web   # with the drafts showing, and an example
 
 On a phone, speech, reminders and payments need a development build (`npx expo run:ios` or `npx expo run:android`). Expo Go doesn't include them.
 
-The voice is the most natural British man's voice the phone already has (`src/voice/voices.ts`), slowed down. An iPhone sounds best with a free download: Settings, Accessibility, Spoken Content, Voices, English (UK), then Jamie or Daniel.
-
 ## How it's put together
 
 | Folder | What's in it |
@@ -35,6 +33,14 @@ These hold everywhere:
 - What someone tells the app stays on their phone unless they turn on backup.
 - The phone rings its own reminders, so they work with no internet and the server never sees when they're due.
 - The AI key is only ever on the server.
+
+## How it sounds
+
+Everwell has its own recorded voice, so it sounds the same on every phone and works with no internet. He's "Lewis" from [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). The Voice screen says he was made by a computer.
+
+- `assets/voice` holds every line, and `src/voice/lines.ts` decides which recordings make up a screen.
+- Words people write themselves can't be recorded first. The phone reads those, in the most natural British man's voice it has (`src/voice/voices.ts`).
+- After changing any words, run the three commands at the top of `scripts/voice-lines.mjs` and `scripts/make-voice.py`. Only new lines are recorded. Until then, the phone reads them.
 
 ## How it looks
 

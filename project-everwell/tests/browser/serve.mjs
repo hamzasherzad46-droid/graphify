@@ -8,6 +8,7 @@ const TYPES = {
   '.jpg': 'image/jpeg',
   '.png': 'image/png',
   '.ttf': 'font/ttf',
+  '.mp3': 'audio/mpeg',
 };
 
 /** Serves a built copy of the app on a spare port. */

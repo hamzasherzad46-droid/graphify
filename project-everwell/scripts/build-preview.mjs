@@ -15,7 +15,7 @@ const files = readdirSync(from, { recursive: true, withFileTypes: true })
   .filter((file) => file.isFile())
   .map((file) => join(file.parentPath, file.name).slice(from.length));
 const html = files.find((file) => file.endsWith('/index.html'));
-const wanted = files.filter((file) => /\.(?:js|jpg|png|ico)$/.test(file));
+const wanted = files.filter((file) => /\.(?:js|jpg|png|ico|mp3)$/.test(file));
 // The preview page can only load its own fonts when they're part of the code.
 const fonts = files.filter((file) => file.endsWith('.ttf'));
 

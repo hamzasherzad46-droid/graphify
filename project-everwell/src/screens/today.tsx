@@ -4,7 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { isOn, PREVIEW } from '../config';
 import { pageById } from '../content/pages';
 import { canShow } from '../content/signoff';
-import { clockTime, dayKey, greeting, longDate } from '../lib/dates';
+import { clockTime, dayAndPart, dayKey, greeting, shortDate } from '../lib/dates';
 import { useNow } from '../lib/useNow';
 import { go, openTab } from '../nav/nav';
 import { startItem } from '../nav/start';
@@ -71,11 +71,13 @@ export const Today = () => {
     <Screen
       corner={{ label: 'Settings', icon: 'settings', run: () => go('Settings') }}
       speak={[
-        hello,
-        `It’s ${clockTime(now).said} on ${longDate(now)}`,
+        greeting(now),
+        `It’s ${clockTime(now).time}`,
+        dayAndPart(now),
+        shortDate(now),
         next ? `${next.name}. ${about}` : 'All done for today',
         then,
-        reminders.length > 0 && `Your reminders: ${reminders.map((note) => note.text).join('. ')}`,
+        reminders.length > 0 && `Your reminders. ${reminders.map((note) => note.text).join('. ')}`,
         news && `Scam to know about. ${news.title}`,
       ]}
     >

@@ -1,12 +1,16 @@
 import * as Speech from 'expo-speech';
 import { useSyncExternalStore } from 'react';
 import { PREVIEW } from '../config';
+import { turns } from './lines';
+import { clips } from './pack';
+import { load, playClip, stopClip, wake } from './player';
 import { pickVoice } from './voices';
 
 /** Calm enough to nod off to: slow, a little deep, and a breath between thoughts. 1 is the phone's usual. */
 const RATE = 0.8;
 const PITCH = 0.92;
 const BREATH = 400;
+const COMMA = 150;
 
 /** The preview's own warm, unhurried British man. */
 const PREVIEW_VOICE = 'buttery';
@@ -27,8 +31,12 @@ const set = (value: boolean) => {
   for (const listener of listeners) listener();
 };
 
-/** Finds the voice to use. Until it has, or if there isn't one, the phone's usual British voice speaks. */
+/**
+ * Gets the first recordings ready, and finds a voice on the phone for words we haven't recorded.
+ * Until it has, or if there isn't one, that's the phone's usual British voice.
+ */
 export const chooseVoice = async (): Promise<void> => {
+  load(0).catch(() => {});
   try {
     phoneVoice = pickVoice(await Speech.getAvailableVoicesAsync());
   } catch {
@@ -47,21 +55,18 @@ export const preparePreviewVoice = async (): Promise<void> => {
   }
 };
 
-/** Phones stop part-way through very long text, so it goes over a sentence or two at a time. */
-export const inPieces = (text: string, most = 220): string[] => {
-  const pieces: string[] = [];
-  for (const sentence of text.match(/[^.!?\n]+[.!?]*/g) ?? []) {
-    const last = pieces[pieces.length - 1];
-    const clean = sentence.trim();
-    if (!clean) continue;
-    if (last && last.length + clean.length < most) pieces[pieces.length - 1] = `${last} ${clean}`;
-    else pieces.push(clean);
+/** The phone's voice, or the preview's. True once it has been heard to the end. */
+const sayOne = async (text: string): Promise<boolean> => {
+  if (previewVoice) {
+    try {
+      await previewVoice.speak([{ text }], { voice: PREVIEW_VOICE, rate: RATE, language: 'en' });
+      return true;
+    } catch {
+      // The words are on the screen too.
+      return false;
+    }
   }
-  return pieces;
-};
-
-const sayOne = (text: string): Promise<boolean> =>
-  new Promise((resolve) => {
+  return new Promise((resolve) => {
     Speech.speak(text, {
       language: 'en-GB',
       voice: phoneVoice,
@@ -72,31 +77,28 @@ const sayOne = (text: string): Promise<boolean> =>
       onError: () => resolve(false),
     });
   });
+};
 
 export const speak = async (text: string): Promise<void> => {
   stopSpeaking();
   const mine = ++turn;
   if (!text.trim()) return;
   set(true);
-  const pieces = inPieces(text);
-  if (previewVoice) {
-    try {
-      const lines = pieces.map((piece) => ({ text: piece, gapBeforeMs: BREATH }));
-      await previewVoice.speak(lines, { voice: PREVIEW_VOICE, rate: RATE, language: 'en' });
-    } catch {
-      // The words are on the screen too.
-    }
-  } else {
-    for (const [index, piece] of pieces.entries()) {
-      if (index) await new Promise((resolve) => setTimeout(resolve, BREATH));
-      if (mine !== turn || !(await sayOne(piece))) break;
-    }
+  wake();
+  const lines = turns(text, clips);
+  for (const { clip } of lines) if (clip) load(clip[0]).catch(() => {});
+  for (const [index, { line, clip, near }] of lines.entries()) {
+    if (index) await new Promise((resolve) => setTimeout(resolve, near ? COMMA : BREATH));
+    if (mine !== turn) return;
+    const heard = clip ? await playClip(clip).catch(() => mine === turn && sayOne(line)) : await sayOne(line);
+    if (!heard) break;
   }
   if (mine === turn) set(false);
 };
 
 export const stopSpeaking = (): void => {
   turn++;
+  stopClip();
   previewVoice?.stop().catch(() => {});
   void Speech.stop();
   if (speaking) set(false);

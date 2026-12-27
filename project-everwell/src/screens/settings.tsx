@@ -77,12 +77,13 @@ export const TextSizeScreen = () => (
 
 export const VoiceScreen = () => {
   const speakSteps = useApp((state) => state.speakSteps);
+  const made = 'This voice was made by a computer. It isn’t a real person.';
   const silent = 'If you can’t hear anything, check your phone isn’t on silent and turn the volume up.';
   return (
     <Screen
       back="Back to Settings"
       title="Voice"
-      speak={['Should we read each step of an exercise to you?', silent]}
+      speak={['Should we read each step of an exercise to you?', made, silent]}
     >
       <Txt kind="strong">Should we read each step of an exercise to you?</Txt>
       <Choice label="Yes, read each step" chosen={speakSteps} onPress={() => setState({ speakSteps: true })} />
@@ -90,8 +91,9 @@ export const VoiceScreen = () => {
       <Button
         kind="secondary"
         label="Hear the voice"
-        onPress={() => speak('Hello. This is how we’ll sound. There’s no rush. Sit back, get comfortable, and we’ll take it slowly.')}
+        onPress={() => speak('Hello. There’s no rush. Sit back, get comfortable, and we’ll take it slowly.')}
       />
+      <Txt>{made}</Txt>
       <Txt>{silent}</Txt>
     </Screen>
   );
